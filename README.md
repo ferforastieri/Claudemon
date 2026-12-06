@@ -1,0 +1,64 @@
+# Claudemon
+
+Assistente amplo de Pokémon em português: Pokédex, competitivo, TCG e notícias com fontes.
+
+## Arquitetura
+
+Laravel Rust segue o skeleton oficial: React + Inertia + TypeScript + Tailwind em `resources/`; rotas, handlers, models, migrations, autenticação, filas e scheduler do framework no backend. O portal público e o futuro painel administrativo usam essa mesma base.
+
+Tauri 2 em `native/` abre o portal hospedado em uma WebView para Android/iOS e desktop. As telas são as mesmas do navegador. O servidor Laravel Rust, PostgreSQL e as integrações Cloudflare continuam no servidor; não são embarcados no telefone. Não há frontend Expo, Vue ou uma segunda implementação das telas.
+
+Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9b3f37b4893772dbb2`. Framework instalado: 0.2.0. Consulte as skills e a documentação da versão instalada antes de mudar APIs.
+
+## Estado atual
+
+- Portal inicial responsivo React/Inertia.
+- Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
+- Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
+- Configuração de release exige URL HTTPS e identificador explícitos.
+- Chat, contas, notícias, dados Pokémon/TCG e builders ainda não implementados.
+
+## Desenvolvimento web
+
+Requer Rust >= 1.99, Node conforme `package.json` e PostgreSQL.
+
+```sh
+npm ci
+cargo run -- key:generate
+# Configure DATABASE_URL no .env e crie o banco claudemon.
+cargo run -- migrate
+npm run dev
+```
+
+```sh
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+npm run types:check
+npm run check
+npm run build
+npm run native:test
+```
+
+Nunca exponha chaves Cloudflare no frontend. As variáveis Cloudflare em `.env.example` são reservas para integração futura.
+
+## Aplicativo Tauri
+
+Veja [native/README.md](native/README.md). O modo remoto depende de conexão e de um servidor Laravel acessível. O build Vite do Inertia não é um site estático independente para empacotar.
+
+## Plano
+
+1. Validar o shell em aparelhos: sessão, navegação/voltar, teclado, links externos e tratamento de falhas de conexão. Implementar uma tela local de recuperação antes da publicação.
+2. Autenticação e autorização usando sessões e políticas do Laravel Rust. Nenhum mecanismo separado de tokens mobile é necessário apenas por usar WebView.
+3. Sincronizar PokéAPI e TCGdex em jobs idempotentes com cache, retries e origem/data. Separar TCG tradicional de Pocket.
+4. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
+5. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
+6. Notícias com fontes autorizadas, deduplicação e datas; nenhuma publicação automática inicial.
+7. Smogon Stats por geração, formato, mês e rating; validar times e calcular dano usando Showdown/Smogon via serviço interno TypeScript quando necessário.
+8. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
+
+## Operação e pendências
+
+Hospedar Laravel Rust e PostgreSQL com backups; Cloudflare fornece borda, IA e futuramente R2. Custos não são garantidos gratuitos. Definir domínio, identificador do aplicativo, fontes editoriais e orçamento antes do lançamento.
+
+Publicação mobile exige SDKs, assinatura, contas de loja e testes em aparelhos. Ícones Tauri ainda são placeholders. Nenhum binário foi publicado. Os testes HTTP do backend precisam de PostgreSQL local, ausente nesta máquina na validação inicial.
