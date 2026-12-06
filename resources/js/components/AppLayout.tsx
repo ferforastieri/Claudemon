@@ -1,0 +1,81 @@
+import { Link } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+
+const NAV_ITEMS = [
+    { href: '/', label: 'Início' },
+    { href: '/pokedex', label: 'Pokédex' },
+    { href: '/cartas', label: 'Cartas & preços' },
+];
+
+interface Props {
+    children: ReactNode;
+    active?: string;
+}
+
+export default function AppLayout({ children, active }: Props) {
+    return (
+        <div className="relative min-h-dvh overflow-x-hidden bg-[#070b12] text-slate-100">
+            <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_60%),radial-gradient(ellipse_at_80%_10%,rgba(250,204,21,0.09),transparent_45%)]"
+            />
+
+            <header className="sticky top-0 z-30 border-b border-white/5 bg-[#070b12]/80 backdrop-blur-xl">
+                <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+                    <Link href="/" className="group flex items-center gap-3">
+                        <PokeballMark />
+                        <span className="flex flex-col leading-none">
+                            <span className="text-base font-semibold tracking-[0.18em] text-white uppercase">
+                                Claudemon
+                            </span>
+                            <span className="mt-1 text-[0.65rem] tracking-[0.22em] text-emerald-300/80 uppercase">
+                                Pokédex &amp; TCG
+                            </span>
+                        </span>
+                    </Link>
+
+                    <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
+                        {NAV_ITEMS.map((item) => {
+                            const isActive = active === item.href;
+
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className={`rounded-full px-3 py-2 text-sm font-medium transition sm:px-4 ${
+                                        isActive
+                                            ? 'bg-emerald-400/15 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </nav>
+            </header>
+
+            {children}
+
+            <footer className="border-t border-white/5 bg-black/20">
+                <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+                    <p>Dados públicos de PokéAPI e TCGdex. Preços de referência, não são ofertas de venda.</p>
+                    <p className="text-slate-500">Claudemon · projeto independente de fã</p>
+                </div>
+            </footer>
+        </div>
+    );
+}
+
+function PokeballMark() {
+    return (
+        <svg viewBox="0 0 64 64" aria-hidden className="h-10 w-10 drop-shadow-[0_0_18px_rgba(16,185,129,0.35)]">
+            <circle cx="32" cy="32" r="28" fill="#f8fafc" />
+            <path d="M4 32a28 28 0 0 1 56 0Z" fill="#ef4444" />
+            <rect x="4" y="29.5" width="56" height="5" fill="#0f172a" />
+            <circle cx="32" cy="32" r="10" fill="#0f172a" />
+            <circle cx="32" cy="32" r="5.5" fill="#f8fafc" />
+        </svg>
+    );
+}
