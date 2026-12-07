@@ -6,13 +6,20 @@ interface Props {
     hasPrevious: boolean;
     hasNext: boolean;
     query?: string;
+    params?: Record<string, string | undefined>;
 }
 
-function pageHref(basePath: string, page: number, query?: string): string {
+function pageHref(basePath: string, page: number, query?: string, extra?: Record<string, string | undefined>): string {
     const params = new URLSearchParams();
 
     if (query) {
         params.set('q', query);
+    }
+
+    for (const [key, value] of Object.entries(extra ?? {})) {
+        if (value) {
+            params.set(key, value);
+        }
     }
 
     if (page > 1) {
@@ -24,7 +31,7 @@ function pageHref(basePath: string, page: number, query?: string): string {
     return search ? `${basePath}?${search}` : basePath;
 }
 
-export default function Pagination({ basePath, page, hasPrevious, hasNext, query }: Props) {
+export default function Pagination({ basePath, page, hasPrevious, hasNext, query, params }: Props) {
     if (!hasPrevious && !hasNext) {
         return null;
     }
@@ -33,7 +40,7 @@ export default function Pagination({ basePath, page, hasPrevious, hasNext, query
         <nav className="mt-10 flex items-center justify-center gap-3" aria-label="Paginação">
             {hasPrevious ? (
                 <Link
-                    href={pageHref(basePath, page - 1, query)}
+                    href={pageHref(basePath, page - 1, query, params)}
                     preserveScroll
                     className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:border-emerald-300/30 hover:text-emerald-200"
                 >
@@ -47,7 +54,7 @@ export default function Pagination({ basePath, page, hasPrevious, hasNext, query
 
             {hasNext ? (
                 <Link
-                    href={pageHref(basePath, page + 1, query)}
+                    href={pageHref(basePath, page + 1, query, params)}
                     preserveScroll
                     className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:border-emerald-300/30 hover:text-emerald-200"
                 >

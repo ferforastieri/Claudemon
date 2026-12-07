@@ -75,6 +75,7 @@ Arquivos atuais:
 | `tests/seo.rs` | robots, sitemap, canonical/OG/Twitter e noindex em páginas privadas |
 | `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
+| `tests/news_public.rs` | listagem publicada, filtros, paginação, artigo, rascunho/rejeitado e 404 |
 
 ## O que testar ao mudar
 

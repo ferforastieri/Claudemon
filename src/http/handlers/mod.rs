@@ -5,6 +5,7 @@ pub mod chat;
 pub mod competitive;
 pub mod home;
 pub mod legal;
+pub mod news;
 pub mod news_admin;
 pub mod passwords;
 pub mod pokedex;

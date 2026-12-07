@@ -16,7 +16,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
 - Cartas com coleção mais recente, busca e preços TCGplayer/Cardmarket via TCGdex.
 - Contas com cadastro, login/logout, verificação de e-mail, recuperação de senha e perfil, usando sessão do framework e mensagens em pt-BR.
-- Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar, rejeitar e acompanhar a saúde das sincronizações.
+- Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar/rejeitar e portal público apenas com artigos aprovados.
 - Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
 - Team builder autenticado com até seis Pokémon, validação de EVs/IVs, cláusulas de espécie/item, banlist por formato e link público somente leitura.
 - Análise de time com fraquezas/resistências, cobertura ofensiva, tiers de velocidade e calculadora de dano determinística em Rust.
@@ -26,7 +26,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Home com destaques e chat real via Workers AI/AI Gateway, histórico por conta, limite de uso e estado de erro honesto.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Portal público de notícias, sincronização de cartas, ferramentas/RAG do chat e pgvector ainda não implementados.
+- Sincronização de cartas, ferramentas/RAG do chat e pgvector ainda não implementados.
 
 ## Documentação e fluxo
 
@@ -106,9 +106,8 @@ Veja [native/README.md](native/README.md). O modo remoto depende de conexão e d
 2. Sincronizar TCGdex em jobs idempotentes com cache, retries e origem/data, separando TCG tradicional de Pocket.
 3. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
 4. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
-5. Portal público de notícias a partir dos artigos aprovados, com deduplicação, datas e fontes; nenhuma publicação automática.
-6. Team builder e cálculo de dano usando os dados competitivos e Showdown/Smogon via serviço interno TypeScript quando necessário.
-7. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
+5. Ferramentas tipadas e citações no chat, sem simular resultados quando o provedor falhar.
+6. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
 
 ## Operação e pendências
 

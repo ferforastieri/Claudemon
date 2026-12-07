@@ -25,7 +25,7 @@ telas e sem embarcar o servidor.
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Teams/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `News/*`, `Competitivo/*`, `Teams/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
 | `resources/js/components/` | componentes compartilhados, incluindo `EmptyState`, `ErrorState`, `Skeleton`, `LegalPage` e `Pagination` |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -59,7 +59,9 @@ Fontes RSS/Atom ficam em `news_sources`; a ingestão (`news:sync` e o job
 sanitiza o conteúdo com `feed-rs`. Todo artigo entra como `draft`; publicar ou
 rejeitar exige `AdminPolicy` e registra revisor, data e nota em `news_reviews`.
 O primeiro admin é criado por `user:admin <email>`. O painel
-`/admin/noticias` lista rascunhos, histórico e a saúde das execuções.
+`/admin/noticias` lista rascunhos, histórico e a saúde das execuções. O portal
+público `/noticias` e `/noticias/{slug}` expõe apenas artigos `published`, com
+filtros por fonte/data, fonte original linkada e conteúdo sanitizado.
 
 ## Competitivo
 
