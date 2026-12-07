@@ -69,6 +69,7 @@ Arquivos atuais:
 | `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |
 | `tests/profile.rs` | guard, dados do perfil, e-mail único, senha atual e troca de senha |
 | `tests/legal.rs` | páginas legais, cadastro, exportação JSON, exclusão com senha/confirmação e guard |
+| `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
 
 ## O que testar ao mudar

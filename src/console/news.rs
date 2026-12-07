@@ -52,8 +52,8 @@ pub async fn add_source(
     site_url: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
-    if !feed_url.starts_with("http://") && !feed_url.starts_with("https://") {
-        console.error("O feed precisa usar http:// ou https://.");
+    if !news_ingest::is_safe_public_url(&feed_url) {
+        console.error("O feed precisa ser uma URL pública HTTP(S); endereços internos não são permitidos.");
 
         return Ok(());
     }

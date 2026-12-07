@@ -1,7 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, add_security_headers};
 use crate::models::User;
 use crate::routes;
 
@@ -22,10 +23,13 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
-            middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
-            });
+            middleware
+                .append(add_security_headers)
+                .append(LimitBody::megabytes(1))
+                .append(LimitUploads::megabytes(2))
+                .web(|web| {
+                    web.append(inertia::middleware(HandleInertiaRequests));
+                });
         })
 }
 
