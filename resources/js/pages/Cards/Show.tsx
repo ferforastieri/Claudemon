@@ -30,157 +30,142 @@ export default function CardsShow({ card }: Props) {
 
     return (
         <AppLayout active="/cartas">
-            <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                <Link href="/cartas" className="text-sm font-semibold text-yellow-200 hover:text-yellow-100">
-                    ← Voltar para as cartas
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <Link href="/cartas" className="link text-sm font-semibold">
+                    ← Voltar ao catálogo
                 </Link>
 
-                <div className="mt-6 grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
-                    <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-yellow-200/[0.08] to-white/[0.02] p-6 sm:p-8">
-                        <div
-                            aria-hidden
-                            className="absolute inset-x-10 top-12 h-56 rounded-full bg-yellow-200/10 blur-3xl"
-                        />
-                        <div className="relative flex items-center justify-between text-sm text-slate-400">
-                            <span className="font-mono">{card.localId ? `#${card.localId}` : card.setId}</span>
-                            <span>{card.rarity ?? 'Carta'}</span>
+                <div className="mt-5 grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+                    <figure className="specimen relative min-w-0 self-start p-4 pb-3">
+                        <span aria-hidden className="tape -top-3 left-1/2 -translate-x-1/2 rotate-2" />
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="t-label text-[0.6rem]">{card.localId ? `#${card.localId}` : card.setId}</p>
+                            <span className="stamp">{card.rarity ?? 'carta'}</span>
                         </div>
-                        <div className="relative mt-4 grid h-80 place-items-center sm:h-[28rem]">
+                        <div className="mt-3 bg-paper-deep p-3">
                             {card.image ? (
-                                <img
-                                    src={card.image}
-                                    alt={card.name}
-                                    className="h-full w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]"
-                                />
+                                <img src={card.image} alt={card.name} className="w-full max-w-full object-contain" />
                             ) : (
-                                <div className="grid h-full w-full place-items-center rounded-3xl border border-dashed border-white/10 text-4xl text-slate-600">
-                                    ?
+                                <div className="grid aspect-[63/88] w-full place-items-center border border-dashed border-ink/25">
+                                    <span className="t-label text-[0.58rem]">sem imagem</span>
                                 </div>
                             )}
                         </div>
-                    </section>
+                        <figcaption className="t-label mt-2 flex justify-between text-[0.55rem]">
+                            <span>{card.setName}</span>
+                            <span>{releaseDate ?? 'sem data'}</span>
+                        </figcaption>
+                    </figure>
 
-                    <section>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-yellow-200 uppercase">
-                            {card.setName}
-                            {releaseDate ? ` · ${releaseDate}` : ''}
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-3">
-                            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                                {card.name}
-                            </h1>
-                            <div className="flex flex-wrap gap-2">
-                                {card.types.map((type) => (
-                                    <TypeBadge key={type} type={type} />
+                    <article>
+                        <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl">{card.name}</h1>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            {card.types.map((type) => (
+                                <TypeBadge key={type} type={type} />
+                            ))}
+                        </div>
+
+                        <table className="mt-6 w-full max-w-xl border-collapse text-sm">
+                            <caption className="sr-only">Ficha técnica de {card.name}</caption>
+                            <tbody>
+                                {[
+                                    ['Coleção', card.setName],
+                                    ['Raridade', card.rarity ?? '—'],
+                                    ['Categoria', card.category ? titleCase(card.category) : '—'],
+                                    ['HP', card.hp ?? '—'],
+                                    ['Número', card.localId ?? '—'],
+                                ].map(([label, value]) => (
+                                    <tr key={label} className="border-b border-rule">
+                                        <th
+                                            scope="row"
+                                            className="w-40 py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
+                                        >
+                                            {label}
+                                        </th>
+                                        <td className="py-2 text-right font-mono tabular-nums">{value}</td>
+                                    </tr>
                                 ))}
-                            </div>
-                        </div>
+                            </tbody>
+                        </table>
 
-                        <dl className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Raridade</dt>
-                                <dd className="mt-1 text-sm font-semibold text-white">{card.rarity ?? '—'}</dd>
+                        <h2 className="font-display mt-7 text-3xl leading-none">Preços por variante</h2>
+                        {hasPrices ? (
+                            <div className="mt-2 overflow-x-auto border-t-2 border-ink">
+                                <table className="ledger min-w-[34rem]">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Variante</th>
+                                            <th scope="col">Fonte</th>
+                                            <th scope="col" className="text-right">
+                                                Valor
+                                            </th>
+                                            <th scope="col" className="text-right">
+                                                Coleta
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {card.variants.flatMap((variant) =>
+                                            variant.prices.length > 0
+                                                ? variant.prices.map((price) => (
+                                                      <tr key={`${variant.key}-${price.source}-${price.currency}`}>
+                                                          <td>{variantLabel(variant)}</td>
+                                                          <td className="font-mono text-[0.7rem]">
+                                                              {sourceLabel(price.source)} · {price.currency}
+                                                          </td>
+                                                          <td className="num font-semibold">
+                                                              {formatMoney(
+                                                                  price.amount,
+                                                                  price.currency as 'USD' | 'EUR',
+                                                              )}
+                                                          </td>
+                                                          <td className="num text-ink-soft">
+                                                              {formatDate(price.observedOn)}
+                                                          </td>
+                                                      </tr>
+                                                  ))
+                                                : [
+                                                      <tr key={`${variant.key}-empty`}>
+                                                          <td>{variantLabel(variant)}</td>
+                                                          <td colSpan={3} className="text-ink-faint">
+                                                              sem preço de mercado
+                                                          </td>
+                                                      </tr>,
+                                                  ],
+                                        )}
+                                    </tbody>
+                                </table>
                             </div>
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Categoria</dt>
-                                <dd className="mt-1 text-sm font-semibold text-white">
-                                    {card.category ? titleCase(card.category) : '—'}
-                                </dd>
-                            </div>
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">HP</dt>
-                                <dd className="mt-1 text-sm font-semibold text-white">{card.hp ?? '—'}</dd>
-                            </div>
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Número</dt>
-                                <dd className="mt-1 text-sm font-semibold text-white">{card.localId ?? '—'}</dd>
-                            </div>
-                        </dl>
-
-                        <div className="mt-8">
-                            <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                Preços por variante
-                            </h2>
-
-                            {hasPrices ? (
-                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                    {card.variants
-                                        .filter((variant) => variant.prices.length > 0)
-                                        .map((variant) => (
-                                            <div
-                                                key={variant.key}
-                                                className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
-                                            >
-                                                <p className="text-sm font-semibold text-white">
-                                                    {variantLabel(variant)}
-                                                </p>
-                                                <div className="mt-3 space-y-2">
-                                                    {variant.prices.map((price) => (
-                                                        <div
-                                                            key={`${price.source}-${price.currency}`}
-                                                            className="flex items-baseline justify-between gap-3 text-sm"
-                                                        >
-                                                            <span className="text-[0.65rem] tracking-wide text-slate-500 uppercase">
-                                                                {sourceLabel(price.source)} · {price.currency}
-                                                            </span>
-                                                            <span className="font-semibold text-emerald-300">
-                                                                {formatMoney(
-                                                                    price.amount,
-                                                                    price.currency as 'USD' | 'EUR',
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <p className="mt-2 text-[0.65rem] text-slate-500">
-                                                    Fonte: {formatDate(variant.prices[0].observedOn)}
-                                                </p>
-                                            </div>
-                                        ))}
-                                </div>
-                            ) : (
-                                <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm text-slate-400">
-                                    Esta carta não tem preço de mercado disponível.
-                                </div>
-                            )}
-                        </div>
-                    </section>
+                        ) : (
+                            <p className="note mt-3">Esta carta não tem preço de mercado disponível.</p>
+                        )}
+                    </article>
                 </div>
 
                 <section className="mt-10">
-                    <div className="flex flex-wrap items-end justify-between gap-3">
-                        <div>
-                            <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                Histórico de preços
-                            </h2>
-                            <p className="mt-1 text-xs text-slate-500">
-                                Maior valor por dia entre as variantes, a partir dos snapshots sincronizados.
-                            </p>
-                        </div>
-                    </div>
+                    <h2 className="font-display text-3xl leading-none">Histórico de preços</h2>
+                    <p className="mt-1 text-sm text-ink-soft">
+                        Maior valor por dia entre as variantes, a partir dos snapshots sincronizados.
+                    </p>
 
                     {hasHistory ? (
                         <div className="mt-4 grid gap-4 lg:grid-cols-2">
                             {card.usdHistory.length > 0 ? (
-                                <PriceHistoryChart title="TCGplayer" currency="USD" points={card.usdHistory} />
+                                <PriceHistoryChart title="TCGplayer · USD" currency="USD" points={card.usdHistory} />
                             ) : null}
                             {card.eurHistory.length > 0 ? (
-                                <PriceHistoryChart title="Cardmarket" currency="EUR" points={card.eurHistory} />
+                                <PriceHistoryChart title="Cardmarket · EUR" currency="EUR" points={card.eurHistory} />
                             ) : null}
                         </div>
                     ) : (
-                        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm text-slate-400">
-                            Sem histórico de preços para esta carta.
-                        </div>
+                        <p className="note mt-3">Sem histórico de preços para esta carta.</p>
                     )}
                 </section>
 
                 {card.related.length > 0 ? (
-                    <section className="mt-12">
-                        <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                            Outras cartas de {card.setName}
-                        </h2>
-                        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                    <section className="mt-10 border-t-2 border-ink pt-5">
+                        <h2 className="font-display text-3xl leading-none">Outras cartas de {card.setName}</h2>
+                        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                             {card.related.map((related) => (
                                 <TradingCardTile key={related.id} card={related} />
                             ))}

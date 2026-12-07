@@ -58,18 +58,17 @@ export default function Profile({ user }: Props) {
     }
 
     return (
-        <AppLayout>
+        <AppLayout active="/perfil">
             <AuthPanel
-                eyebrow="Conta"
-                title={`Olá, ${user.name}`}
-                subtitle="Gerencie seus dados de acesso e a segurança da conta."
+                title={`Ficha de ${user.name}`}
+                subtitle="Gerencie os dados de acesso e a segurança da conta."
                 footer={
                     <Form action="/logout" method="post">
                         {({ processing }) => (
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="font-semibold text-rose-200 hover:text-rose-100 disabled:opacity-60"
+                                className="link font-semibold text-margin disabled:opacity-60"
                             >
                                 Sair da conta
                             </button>
@@ -80,31 +79,27 @@ export default function Profile({ user }: Props) {
                 <StatusBanner message={status} />
 
                 {user.is_admin ? (
-                    <p className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+                    <p className="note mb-5">
                         Você é administrador.{' '}
-                        <Link href="/admin/noticias" className="font-semibold text-emerald-200 hover:text-emerald-100">
+                        <Link href="/admin/noticias" className="link font-semibold">
                             Abrir moderação de notícias
                         </Link>
                     </p>
                 ) : null}
 
                 {user.email_verified_at ? (
-                    <p className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-                        E-mail confirmado.
-                    </p>
+                    <p className="note mb-5">E-mail confirmado.</p>
                 ) : (
-                    <div className="mb-5 rounded-2xl border border-yellow-200/20 bg-yellow-200/[0.06] px-4 py-3 text-sm text-yellow-100">
+                    <p className="note mb-5 border-torchic">
                         Seu e-mail ainda não foi confirmado.{' '}
-                        <Link href="/verify-email" className="font-semibold text-yellow-200 hover:text-yellow-100">
+                        <Link href="/verify-email" className="link font-semibold">
                             Confirmar agora
                         </Link>
-                    </div>
+                    </p>
                 )}
 
                 <section>
-                    <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                        Dados do perfil
-                    </h2>
+                    <h2 className="font-display text-2xl leading-none">Dados do treinador</h2>
                     <form onSubmit={updateProfile} className="mt-3 space-y-4">
                         <FormField
                             label="Nome"
@@ -137,18 +132,14 @@ export default function Profile({ user }: Props) {
                             required
                         />
 
-                        <button
-                            type="submit"
-                            disabled={profile.processing}
-                            className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                            {profile.processing ? 'Salvando...' : 'Salvar perfil'}
+                        <button type="submit" disabled={profile.processing} className="btn btn-primary w-full">
+                            {profile.processing ? 'Salvando...' : 'Salvar ficha'}
                         </button>
                     </form>
                 </section>
 
-                <section className="mt-8 border-t border-white/10 pt-6">
-                    <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">Alterar senha</h2>
+                <section className="mt-7 border-t-2 border-ink pt-5">
+                    <h2 className="font-display text-2xl leading-none">Alterar senha</h2>
                     <form onSubmit={updatePassword} className="mt-3 space-y-4">
                         <FormField
                             label="Senha atual"
@@ -181,42 +172,30 @@ export default function Profile({ user }: Props) {
                             required
                         />
 
-                        <button
-                            type="submit"
-                            disabled={password.processing}
-                            className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-emerald-300/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-                        >
+                        <button type="submit" disabled={password.processing} className="btn w-full">
                             {password.processing ? 'Salvando...' : 'Atualizar senha'}
                         </button>
                     </form>
                 </section>
 
-                <section className="mt-8 border-t border-white/10 pt-6">
-                    <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                        Privacidade e dados
-                    </h2>
-                    <p className="mt-2 text-sm text-slate-400">
+                <section className="mt-7 border-t-2 border-ink pt-5">
+                    <h2 className="font-display text-2xl leading-none">Privacidade e dados</h2>
+                    <p className="mt-2 text-sm leading-6 text-ink-soft">
                         Baixe uma cópia dos seus dados ou exclua a conta. A exclusão remove o acesso imediatamente e os
                         backups podem permanecer por até 30 dias. Veja a{' '}
-                        <Link href="/privacidade" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/privacidade" className="link font-semibold">
                             política de privacidade
                         </Link>
                         .
                     </p>
 
-                    <a
-                        href="/conta/dados"
-                        className="mt-3 inline-block rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-300/40 hover:text-white"
-                    >
+                    <a href="/conta/dados" className="btn mt-3">
                         Baixar meus dados (JSON)
                     </a>
 
-                    <form
-                        onSubmit={deleteAccount}
-                        className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.04] p-4"
-                    >
-                        <p className="text-sm font-semibold text-rose-100">Excluir conta</p>
-                        <p className="mt-1 text-xs text-slate-400">
+                    <form onSubmit={deleteAccount} className="note mt-5 border-margin/50 bg-margin/5">
+                        <p className="font-display text-2xl text-margin">Excluir conta</p>
+                        <p className="mt-1 text-xs leading-5 text-ink-soft">
                             Digite sua senha e a palavra EXCLUIR para confirmar. Esta ação não pode ser desfeita.
                         </p>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -240,11 +219,7 @@ export default function Profile({ user }: Props) {
                                 required
                             />
                         </div>
-                        <button
-                            type="submit"
-                            disabled={deletion.processing}
-                            className="mt-3 rounded-xl border border-rose-300/30 px-4 py-2 text-sm font-semibold text-rose-100 transition hover:bg-rose-400/10 disabled:opacity-60"
-                        >
+                        <button type="submit" disabled={deletion.processing} className="btn btn-danger mt-3">
                             {deletion.processing ? 'Excluindo...' : 'Excluir minha conta'}
                         </button>
                     </form>

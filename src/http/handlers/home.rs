@@ -3,25 +3,12 @@ use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 
 use crate::models::User;
-use crate::services::{ai_chat, cards, pokedex};
+use crate::services::ai_chat;
 
 pub async fn index(auth: Auth<User>) -> laravel::Result<Page> {
-    head::merge(
-        Head::new()
-            .title("Claudemon")
-            .description("Pokédex, cartas, preços e estatísticas competitivas de Pokémon com fontes e curadoria."),
-    );
-
-    let featured_pokemon = pokedex::featured().await.unwrap_or_else(|error| {
-        tracing::warn!(error = %error, "failed to load featured pokemon");
-
-        Vec::new()
-    });
-    let featured_cards = cards::featured().await.unwrap_or_else(|error| {
-        tracing::warn!(error = %error, "failed to load featured cards");
-
-        Vec::new()
-    });
+    head::merge(Head::new().title("Assistente Pokémon").description(
+        "Converse com o Claudemon sobre Pokémon, cartas, preços e dados competitivos, com fontes e histórico.",
+    ));
 
     let (chat, authenticated) = match auth.user().await? {
         Some(user) => (ai_chat::load(user.id).await?, true),
@@ -31,8 +18,6 @@ pub async fn index(auth: Auth<User>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Home",
         props! {
-            featuredPokemon => featured_pokemon,
-            featuredCards => featured_cards,
             chat,
             authenticated,
         },

@@ -19,11 +19,10 @@ export default function ForgotPassword() {
     return (
         <AppLayout>
             <AuthPanel
-                eyebrow="Recuperação"
                 title="Esqueceu a senha?"
                 subtitle="Informe seu e-mail. Se houver uma conta, enviaremos um link para redefinir a senha."
                 footer={
-                    <Link href="/login" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                    <Link href="/login" className="link font-semibold">
                         Voltar para o login
                     </Link>
                 }
@@ -42,11 +41,7 @@ export default function ForgotPassword() {
                         required
                     />
 
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={processing} className="btn btn-primary w-full">
                         {processing ? 'Enviando...' : 'Enviar link'}
                     </button>
                 </form>

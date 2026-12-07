@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
 import Pagination from '../../components/Pagination';
-import { formatDate } from '../../lib/pokemon';
+import { formatDate, plainText } from '../../lib/pokemon';
 
 interface Article {
     id: number;
@@ -80,27 +80,45 @@ export default function NewsIndex({
 
     return (
         <AppLayout active="/noticias">
-            <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">Notícias</p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            Fontes, datas e curadoria
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="flex flex-wrap items-start justify-between gap-5 border-b-2 border-ink pb-5">
+                    <div className="max-w-2xl">
+                        <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">
+                            Recortes de notícias
                         </h1>
-                        <p className="mt-2 text-sm text-slate-400">
+                        <p className="mt-3 text-sm leading-6 text-ink-soft">
+                            Matérias aprovadas pela curadoria, com fonte original, data e resumo. Só o que passa pela
+                            revisão aparece neste arquivo.
+                        </p>
+                        <p className="t-label mt-3 text-[0.6rem]">
                             {listing.total} {listing.total === 1 ? 'notícia publicada' : 'notícias publicadas'} · página{' '}
                             {listing.page}
                             {listing.totalPages ? ` de ${listing.totalPages}` : ''}
                         </p>
                     </div>
+                    <div className="flex items-center gap-3">
+                        <img
+                            src="/brand/257-pixel.png"
+                            alt=""
+                            aria-hidden
+                            className="sprite-pixel h-14 w-14 object-contain"
+                        />
+                        <span className="stamp">arquivo claudemon</span>
+                    </div>
+                </header>
 
-                    <form onSubmit={submit} className="grid w-full max-w-2xl gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-                        <label className="block">
-                            <span className="sr-only">Fonte</span>
+                <div className="mt-6 grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                    <aside className="lg:sticky lg:top-36 lg:self-start">
+                        <form onSubmit={submit} className="border border-ink/30 bg-paper-light p-3">
+                            <p className="t-label text-[0.58rem]">Filtrar arquivo</p>
+                            <label htmlFor="news-source" className="sr-only">
+                                Fonte
+                            </label>
                             <select
+                                id="news-source"
                                 value={source}
                                 onChange={(event) => setSource(event.target.value)}
-                                className="w-full rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
+                                className="field mt-2 text-sm"
                             >
                                 <option value="">Todas as fontes</option>
                                 {sources.map((item) => (
@@ -109,96 +127,97 @@ export default function NewsIndex({
                                     </option>
                                 ))}
                             </select>
-                        </label>
-                        <label className="block">
-                            <span className="sr-only">De</span>
+                            <label htmlFor="news-from" className="t-label mt-3 block text-[0.55rem]">
+                                De
+                            </label>
                             <input
+                                id="news-from"
                                 type="date"
                                 value={from}
                                 onChange={(event) => setFrom(event.target.value)}
-                                className="w-full rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
+                                className="field mt-1 text-sm"
                             />
-                        </label>
-                        <label className="block">
-                            <span className="sr-only">Até</span>
+                            <label htmlFor="news-to" className="t-label mt-3 block text-[0.55rem]">
+                                Até
+                            </label>
                             <input
+                                id="news-to"
                                 type="date"
                                 value={to}
                                 onChange={(event) => setTo(event.target.value)}
-                                className="w-full rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
+                                className="field mt-1 text-sm"
                             />
-                        </label>
-                        <button
-                            type="submit"
-                            className="rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300"
-                        >
-                            Filtrar
-                        </button>
-                    </form>
+                            <div className="mt-3 flex gap-2">
+                                <button type="submit" className="btn btn-primary flex-1 px-2 text-xs">
+                                    Filtrar
+                                </button>
+                                {source || from || to ? (
+                                    <button type="button" onClick={clear} className="btn px-2 text-xs">
+                                        Limpar
+                                    </button>
+                                ) : null}
+                            </div>
+                        </form>
+                    </aside>
+
+                    <section aria-label="Notícias publicadas">
+                        {listing.items.length > 0 ? (
+                            <div className="border-t-2 border-ink">
+                                {listing.items.map((article) => (
+                                    <Link
+                                        key={article.id}
+                                        href={`/noticias/${encodeURIComponent(article.slug)}`}
+                                        className="group grid gap-4 border-b border-rule py-5 transition-colors hover:bg-torchic-soft/25 sm:grid-cols-[9rem_minmax(0,1fr)]"
+                                    >
+                                        {article.imageUrl ? (
+                                            <img
+                                                src={article.imageUrl}
+                                                alt=""
+                                                loading="lazy"
+                                                className="h-28 w-full border border-ink/20 object-cover grayscale-[20%] sm:h-24"
+                                            />
+                                        ) : (
+                                            <div className="halftone grid h-24 w-full place-items-center border border-ink/20 bg-paper-deep">
+                                                <span className="t-label bg-paper-light px-2 py-1 text-[0.55rem]">
+                                                    recorte
+                                                </span>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <p className="t-label text-[0.56rem]">
+                                                {article.sourceName} · {formatDate(article.publishedAt)}
+                                            </p>
+                                            <h2 className="font-display mt-1 text-2xl leading-[1.05] group-hover:underline group-hover:decoration-combusken group-hover:underline-offset-4 sm:text-3xl">
+                                                {article.title}
+                                            </h2>
+                                            {plainText(article.summary) ? (
+                                                <p className="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-ink-soft">
+                                                    {plainText(article.summary)}
+                                                </p>
+                                            ) : null}
+                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="border border-dashed border-ink/35 bg-paper-light/60 p-6">
+                                <p className="font-display text-3xl">Nenhum recorte encontrado</p>
+                                <p className="mt-2 text-sm text-ink-soft">
+                                    Ajuste os filtros ou volte mais tarde. Só aparecem aqui matérias aprovadas pela
+                                    curadoria.
+                                </p>
+                            </div>
+                        )}
+
+                        <Pagination
+                            basePath="/noticias"
+                            page={listing.page}
+                            hasPrevious={listing.hasPrevious}
+                            hasNext={listing.hasNext}
+                            params={{ source: filters.source, from: filters.from, to: filters.to }}
+                        />
+                    </section>
                 </div>
-
-                {source || from || to ? (
-                    <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-400">
-                        <span>Filtros ativos</span>
-                        <button type="button" onClick={clear} className="text-emerald-300 hover:text-emerald-200">
-                            limpar
-                        </button>
-                    </div>
-                ) : null}
-
-                {listing.items.length > 0 ? (
-                    <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                        {listing.items.map((article) => (
-                            <Link
-                                key={article.id}
-                                href={`/noticias/${encodeURIComponent(article.slug)}`}
-                                className="group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-emerald-300/30"
-                            >
-                                {article.imageUrl ? (
-                                    <img
-                                        src={article.imageUrl}
-                                        alt=""
-                                        loading="lazy"
-                                        className="h-48 w-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="grid h-48 place-items-center bg-emerald-400/[0.04] text-4xl text-emerald-300/30">
-                                        ✦
-                                    </div>
-                                )}
-                                <div className="flex flex-1 flex-col p-5">
-                                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                                        <span className="text-emerald-300">{article.sourceName}</span>
-                                        <span>· {formatDate(article.publishedAt)}</span>
-                                    </div>
-                                    <h2 className="mt-2 text-lg font-semibold leading-snug text-white group-hover:text-emerald-100">
-                                        {article.title}
-                                    </h2>
-                                    {article.summary ? (
-                                        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-400">
-                                            {article.summary}
-                                        </p>
-                                    ) : null}
-                                </div>
-                            </Link>
-                        ))}
-                    </div>
-                ) : (
-                    <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
-                        <p className="text-lg font-semibold text-white">Nenhuma notícia publicada encontrada</p>
-                        <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-                            Ajuste os filtros ou volte mais tarde. Só aparecem aqui matérias aprovadas pela curadoria.
-                        </p>
-                    </div>
-                )}
-
-                <Pagination
-                    basePath="/noticias"
-                    page={listing.page}
-                    hasPrevious={listing.hasPrevious}
-                    hasNext={listing.hasNext}
-                    params={{ source: filters.source, from: filters.from, to: filters.to }}
-                />
             </main>
         </AppLayout>
     );

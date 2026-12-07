@@ -93,6 +93,7 @@ struct BaseStats {
 
 #[derive(Debug, Clone)]
 struct Profile {
+    id: i64,
     name: String,
     types: Vec<String>,
     stats: BaseStats,
@@ -103,6 +104,7 @@ struct Profile {
 pub struct SlotAnalysis {
     pub slot: i32,
     pub species: String,
+    pub pokemon_id: Option<i64>,
     pub types: Vec<String>,
     pub weaknesses: Vec<String>,
     pub resistances: Vec<String>,
@@ -115,6 +117,7 @@ pub struct SlotAnalysis {
 #[serde(rename_all = "camelCase")]
 pub struct SpeedTier {
     pub species: String,
+    pub pokemon_id: Option<i64>,
     pub speed: i32,
 }
 
@@ -185,11 +188,13 @@ pub async fn analyze(team: &TeamView) -> laravel::Result<TeamAnalysis> {
 
         speed_tiers.push(SpeedTier {
             species: slot.species.clone(),
+            pokemon_id: Some(profile.id),
             speed,
         });
         slots.push(SlotAnalysis {
             slot: slot.slot,
             species: slot.species.clone(),
+            pokemon_id: Some(profile.id),
             types: profile.types,
             weaknesses,
             resistances,
@@ -493,6 +498,7 @@ async fn profile(name: &str) -> laravel::Result<Profile> {
         .collect();
 
     Ok(Profile {
+        id: pokemon.id,
         name: pokemon.name,
         types,
         stats: BaseStats {

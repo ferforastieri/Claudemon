@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Espécime sem sprite">
+    <rect width="64" height="64" fill="#FAF1DD"/>
+    <path d="M32 12c-10 0-18 7.6-18 17 0 5.6 2.9 10.7 7.5 13.9L18 52h28l-3.5-9.1C47.1 39.7 50 34.6 50 29c0-9.4-8-17-18-17Z" fill="none" stroke="#1E1611" stroke-width="2"/>
+    <circle cx="32" cy="29" r="9" fill="none" stroke="#1E1611" stroke-width="2"/>
+    <path d="M25 29h14M32 22v14" stroke="#B11226" stroke-width="2"/>
+</svg>

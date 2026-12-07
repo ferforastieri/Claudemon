@@ -1,3 +1,6 @@
+import PokemonSprite from './PokemonSprite';
+import { titleCase } from '../lib/pokemon';
+
 interface Spread {
     hp: number;
     atk: number;
@@ -10,6 +13,7 @@ interface Spread {
 interface Slot {
     slot: number;
     species: string;
+    pokemonId?: number | null;
     ability: string;
     item: string;
     nature: string;
@@ -22,32 +26,55 @@ export default function TeamSlots({ slots }: { slots: Slot[] }) {
     return (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
             {slots.map((slot) => (
-                <section key={slot.slot} className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-                    <div className="flex items-baseline justify-between gap-3">
-                        <h2 className="text-lg font-semibold text-white">{slot.species}</h2>
-                        <span className="text-xs text-slate-500">Slot {slot.slot + 1}</span>
+                <section key={slot.slot} className="paper-sheet p-4">
+                    <div className="flex items-start gap-3">
+                        <PokemonSprite
+                            id={slot.pokemonId ?? null}
+                            name={slot.species}
+                            className="h-16 w-16"
+                            imageClassName="h-14 w-14"
+                        />
+                        <div className="min-w-0 flex-1">
+                            <p className="t-label text-[0.56rem]">Slot {slot.slot + 1}</p>
+                            <h2 className="font-display truncate text-2xl leading-none">{titleCase(slot.species)}</h2>
+                            <p className="mt-1 text-xs text-ink-soft">
+                                {slot.item} · {slot.ability} · {slot.nature}
+                            </p>
+                        </div>
                     </div>
-                    <p className="mt-1 text-sm text-slate-400">
-                        {slot.item} · {slot.ability} · {slot.nature}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
+
+                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-rule pt-2">
                         {slot.moves.filter(Boolean).map((move) => (
-                            <span
-                                key={move}
-                                className="rounded-full border border-white/10 px-2.5 py-1 text-xs text-slate-200"
-                            >
+                            <span key={move} className="text-xs font-medium">
                                 {move}
                             </span>
                         ))}
                     </div>
-                    <dl className="mt-4 grid grid-cols-6 gap-1 text-center text-[0.65rem]">
-                        {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
-                            <div key={stat} className="rounded-lg bg-black/20 px-1 py-1.5">
-                                <dt className="uppercase text-slate-500">{stat}</dt>
-                                <dd className="font-mono text-slate-200">{slot.evs[stat]}</dd>
-                            </div>
-                        ))}
-                    </dl>
+
+                    <table className="mt-3 w-full border-collapse text-center text-[0.62rem]">
+                        <thead>
+                            <tr>
+                                {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
+                                    <th
+                                        key={stat}
+                                        scope="col"
+                                        className="border-b border-rule pb-1 font-mono uppercase text-ink-soft"
+                                    >
+                                        {stat}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
+                                    <td key={stat} className="pt-1 font-mono tabular-nums">
+                                        {slot.evs[stat]}
+                                    </td>
+                                ))}
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
             ))}
         </div>

@@ -6,6 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::models::{CompetitiveEntry, CompetitiveSnapshot, Pokemon, StatSpread, Team, TeamPokemon};
+use crate::services::species_key;
 
 #[derive(Debug, Clone)]
 pub struct TeamDraft {
@@ -41,6 +42,7 @@ pub struct TeamSummary {
 pub struct SlotView {
     pub slot: i32,
     pub species: String,
+    pub pokemon_id: Option<i64>,
     pub ability: String,
     pub item: String,
     pub nature: String,
@@ -69,9 +71,16 @@ pub struct PublicTeam {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PokemonOption {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TeamOptions {
     pub formats: Vec<String>,
-    pub pokemon: Vec<String>,
+    pub pokemon: Vec<PokemonOption>,
     pub moves: Vec<String>,
     pub items: Vec<String>,
     pub abilities: Vec<String>,
@@ -132,7 +141,16 @@ pub async fn options() -> laravel::Result<TeamOptions> {
         .distinct()
         .pluck(CompetitiveSnapshot::format)
         .await?;
-    let pokemon = Pokemon::query().order_by(Pokemon::name).pluck(Pokemon::name).await?;
+    let pokemon = Pokemon::query()
+        .order_by(Pokemon::name)
+        .get()
+        .await?
+        .into_iter()
+        .map(|pokemon| PokemonOption {
+            id: pokemon.id,
+            name: pokemon.name,
+        })
+        .collect();
     let moves = entries("moves").await?;
     let items = entries("items").await?;
     let abilities = entries("abilities").await?;
@@ -218,6 +236,13 @@ async fn write_slots(team_id: i64, slots: &[SlotDraft]) -> laravel::Result<()> {
 }
 
 async fn slots(team_id: i64) -> laravel::Result<Vec<SlotView>> {
+    let pokemon_ids: std::collections::HashMap<String, i64> = Pokemon::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|pokemon| (species_key(&pokemon.name), pokemon.id))
+        .collect();
+
     Ok(TeamPokemon::query()
         .filter(TeamPokemon::team_id.eq(team_id))
         .order_by(TeamPokemon::slot)
@@ -226,6 +251,7 @@ async fn slots(team_id: i64) -> laravel::Result<Vec<SlotView>> {
         .into_iter()
         .map(|slot| SlotView {
             slot: slot.slot,
+            pokemon_id: pokemon_ids.get(&species_key(&slot.species)).copied(),
             species: slot.species,
             ability: slot.ability,
             item: slot.item,

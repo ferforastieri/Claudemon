@@ -34,42 +34,41 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
     const coordinates = points.map((point, index) => `${x(index)},${y(point.amount)}`).join(' ');
     const first = points[0];
     const last = points[points.length - 1];
-    const stroke = currency === 'USD' ? '#6ee7b7' : '#fde68a';
+    const stroke = currency === 'USD' ? '#1E1611' : '#B11226';
 
     return (
-        <figure className="rounded-3xl border border-white/10 bg-white/[0.02] p-5">
-            <figcaption className="text-sm font-semibold text-white">{title}</figcaption>
-            <p className="mt-1 text-xs text-slate-400">
-                {formatDate(first.observedOn)} a {formatDate(last.observedOn)} · último valor{' '}
+        <figure className="paper-sheet p-4 sm:p-5">
+            <figcaption className="font-display text-2xl leading-none">{title}</figcaption>
+            <p className="t-label mt-2 text-[0.56rem]">
+                {formatDate(first.observedOn)} a {formatDate(last.observedOn)} · último{' '}
                 {formatMoney(last.amount, currency)}
             </p>
 
-            <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mt-4 h-auto w-full" role="img" aria-labelledby={titleId}>
+            <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mt-3 h-auto w-full" role="img" aria-labelledby={titleId}>
                 <title id={titleId}>
                     Histórico de preço em {currency}: de {formatMoney(first.amount, currency)} em{' '}
                     {formatDate(first.observedOn)} a {formatMoney(last.amount, currency)} em{' '}
                     {formatDate(last.observedOn)}.
                 </title>
-                <desc>
-                    {points.length} ponto(s) de histórico. A tabela abaixo repete os mesmos dados de forma acessível.
-                </desc>
+                <desc>{points.length} ponto(s) de histórico. A tabela abaixo repete os mesmos dados.</desc>
 
-                {[0.25, 0.5, 0.75].map((ratio) => (
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
                     <line
                         key={ratio}
                         x1={PADDING}
                         x2={WIDTH - PADDING}
                         y1={PADDING + chartHeight * ratio}
                         y2={PADDING + chartHeight * ratio}
-                        stroke="rgba(255,255,255,0.08)"
+                        stroke="rgba(91,74,58,0.25)"
                         strokeWidth="1"
+                        strokeDasharray={ratio === 0 || ratio === 1 ? undefined : '3 4'}
                     />
                 ))}
 
-                <text x={PADDING} y={PADDING - 10} fill="rgba(148,163,184,0.9)" fontSize="11">
+                <text x={PADDING} y={PADDING - 10} fill="#5B4A3A" fontFamily="monospace" fontSize="11">
                     {formatMoney(max, currency)}
                 </text>
-                <text x={PADDING} y={HEIGHT - PADDING + 20} fill="rgba(148,163,184,0.9)" fontSize="11">
+                <text x={PADDING} y={HEIGHT - PADDING + 20} fill="#5B4A3A" fontFamily="monospace" fontSize="11">
                     {formatMoney(min, currency)}
                 </text>
 
@@ -89,27 +88,25 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
                         key={`${point.observedOn}-${index}`}
                         cx={x(index)}
                         cy={y(point.amount)}
-                        r="4"
+                        r="3.5"
                         fill={stroke}
-                        stroke="#070b12"
+                        stroke="#FAF1DD"
                         strokeWidth="2"
                     />
                 ))}
             </svg>
 
-            <details className="mt-3 text-sm text-slate-300">
-                <summary className="cursor-pointer font-medium text-emerald-300 hover:text-emerald-200">
+            <details className="mt-2 border-t border-rule pt-2 text-sm">
+                <summary className="cursor-pointer font-semibold text-ink underline decoration-combusken underline-offset-4">
                     Ver dados em tabela
                 </summary>
-                <div className="mt-3 overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
+                <div className="mt-2 overflow-x-auto">
+                    <table className="ledger text-xs">
                         <caption className="sr-only">Histórico de preço em {currency}</caption>
                         <thead>
-                            <tr className="text-slate-500">
-                                <th scope="col" className="border-b border-white/10 px-2 py-2 font-medium">
-                                    Data
-                                </th>
-                                <th scope="col" className="border-b border-white/10 px-2 py-2 text-right font-medium">
+                            <tr>
+                                <th scope="col">Data</th>
+                                <th scope="col" className="text-right">
                                     Valor
                                 </th>
                             </tr>
@@ -117,12 +114,8 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
                         <tbody>
                             {points.map((point) => (
                                 <tr key={point.observedOn}>
-                                    <td className="border-b border-white/5 px-2 py-2">
-                                        {formatDate(point.observedOn)}
-                                    </td>
-                                    <td className="border-b border-white/5 px-2 py-2 text-right text-white">
-                                        {formatMoney(point.amount, currency)}
-                                    </td>
+                                    <td>{formatDate(point.observedOn)}</td>
+                                    <td className="num">{formatMoney(point.amount, currency)}</td>
                                 </tr>
                             ))}
                         </tbody>

@@ -15,53 +15,51 @@ interface Team {
 
 export default function TeamsIndex({ teams }: { teams: Team[] }) {
     return (
-        <AppLayout>
-            <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">Times</p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            Meus times
-                        </h1>
-                        <p className="mt-2 text-sm text-slate-400">
-                            Monte até seis Pokémon e valide o conjunto contra as regras do formato.
+        <AppLayout active="/times">
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="flex flex-wrap items-start justify-between gap-5 border-b-2 border-ink pb-5">
+                    <div className="max-w-2xl">
+                        <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">Fichas de time</h1>
+                        <p className="mt-3 text-sm leading-6 text-ink-soft">
+                            Monte até seis Pokémon, registre moves, item, natureza e EVs, e valide o conjunto contra as
+                            regras do formato.
                         </p>
                     </div>
-                    <Link
-                        href="/times/novo"
-                        className="rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300"
-                    >
-                        Novo time
-                    </Link>
-                </div>
+                    <div className="flex items-center gap-3">
+                        <img
+                            src="/brand/257-pixel.png"
+                            alt=""
+                            aria-hidden
+                            className="sprite-pixel h-14 w-14 object-contain"
+                        />
+                        <Link href="/times/novo" className="btn btn-primary">
+                            Novo time
+                        </Link>
+                    </div>
+                </header>
 
                 {teams.length > 0 ? (
-                    <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="mt-6 border-t-2 border-ink">
                         {teams.map((team) => (
-                            <article key={team.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-                                <p className="text-xs text-slate-500">{team.format}</p>
-                                <h2 className="mt-1 text-lg font-semibold text-white">{team.name}</h2>
-                                <p className="mt-2 text-sm text-slate-400">
-                                    {team.slotCount} {team.slotCount === 1 ? 'Pokémon' : 'Pokémon'} · atualizado em{' '}
-                                    {formatDate(team.updatedAt)}
-                                </p>
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    <Link
-                                        href={`/times/${team.id}`}
-                                        className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-300/40 hover:text-white"
-                                    >
+                            <article
+                                key={team.id}
+                                className="grid gap-3 border-b border-rule py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                            >
+                                <div>
+                                    <p className="t-label text-[0.56rem]">
+                                        {team.format} · {team.slotCount} {team.slotCount === 1 ? 'Pokémon' : 'Pokémon'}{' '}
+                                        · atualizado em {formatDate(team.updatedAt)}
+                                    </p>
+                                    <h2 className="font-display mt-1 text-3xl leading-none">{team.name}</h2>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <Link href={`/times/${team.id}`} className="btn px-3 text-xs">
                                         Abrir
                                     </Link>
-                                    <Link
-                                        href={`/times/${team.id}/editar`}
-                                        className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-300/40 hover:text-white"
-                                    >
+                                    <Link href={`/times/${team.id}/editar`} className="btn px-3 text-xs">
                                         Editar
                                     </Link>
-                                    <a
-                                        href={`/times/publico/${team.publicToken}`}
-                                        className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-300/40 hover:text-white"
-                                    >
+                                    <a href={`/times/publico/${team.publicToken}`} className="btn px-3 text-xs">
                                         Link público
                                     </a>
                                 </div>
@@ -71,12 +69,9 @@ export default function TeamsIndex({ teams }: { teams: Team[] }) {
                 ) : (
                     <EmptyState
                         title="Nenhum time criado"
-                        description="Crie seu primeiro time para comparar com o meta competitivo."
+                        description="Crie sua primeira ficha para comparar o time com o meta competitivo."
                         action={
-                            <Link
-                                href="/times/novo"
-                                className="inline-block rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-[#04110c]"
-                            >
+                            <Link href="/times/novo" className="btn btn-primary">
                                 Criar time
                             </Link>
                         }

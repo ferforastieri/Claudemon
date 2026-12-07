@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
 import EmptyState from '../../components/EmptyState';
+import PokemonSprite from '../../components/PokemonSprite';
 import { formatDate } from '../../lib/pokemon';
 
 interface Period {
@@ -21,6 +22,7 @@ interface Usage {
     id: number;
     rank: number;
     name: string;
+    pokemonId: number | null;
     usage: number;
     rawCount: number;
     delta: number | null;
@@ -97,187 +99,202 @@ export default function CompetitiveIndex({ data, filters }: { data: Data; filter
 
     return (
         <AppLayout active="/competitivo">
-            <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">
-                            Competitivo
-                        </p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            Uso do meta por período
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="flex flex-wrap items-start justify-between gap-5 border-b-2 border-ink pb-5">
+                    <div className="max-w-2xl">
+                        <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">
+                            Caderno de batalha
                         </h1>
-                        <p className="mt-2 text-sm text-slate-400">
-                            Dados mensais do Smogon, com cutoff de rating e filtros preservados na URL.
+                        <p className="mt-3 text-sm leading-6 text-ink-soft">
+                            Uso mensal do Smogon por geração, formato, mês e rating. Os filtros ficam na URL; a amostra
+                            e o cutoff acompanham cada recorte.
                         </p>
                     </div>
-
-                    <form
-                        onSubmit={submit}
-                        className="grid w-full max-w-3xl gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
-                    >
-                        <select
-                            value={generation}
-                            onChange={(event) => setGeneration(event.target.value)}
-                            aria-label="Geração"
-                            className="rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
-                        >
-                            <option value="">Geração</option>
-                            {generations.map((value) => (
-                                <option key={value} value={value}>
-                                    {value}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={format}
-                            onChange={(event) => setFormat(event.target.value)}
-                            aria-label="Formato"
-                            className="rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
-                        >
-                            <option value="">Formato</option>
-                            {formats.map((value) => (
-                                <option key={value} value={value}>
-                                    {formatLabel(value)}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={month}
-                            onChange={(event) => setMonth(event.target.value)}
-                            aria-label="Mês"
-                            className="rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
-                        >
-                            <option value="">Mês</option>
-                            {months.map((value) => (
-                                <option key={value} value={value}>
-                                    {formatMonth(value)}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={rating}
-                            onChange={(event) => setRating(event.target.value)}
-                            aria-label="Rating"
-                            className="rounded-full border border-white/10 bg-[#070b12] px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-300/40"
-                        >
-                            <option value="">Rating</option>
-                            {ratings.map((value) => (
-                                <option key={value} value={value}>
-                                    {value}
-                                </option>
-                            ))}
-                        </select>
-                        <button
-                            type="submit"
-                            className="rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300"
-                        >
-                            Filtrar
-                        </button>
-                    </form>
-                </div>
-
-                {generation || format || month || rating ? (
-                    <div className="mt-4 flex items-center gap-3 text-sm text-slate-400">
-                        <span>Filtros ativos</span>
-                        <button type="button" onClick={clear} className="text-emerald-300 hover:text-emerald-200">
-                            limpar
-                        </button>
+                    <div className="flex items-center gap-3">
+                        <img
+                            src="/brand/256-pixel.png"
+                            alt=""
+                            aria-hidden
+                            className="sprite-pixel h-14 w-14 object-contain"
+                        />
+                        <span className="stamp">meta · smogon</span>
                     </div>
-                ) : null}
+                </header>
 
-                {data.selected ? (
-                    <>
-                        <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4 text-sm text-slate-400">
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                <span className="font-semibold text-white">
-                                    {formatLabel(data.selected.format)} · {formatMonth(data.selected.month)} · rating{' '}
-                                    {data.selected.rating}
-                                </span>
-                                <span>{data.selected.battles.toLocaleString('pt-BR')} batalhas</span>
-                                <span>cutoff {data.selected.cutoff}</span>
-                                <span>Importado em {formatDate(data.selected.fetchedAt)}</span>
-                                <a
-                                    href={data.selected.sourceUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="font-semibold text-emerald-300 hover:text-emerald-200"
-                                >
-                                    Fonte: Smogon
-                                </a>
+                <div className="mt-6 grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                    <aside className="lg:sticky lg:top-36 lg:self-start">
+                        <form onSubmit={submit} className="border border-ink/30 bg-paper-light p-3">
+                            <p className="t-label text-[0.58rem]">Recorte do meta</p>
+                            {[
+                                {
+                                    id: 'generation',
+                                    label: 'Geração',
+                                    value: generation,
+                                    set: setGeneration,
+                                    options: generations,
+                                    format: (value: string) => value,
+                                },
+                                {
+                                    id: 'format',
+                                    label: 'Formato',
+                                    value: format,
+                                    set: setFormat,
+                                    options: formats,
+                                    format: formatLabel,
+                                },
+                                {
+                                    id: 'month',
+                                    label: 'Mês',
+                                    value: month,
+                                    set: setMonth,
+                                    options: months,
+                                    format: formatMonth,
+                                },
+                                {
+                                    id: 'rating',
+                                    label: 'Rating',
+                                    value: rating,
+                                    set: setRating,
+                                    options: ratings,
+                                    format: (value: string) => value,
+                                },
+                            ].map((field) => (
+                                <div key={field.id}>
+                                    <label
+                                        htmlFor={`competitive-${field.id}`}
+                                        className="t-label mt-3 block text-[0.55rem]"
+                                    >
+                                        {field.label}
+                                    </label>
+                                    <select
+                                        id={`competitive-${field.id}`}
+                                        value={field.value}
+                                        onChange={(event) => field.set(event.target.value)}
+                                        className="field mt-1 text-sm"
+                                    >
+                                        <option value="">Todos</option>
+                                        {field.options.map((value) => (
+                                            <option key={value} value={value}>
+                                                {field.format(value)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            ))}
+                            <div className="mt-3 flex gap-2">
+                                <button type="submit" className="btn btn-primary flex-1 px-2 text-xs">
+                                    Filtrar
+                                </button>
+                                {generation || format || month || rating ? (
+                                    <button type="button" onClick={clear} className="btn px-2 text-xs">
+                                        Limpar
+                                    </button>
+                                ) : null}
                             </div>
-                        </div>
+                        </form>
+                    </aside>
 
-                        <div className="mt-4 overflow-x-auto rounded-3xl border border-white/10 bg-white/[0.02]">
-                            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-                                <thead>
-                                    <tr className="text-xs tracking-wide text-slate-500 uppercase">
-                                        <th className="border-b border-white/10 px-4 py-3 font-medium">#</th>
-                                        <th className="border-b border-white/10 px-4 py-3 font-medium">Pokémon</th>
-                                        <th className="border-b border-white/10 px-4 py-3 text-right font-medium">
-                                            Uso
-                                        </th>
-                                        <th className="border-b border-white/10 px-4 py-3 text-right font-medium">
-                                            Tendência
-                                        </th>
-                                        <th className="border-b border-white/10 px-4 py-3 text-right font-medium">
-                                            Amostra
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {data.usage.map((usage) => {
-                                        const delta = formatDelta(usage.delta);
+                    <section aria-label="Uso competitivo" className="min-w-0">
+                        {data.selected ? (
+                            <>
+                                <p className="t-label text-[0.58rem]">
+                                    {formatLabel(data.selected.format)} · {formatMonth(data.selected.month)} · rating{' '}
+                                    {data.selected.rating} · {data.selected.battles.toLocaleString('pt-BR')} batalhas ·
+                                    cutoff {data.selected.cutoff} · importado em {formatDate(data.selected.fetchedAt)} ·{' '}
+                                    <a href={data.selected.sourceUrl} target="_blank" rel="noreferrer" className="link">
+                                        fonte Smogon
+                                    </a>
+                                </p>
 
-                                        return (
-                                            <tr key={usage.id} className="transition hover:bg-white/[0.03]">
-                                                <td className="border-b border-white/5 px-4 py-3 font-mono text-xs text-slate-500">
-                                                    {usage.rank}
-                                                </td>
-                                                <td className="border-b border-white/5 px-4 py-3">
-                                                    <Link
-                                                        href={`/competitivo/${usage.id}`}
-                                                        className="font-semibold text-white hover:text-emerald-200"
-                                                    >
-                                                        {usage.name}
-                                                    </Link>
-                                                </td>
-                                                <td className="border-b border-white/5 px-4 py-3 text-right font-semibold text-emerald-300">
-                                                    {usage.usage.toFixed(2)}%
-                                                </td>
-                                                <td className="border-b border-white/5 px-4 py-3 text-right text-xs">
-                                                    {delta ? (
-                                                        <span
-                                                            className={
-                                                                usage.delta! >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                                                            }
-                                                        >
-                                                            {delta}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-slate-600">—</span>
-                                                    )}
-                                                </td>
-                                                <td className="border-b border-white/5 px-4 py-3 text-right text-xs text-slate-500">
-                                                    {usage.rawCount.toLocaleString('pt-BR')}
-                                                </td>
+                                <div className="mt-3 max-w-full overflow-x-auto border-t-2 border-ink">
+                                    <table className="ledger min-w-[640px]">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">#</th>
+                                                <th scope="col">Pokémon</th>
+                                                <th scope="col">Uso</th>
+                                                <th scope="col" className="text-right">
+                                                    Tendência
+                                                </th>
+                                                <th scope="col" className="text-right">
+                                                    Amostra
+                                                </th>
                                             </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </>
-                ) : (
-                    <EmptyState
-                        title="Nenhum período competitivo disponível"
-                        description="Importe um recorte mensal do Smogon para começar."
-                        action={
-                            <code className="inline-block rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-emerald-200">
-                                cargo run -- competitive:sync 2024-01 gen9ou 1825
-                            </code>
-                        }
-                    />
-                )}
+                                        </thead>
+                                        <tbody>
+                                            {data.usage.map((usage) => {
+                                                const delta = formatDelta(usage.delta);
+
+                                                return (
+                                                    <tr key={usage.id}>
+                                                        <td className="num text-ink-soft">{usage.rank}</td>
+                                                        <td>
+                                                            <div className="flex items-center gap-2.5">
+                                                                <PokemonSprite
+                                                                    id={usage.pokemonId}
+                                                                    name={usage.name}
+                                                                    className="h-10 w-10"
+                                                                    imageClassName="h-9 w-9"
+                                                                />
+                                                                <Link
+                                                                    href={`/competitivo/${usage.id}`}
+                                                                    className="font-semibold hover:underline hover:decoration-combusken hover:underline-offset-4"
+                                                                >
+                                                                    {usage.name}
+                                                                </Link>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="h-[7px] w-24 bg-rule/50" aria-hidden>
+                                                                    <span
+                                                                        className="ink-bar-soft block"
+                                                                        style={{
+                                                                            width: `${Math.min(100, usage.usage * 2)}%`,
+                                                                        }}
+                                                                    />
+                                                                </span>
+                                                                <span className="font-mono text-xs font-semibold tabular-nums">
+                                                                    {usage.usage.toFixed(2)}%
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="num text-xs">
+                                                            {delta ? (
+                                                                <span
+                                                                    className={
+                                                                        usage.delta! >= 0 ? 'text-ink' : 'text-margin'
+                                                                    }
+                                                                >
+                                                                    {delta}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-ink-faint">—</span>
+                                                            )}
+                                                        </td>
+                                                        <td className="num text-xs text-ink-soft">
+                                                            {usage.rawCount.toLocaleString('pt-BR')}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </>
+                        ) : (
+                            <EmptyState
+                                title="Nenhum período competitivo"
+                                description="Importe um recorte mensal do Smogon para começar."
+                                action={
+                                    <code className="block border border-ink/25 bg-paper-light px-3 py-2 font-mono text-xs">
+                                        cargo run -- competitive:sync 2024-01 gen9ou 1825
+                                    </code>
+                                }
+                            />
+                        )}
+                    </section>
+                </div>
             </main>
         </AppLayout>
     );

@@ -57,33 +57,21 @@ export default function CardsIndex({ listing, q }: Props) {
 
     return (
         <AppLayout active="/cartas">
-            <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-yellow-200 uppercase">
-                            Cartas & preços{domain === 'pocket' ? ' · Pocket' : ''}
-                        </p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            {q
-                                ? `Cartas para “${q}”`
-                                : (listing.setName ?? (domain === 'pocket' ? 'Pokémon TCG Pocket' : 'Cartas Pokémon'))}
-                        </h1>
-                        <p className="mt-2 text-sm text-slate-400">
-                            {q
-                                ? `${listing.items.length} resultados nesta página · página ${listing.page}`
-                                : `Lançamento ${releaseDate ?? 'recente'} · página ${listing.page}${
-                                      listing.totalPages ? ` de ${listing.totalPages}` : ''
-                                  }`}
-                        </p>
-
-                        <div className="mt-4 inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="border-b-2 border-ink pb-5">
+                    <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">Catálogo de cartas</h1>
+                    <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
+                        Fichas de cartas Pokémon com raridade, coleção e preços de referência do TCGplayer e do
+                        Cardmarket. Valores não incluem frete nem impostos.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+                        <nav aria-label="Domínio de cartas" className="flex gap-1">
                             <Link
                                 href={domainHref('tcg')}
                                 preserveScroll
-                                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                                    domain === 'tcg'
-                                        ? 'bg-yellow-300 text-[#141005]'
-                                        : 'text-slate-300 hover:text-white'
+                                aria-current={domain === 'tcg' ? 'page' : undefined}
+                                className={`border border-ink/30 border-b-0 px-3 py-2 font-mono text-[0.62rem] font-semibold tracking-[0.08em] uppercase ${
+                                    domain === 'tcg' ? 'bg-paper-light text-ink' : 'bg-paper-deep text-ink-soft'
                                 }`}
                             >
                                 TCG tradicional
@@ -91,51 +79,56 @@ export default function CardsIndex({ listing, q }: Props) {
                             <Link
                                 href={domainHref('pocket')}
                                 preserveScroll
-                                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                                    domain === 'pocket'
-                                        ? 'bg-yellow-300 text-[#141005]'
-                                        : 'text-slate-300 hover:text-white'
+                                aria-current={domain === 'pocket' ? 'page' : undefined}
+                                className={`border border-ink/30 border-b-0 px-3 py-2 font-mono text-[0.62rem] font-semibold tracking-[0.08em] uppercase ${
+                                    domain === 'pocket' ? 'bg-paper-light text-ink' : 'bg-paper-deep text-ink-soft'
                                 }`}
                             >
                                 Pocket
                             </Link>
-                        </div>
-                    </div>
+                        </nav>
 
-                    <form onSubmit={submit} className="flex w-full max-w-md gap-2">
-                        <input
-                            value={value}
-                            onChange={(event) => setValue(event.target.value)}
-                            aria-label="Buscar carta por nome"
-                            placeholder="Buscar carta por nome (ex.: charizard)"
-                            className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-yellow-200/40"
-                        />
-                        <button
-                            type="submit"
-                            className="rounded-full bg-yellow-300 px-5 py-2.5 text-sm font-semibold text-[#141005] transition hover:bg-yellow-200"
-                        >
-                            Buscar
+                        <form onSubmit={submit} className="flex w-full min-w-0 max-w-md gap-2">
+                            <label htmlFor="cards-search" className="sr-only">
+                                Buscar carta por nome
+                            </label>
+                            <input
+                                id="cards-search"
+                                value={value}
+                                onChange={(event) => setValue(event.target.value)}
+                                placeholder="Buscar carta por nome (ex.: charizard)"
+                                className="field flex-1 text-sm"
+                            />
+                            <button type="submit" className="btn btn-primary px-3 text-xs">
+                                Buscar
+                            </button>
+                        </form>
+                    </div>
+                </header>
+
+                <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="t-label text-[0.6rem]">
+                        {q
+                            ? `${listing.items.length} resultados nesta página · página ${listing.page}`
+                            : `${listing.setName ?? (domain === 'pocket' ? 'Pokémon TCG Pocket' : 'Cartas Pokémon')} · lançamento ${releaseDate ?? 'recente'} · página ${listing.page}${
+                                  listing.totalPages ? ` de ${listing.totalPages}` : ''
+                              }`}
+                    </p>
+                    {q ? (
+                        <button type="button" onClick={clear} className="link text-xs">
+                            limpar filtro
                         </button>
-                    </form>
+                    ) : null}
                 </div>
 
-                {q ? (
-                    <div className="mt-4 flex items-center gap-3 text-sm text-slate-400">
-                        <span>Filtro ativo: {q}</span>
-                        <button type="button" onClick={clear} className="text-yellow-200 hover:text-yellow-100">
-                            limpar
-                        </button>
-                    </div>
-                ) : (
-                    <p className="mt-6 rounded-2xl border border-yellow-200/15 bg-yellow-200/[0.04] px-4 py-3 text-xs text-yellow-100/80">
-                        {domain === 'pocket'
-                            ? 'Pokémon TCG Pocket é o jogo digital; preços de mercado podem não existir para estas cartas.'
-                            : 'Preços de referência do mercado internacional. Valores em USD (TCGplayer) e EUR (Cardmarket) não incluem frete nem impostos.'}
-                    </p>
-                )}
+                <p className="note mt-3 text-xs">
+                    {domain === 'pocket'
+                        ? 'Pokémon TCG Pocket é o jogo digital; preços de mercado podem não existir para estas cartas.'
+                        : 'Preços de referência do mercado internacional em USD (TCGplayer) e EUR (Cardmarket).'}
+                </p>
 
                 {listing.items.length > 0 ? (
-                    <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
                         {listing.items.map((card) => (
                             <TradingCardTile key={card.id} card={card} />
                         ))}
@@ -145,10 +138,7 @@ export default function CardsIndex({ listing, q }: Props) {
                         title="Nenhuma carta encontrada"
                         description="Tente o nome em inglês, como aparece na carta original."
                         action={
-                            <Link
-                                href={domainHref('tcg')}
-                                className="inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-yellow-200/40"
-                            >
+                            <Link href={domainHref('tcg')} className="btn btn-primary">
                                 Ver lançamentos
                             </Link>
                         }

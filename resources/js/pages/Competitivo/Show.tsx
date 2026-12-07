@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import AppLayout from '../../components/AppLayout';
+import PokemonSprite from '../../components/PokemonSprite';
 import { formatDate } from '../../lib/pokemon';
 
 interface Period {
@@ -29,6 +30,7 @@ interface Detail {
     id: number;
     rank: number;
     name: string;
+    pokemonId: number | null;
     usage: number;
     rawCount: number;
     delta: number | null;
@@ -72,68 +74,69 @@ export default function CompetitiveShow({ data }: { data: Detail }) {
 
     return (
         <AppLayout active="/competitivo">
-            <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-                <Link href={back} className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">
-                    ← Voltar para o competitivo
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <Link href={back} className="link text-sm font-semibold">
+                    ← Voltar ao caderno de batalha
                 </Link>
 
-                <header className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span>#{data.rank}</span>
-                        <span>· {formatLabel(data.snapshot.format)}</span>
-                        <span>· {formatMonth(data.snapshot.month)}</span>
-                        <span>· rating {data.snapshot.rating}</span>
+                <header className="mt-5 flex flex-wrap items-start justify-between gap-5 border-b-2 border-ink pb-5">
+                    <div className="flex items-start gap-4">
+                        <PokemonSprite
+                            id={data.pokemonId}
+                            name={data.name}
+                            className="h-24 w-24"
+                            imageClassName="h-20 w-20"
+                        />
+                        <div>
+                            <p className="t-label text-[0.58rem]">
+                                #{data.rank} · {formatLabel(data.snapshot.format)} · {formatMonth(data.snapshot.month)}{' '}
+                                · rating {data.snapshot.rating}
+                            </p>
+                            <h1 className="font-display mt-1 text-4xl leading-[0.95] sm:text-5xl">{data.name}</h1>
+                            <p className="mt-2 font-mono text-2xl font-semibold tabular-nums">
+                                {data.usage.toFixed(2)}%
+                            </p>
+                        </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-4">
-                        <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">{data.name}</h1>
-                        <span className="text-2xl font-semibold text-emerald-300">{data.usage.toFixed(2)}%</span>
+                    <div className="max-w-md text-sm leading-6 text-ink-soft">
                         {delta ? (
-                            <span
-                                className={`text-sm font-semibold ${data.delta! >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}
-                            >
-                                {delta} vs. mês anterior
-                            </span>
+                            <p>
+                                <strong className={data.delta! >= 0 ? 'text-ink' : 'text-margin'}>{delta}</strong> vs.
+                                mês anterior
+                            </p>
                         ) : (
-                            <span className="text-sm text-slate-500">Sem período anterior para comparação</span>
+                            <p>Sem período anterior para comparação.</p>
                         )}
+                        <p className="mt-1">
+                            {data.rawCount.toLocaleString('pt-BR')} usos em{' '}
+                            {data.snapshot.battles.toLocaleString('pt-BR')} batalhas · cutoff {data.snapshot.cutoff} ·
+                            importado em {formatDate(data.snapshot.fetchedAt)} ·{' '}
+                            <a href={data.snapshot.sourceUrl} target="_blank" rel="noreferrer" className="link">
+                                fonte Smogon
+                            </a>
+                        </p>
                     </div>
-                    <p className="mt-3 text-sm text-slate-400">
-                        Amostra de {data.rawCount.toLocaleString('pt-BR')} usos em{' '}
-                        {data.snapshot.battles.toLocaleString('pt-BR')} batalhas · cutoff {data.snapshot.cutoff} ·
-                        importado em {formatDate(data.snapshot.fetchedAt)} ·{' '}
-                        <a
-                            href={data.snapshot.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-emerald-300 hover:text-emerald-200"
-                        >
-                            fonte: Smogon
-                        </a>
-                    </p>
                 </header>
 
                 {data.groups.length > 0 ? (
-                    <div className="mt-8 grid gap-5 md:grid-cols-2">
+                    <div className="mt-6 grid gap-6 md:grid-cols-2">
                         {data.groups.map((group) => (
-                            <section
-                                key={group.kind}
-                                className="rounded-3xl border border-white/10 bg-white/[0.02] p-5"
-                            >
-                                <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
+                            <section key={group.kind}>
+                                <h2 className="font-display text-2xl leading-none">
                                     {GROUP_LABELS[group.kind] ?? group.kind}
                                 </h2>
-                                <div className="mt-4 space-y-3">
+                                <div className="mt-2 border-t border-rule">
                                     {group.entries.map((entry) => (
-                                        <div key={entry.name}>
+                                        <div key={entry.name} className="border-b border-rule py-1.5">
                                             <div className="flex items-baseline justify-between gap-3 text-sm">
-                                                <span className="truncate text-slate-200">{entry.name}</span>
-                                                <span className="shrink-0 font-semibold text-white">
+                                                <span className="truncate font-mono text-xs">{entry.name}</span>
+                                                <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
                                                     {entry.percent.toFixed(2)}%
                                                 </span>
                                             </div>
-                                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                                            <div className="mt-1 h-[5px] bg-rule/50" aria-hidden>
                                                 <div
-                                                    className="h-full rounded-full bg-emerald-400"
+                                                    className="ink-bar h-[5px]"
                                                     style={{ width: `${Math.min(100, entry.percent)}%` }}
                                                 />
                                             </div>
@@ -144,9 +147,7 @@ export default function CompetitiveShow({ data }: { data: Detail }) {
                         ))}
                     </div>
                 ) : (
-                    <p className="mt-8 rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm text-slate-400">
-                        Nenhum detalhe de uso disponível para este Pokémon.
-                    </p>
+                    <p className="note mt-6">Nenhum detalhe de uso disponível para este Pokémon.</p>
                 )}
             </main>
         </AppLayout>
