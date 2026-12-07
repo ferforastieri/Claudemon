@@ -3,6 +3,8 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
+use laravel::validation::ValidRequest;
 
 use crate::http::handlers::profile;
 use crate::models::User;
@@ -36,11 +38,18 @@ pub async fn show_login() -> Page {
     inertia::render("Auth/Login", props! {})
 }
 
-pub async fn login(auth: Auth<User>, Valid(form): Valid<Login>) -> laravel::Result<Redirect> {
+pub async fn login(auth: Auth<User>, form: ValidRequest<Login>) -> laravel::Result<Redirect> {
+    let limit = Limit::per_minute(5);
+    let key = format!("login:{}|{}", form.email, form.request().ip());
+
+    rate_limit::check(&key, limit).await??;
+
     let Some(user) = auth.validate(&form.email, &form.password).await? else {
+        rate_limit::hit(&key, limit).await?;
         laravel::validation::invalid!(email => "E-mail ou senha incorretos.");
     };
 
+    rate_limit::clear(&key).await?;
     auth.login(&user).remember(form.remember).await?;
 
     Ok(Redirect::intended(profile::show, ()))

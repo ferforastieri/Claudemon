@@ -21,12 +21,12 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `auth`, `profile`, `passwords`, `verification`, `news_admin`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `chat`, `pokedex`, `cards`, `competitive`, `teams`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `News/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
-| `resources/js/components/` | componentes compartilhados |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `News/*`, `Competitivo/*`, `Teams/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
+| `resources/js/components/` | componentes compartilhados, incluindo `EmptyState`, `ErrorState`, `Skeleton`, `LegalPage` e `Pagination` |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
 
@@ -62,6 +62,76 @@ O primeiro admin é criado por `user:admin <email>`. O painel
 `/admin/noticias` lista rascunhos, histórico e a saúde das execuções. O portal
 público `/noticias` e `/noticias/{slug}` expõe apenas artigos `published`, com
 filtros por fonte/data, fonte original linkada e conteúdo sanitizado.
+
+## Competitivo
+
+`competitive:sync <mês> <formato> <rating>` baixa o JSON de caos do Smogon,
+valida mês/formato/rating, calcula SHA-256 do conteúdo e importa snapshots,
+uso por Pokémon e breakdowns (moves, itens, habilidades, parceiros e spreads)
+em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
+alterado substitui as linhas daquele período. `/competitivo` lista períodos e
+filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
+tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
+
+## Acessibilidade e SEO
+
+Todas as páginas usam `AppLayout`, que oferece skip link para `#main-content`,
+landmarks e foco visível. Formulários usam `FormField` (label + erro associados);
+estados vazios/erro usam `EmptyState`/`ErrorState`, e `Skeleton`/`PageSkeleton`
+ficam disponíveis para conteúdo carregado depois. Metadados são definidos com
+`head::merge`: defaults em `src/app.rs`, títulos/descrições nos handlers e
+`hidden_from_robots` nas áreas de conta/admin. `/robots.txt` e `/sitemap.xml`
+são gerados em `src/http/handlers/seo.rs`; páginas privadas ficam fora do índice.
+
+## Times
+
+Usuários autenticados criam até seis slots em `/times`, com espécie existente na
+Pokédex, quatro moves, item, habilidade, natureza, EVs (0–252 por stat e até 508
+no total) e IVs (0–31). O formato precisa existir nos snapshots competitivos.
+`TeamPolicy` limita leitura/edição/exclusão ao dono. A validação aplica cláusula
+de espécie, cláusula de item em formatos `vgc`/`doubles` e bans cadastrados em
+`team_format_bans` para o formato. Cada time recebe um token público usado em
+`/times/publico/{token}`, que expõe apenas nome, formato e slots — nunca dados da
+conta.
+
+## Segurança
+
+Rate limits ficam nas rotas (`Throttle`) e no login, que conta apenas falhas por
+e-mail + IP. `security_headers` adiciona CSP, `X-Frame-Options: DENY`,
+`nosniff`, Referrer-Policy, Permissions-Policy e HSTS quando `APP_URL` é HTTPS.
+O body é limitado globalmente a 1 MB (2 MB em multipart) e a ingestão de notícias
+rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaults
+seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
+e limites ajustáveis estão em [`security.md`](security.md).
+
+## Chat
+
+O chat autenticado usa Workers AI através do AI Gateway (`src/services/ai_chat.rs`),
+com histórico em `chat_conversations`/`chat_messages` e autorização por dono.
+Mensagens são limitadas a 2.000 caracteres, 10 envios/min por usuário e 40
+mensagens por conversa; tokens/modelo são registrados quando o provedor informa.
+O backend usa prompt de sistema em pt-BR e retorna erro honesto quando o provedor
+falha, sem resposta simulada. Ferramentas/citações e RAG ficam para #16/#17.
+Configuração e falhas esperadas estão em [`ai-chat.md`](ai-chat.md).
+
+## Dano e análise
+
+O motor roda em Rust (`src/services/damage.rs`), sem chamada externa por
+request. Ele usa stats base da Pokédex, EVs/IVs, natureza, item, habilidade,
+STAB, efetividade, clima/terreno e crítico. A análise deriva fraquezas,
+resistências, imunidades, cobertura e velocidade. O cálculo é determinístico:
+nível 100, rolagem de 85%–100% do dano máximo, sem RNG. O catálogo de moves é
+estático e cobre os principais moves competitivos; moves fora dele retornam erro
+claro. Fórmula e limites estão em [`damage-formula.md`](damage-formula.md).
+
+## Privacidade e dados
+
+`/privacidade`, `/termos`, `/cookies` e `/contato` são públicas e linkadas no
+rodapé e no cadastro. O rodapé declara o projeto de fã sem vínculo com Nintendo,
+The Pokémon Company, Creatures ou Game Freak. Usuários autenticados podem baixar
+um JSON com seus dados em `/conta/dados` e excluir a conta em `/conta/excluir`,
+confirmando a senha atual e a palavra `EXCLUIR`; a exclusão remove o usuário e
+encerra a sessão. Backups podem permanecer por até 30 dias, como documentado.
 
 ## Dados externos e cache
 

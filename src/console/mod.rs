@@ -1,4 +1,5 @@
 mod admin;
+mod competitive;
 mod inspire;
 mod news;
 mod pokemon_sync;

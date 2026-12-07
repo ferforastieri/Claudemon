@@ -1,6 +1,11 @@
+pub mod ai_chat;
+pub mod competitive;
+pub mod competitive_sync;
+pub mod damage;
 pub mod news;
 pub mod news_ingest;
 pub mod pokeapi;
 pub mod pokedex;
 pub mod pokemon_sync;
 pub mod tcgdex;
+pub mod teams;

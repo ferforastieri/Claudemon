@@ -6,12 +6,25 @@ import PokemonTile from '../components/PokemonTile';
 import TradingCardTile from '../components/TradingCardTile';
 import type { Card, PokemonSummary } from '../types/pokemon';
 
+interface Chat {
+    conversationId: number;
+    messages: {
+        role: string;
+        content: string;
+        model: string | null;
+        totalTokens: number | null;
+        createdAt: string;
+    }[];
+}
+
 interface Props {
     featuredPokemon: PokemonSummary[];
     featuredCards: Card[];
+    chat: Chat | null;
+    authenticated: boolean;
 }
 
-export default function Home({ featuredPokemon, featuredCards }: Props) {
+export default function Home({ featuredPokemon, featuredCards, chat, authenticated }: Props) {
     return (
         <AppLayout active="/">
             <main>
@@ -62,7 +75,7 @@ export default function Home({ featuredPokemon, featuredCards }: Props) {
                         </dl>
                     </div>
 
-                    <ChatPanel />
+                    <ChatPanel chat={chat} authenticated={authenticated} />
                 </section>
 
                 <section className="border-t border-white/5 bg-white/[0.015]">
