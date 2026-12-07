@@ -4,8 +4,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, auth, cards, chat, competitive, home, legal, news, news_admin, passwords, pokedex, profile, seo, teams,
-    verification,
+    account, auth, cards, chat, competitive, home, legal, news, news_admin, passwords, pokedex, profile, search, seo,
+    teams, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -19,6 +19,9 @@ pub fn routes(route: &mut Router) {
         .get("/cartas", cards::index)
         .middleware(Throttle::per_minute(60).bucket("search"));
     route.get("/cartas/{card}", cards::show);
+    route
+        .get("/buscar", search::index)
+        .middleware(Throttle::per_minute(60).bucket("search"));
     route.get("/noticias", news::index);
     route.get("/noticias/{slug}", news::show);
     route.get("/privacidade", legal::privacy);

@@ -26,6 +26,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Home com destaques e chat real via Workers AI/AI Gateway, histórico por conta, limite de uso, ferramentas tipadas com fontes/citações e estado de erro honesto.
 - RAG com pgvector: notícias publicadas são chunkadas/embedadas de forma idempotente e recuperadas como dados citados, com proteção contra prompt injection.
 - Harness de avaliação do assistente com dataset dourado, métricas de fatos/ferramentas/citações/idioma/atualidade e baseline no CI.
+- Busca global no cabeçalho e em `/buscar`, agrupando Pokémon, cartas, notícias publicadas e competitivo com índices trigram.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
 - Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
