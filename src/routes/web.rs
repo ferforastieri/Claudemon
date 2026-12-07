@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, cards, home, passwords, pokedex, profile, verification};
+use crate::http::handlers::{auth, cards, home, news_admin, passwords, pokedex, profile, verification};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::index);
@@ -35,6 +35,13 @@ pub fn routes(route: &mut Router) {
         route.get("/perfil", profile::show);
         route.post("/perfil", profile::update);
         route.post("/perfil/senha", profile::update_password);
+
+        route.get("/admin/noticias", news_admin::index);
+        route.get("/admin/noticias/{article}", news_admin::show);
+        route.post("/admin/noticias/{article}/publicar", news_admin::publish);
+        route.post("/admin/noticias/{article}/rejeitar", news_admin::reject);
+        route.post("/admin/fontes", news_admin::store_source);
+        route.post("/admin/fontes/{source}/retry", news_admin::retry_source);
     });
 
     route.fallback(async || laravel::abort(404));
