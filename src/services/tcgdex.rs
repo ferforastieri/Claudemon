@@ -1,327 +1,405 @@
-use laravel::cache;
-use laravel::http::client::{self, Error};
+use std::collections::HashSet;
+
+use laravel::http::client::{self, Backoff, Error};
 use laravel::prelude::*;
-use laravel::stream::{self, StreamExt};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde_json::Value;
 
 const BASE_URL: &str = "https://api.tcgdex.net/v2/en";
-const PER_PAGE_LIMIT: u32 = 40;
-const CONCURRENCY: usize = 8;
-const FEATURED_CARDS: [&str; 6] = ["base1-4", "base1-58", "base1-2", "base1-10", "base1-15", "base1-16"];
+const RETRIES: u32 = 3;
+const POCKET_SERIES: &str = "tcgp";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Card {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Domain {
+    Tcg,
+    Pocket,
+}
+
+impl Domain {
+    pub fn from_param(value: &str) -> Self {
+        if value.eq_ignore_ascii_case("pocket") {
+            Self::Pocket
+        } else {
+            Self::Tcg
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Tcg => "tcg",
+            Self::Pocket => "pocket",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SetSummary {
     pub id: String,
     pub name: String,
-    pub image: String,
-    pub set_name: String,
+    pub logo: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SetDetail {
+    pub id: String,
+    pub name: String,
+    pub series_id: Option<String>,
+    pub release_date: Option<String>,
+    pub logo: Option<String>,
+    pub card_count_official: Option<u32>,
+    pub card_count_total: Option<u32>,
+    pub cards: Vec<CardStub>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CardStub {
+    pub id: String,
+    pub local_id: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CardDetail {
+    pub id: String,
     pub set_id: String,
+    pub set_name: String,
+    pub local_id: Option<String>,
+    pub name: String,
+    pub image: Option<String>,
     pub rarity: Option<String>,
     pub category: Option<String>,
     pub hp: Option<u32>,
     pub types: Vec<String>,
-    pub price_usd: Option<f64>,
-    pub price_eur: Option<f64>,
-    pub price_updated: Option<String>,
+    pub variants: Vec<VariantDetail>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CardListing {
-    pub items: Vec<Card>,
-    pub page: u32,
-    pub per_page: u32,
-    pub total: Option<u32>,
-    pub total_pages: Option<u32>,
-    pub has_previous: bool,
-    pub has_next: bool,
-    pub set_name: Option<String>,
-    pub set_release_date: Option<String>,
-    pub query: Option<String>,
+#[derive(Debug, Clone)]
+pub struct VariantDetail {
+    pub key: String,
+    pub source_id: Option<String>,
+    pub kind: Option<String>,
+    pub subtype: Option<String>,
+    pub size: Option<String>,
+    pub stamp: Option<String>,
+    pub prices: Vec<PriceQuote>,
 }
 
-pub async fn latest(page: u32, per_page: u32) -> laravel::Result<CardListing> {
-    let page = page.max(1);
-    let per_page = per_page.clamp(1, PER_PAGE_LIMIT);
-    let set = newest_set().await?;
-
-    let cards: Vec<RawCardStub> = set.cards.into_iter().filter(|card| card.image.is_some()).collect();
-    let total = cards.len() as u32;
-    let total_pages = total.div_ceil(per_page);
-    let start = ((page - 1) * per_page) as usize;
-
-    let cards = cards.into_iter().skip(start).take(per_page as usize).collect();
-    let items = fetch_cards(cards).await?;
-
-    Ok(CardListing {
-        items,
-        page,
-        per_page,
-        total: Some(total),
-        total_pages: Some(total_pages),
-        has_previous: page > 1,
-        has_next: page < total_pages,
-        set_name: Some(set.name),
-        set_release_date: set.release_date,
-        query: None,
-    })
+#[derive(Debug, Clone)]
+pub struct PriceQuote {
+    pub source: &'static str,
+    pub currency: &'static str,
+    pub amount: f64,
+    pub updated: Option<String>,
 }
 
-pub async fn search(query: &str, page: u32, per_page: u32) -> laravel::Result<CardListing> {
-    let query = query.trim().to_lowercase();
+pub async fn sets(domain: Domain) -> laravel::Result<Vec<SetSummary>> {
+    let pocket = pocket_sets().await?;
 
-    if query.is_empty() {
-        return latest(page, per_page).await;
+    if domain == Domain::Pocket {
+        return Ok(pocket);
     }
 
-    let page = page.max(1);
-    let per_page = per_page.clamp(1, PER_PAGE_LIMIT);
-    let key = format!("tcgdex:search:{query}:{page}:{per_page}");
-    let searched = query.clone();
+    let pocket_ids: HashSet<String> = pocket.into_iter().map(|set| set.id).collect();
+    let sets: Vec<RawSetSummary> = request("/sets").await?;
 
-    let stubs: Vec<RawCardStub> = cache::remember(&key, 1.hour(), async move || {
-        let cards = client::get(format!("{BASE_URL}/cards"))
-            .query(json!({
-                "name": searched,
-                "pagination:page": page,
-                "pagination:itemsPerPage": per_page,
-            }))
-            .ensure_successful()
-            .await?
-            .json()?;
+    Ok(sets
+        .into_iter()
+        .filter(|set| !pocket_ids.contains(&set.id))
+        .map(|set| SetSummary {
+            id: set.id,
+            name: set.name,
+            logo: set.logo,
+        })
+        .collect())
+}
 
-        Ok(cards)
-    })
-    .await?;
+pub async fn set_detail(id: &str) -> laravel::Result<SetDetail> {
+    let raw: RawSet = request_with_id("/sets/{id}", id).await?;
+    let counts = raw.card_count.unwrap_or_default();
 
-    let has_next = stubs.len() == per_page as usize;
-    let items = fetch_cards(stubs.into_iter().filter(|card| card.image.is_some()).collect()).await?;
-
-    Ok(CardListing {
-        items,
-        page,
-        per_page,
-        total: None,
-        total_pages: None,
-        has_previous: page > 1,
-        has_next,
-        set_name: None,
-        set_release_date: None,
-        query: Some(query),
+    Ok(SetDetail {
+        id: raw.id,
+        name: raw.name,
+        series_id: raw.serie.map(|series| series.id),
+        release_date: raw.release_date,
+        logo: raw.logo,
+        card_count_official: counts.official,
+        card_count_total: counts.total,
+        cards: raw
+            .cards
+            .into_iter()
+            .map(|card| CardStub {
+                id: card.id,
+                local_id: card.local_id,
+            })
+            .collect(),
     })
 }
 
-pub async fn featured() -> laravel::Result<Vec<Card>> {
-    cache::remember("tcgdex:featured", 6.hours(), async || {
-        let mut ids = Vec::with_capacity(FEATURED_CARDS.len());
-        for id in FEATURED_CARDS {
-            ids.push(id.to_string());
-        }
-
-        let loaded = stream::iter(ids)
-            .map(load_card)
-            .buffered(CONCURRENCY)
-            .collect::<Vec<_>>()
-            .await;
-
-        let mut cards = Vec::with_capacity(loaded.len());
-        for card in loaded {
-            if let Some(card) = card? {
-                cards.push(card);
-            }
-        }
-
-        Ok(cards)
-    })
-    .await
-}
-
-async fn fetch_cards(stubs: Vec<RawCardStub>) -> laravel::Result<Vec<Card>> {
-    let loaded = stream::iter(stubs)
-        .map(|stub| load_card(stub.id))
-        .buffered(CONCURRENCY)
-        .collect::<Vec<_>>()
-        .await;
-
-    let mut cards = Vec::with_capacity(loaded.len());
-    for card in loaded {
-        if let Some(card) = card? {
-            cards.push(card);
-        }
-    }
-
-    Ok(cards)
-}
-
-async fn load_card(id: String) -> laravel::Result<Option<Card>> {
-    let key = format!("tcgdex:card:{id}");
-
-    if let Some(card) = cache::get::<Card>(&key).await? {
-        return Ok(Some(card));
-    }
-
-    let raw = match request_card(&id).await {
+pub async fn card_detail(id: &str) -> laravel::Result<Option<CardDetail>> {
+    let raw = match request_with_id::<RawCard>("/cards/{id}", id).await {
         Ok(raw) => raw,
         Err(Error::Status(response)) if response.status() == 404 => return Ok(None),
         Err(error) => return Err(error.into()),
     };
 
-    let card = card_from(raw);
-    cache::put(&key, &card, 6.hours()).await?;
+    let set_id = raw.set.as_ref().map(|set| set.id.clone()).unwrap_or_default();
+    let set_name = raw.set.as_ref().map(|set| set.name.clone()).unwrap_or_default();
+    let variants = variants_from(&raw);
 
-    Ok(Some(card))
+    Ok(Some(CardDetail {
+        id: raw.id,
+        set_id,
+        set_name,
+        local_id: raw.local_id,
+        name: raw.name,
+        image: raw.image.as_deref().map(image_url),
+        rarity: raw.rarity,
+        category: raw.category,
+        hp: raw.hp,
+        types: raw.types.unwrap_or_default(),
+        variants,
+    }))
 }
 
-async fn newest_set() -> laravel::Result<NewestSet> {
-    cache::remember("tcgdex:newest-set", 1.hour(), async || {
-        let sets: Vec<RawSetSummary> = client::get(format!("{BASE_URL}/sets"))
-            .query(json!({
-                "sort:field": "releaseDate",
-                "sort:order": "DESC",
-                "pagination:itemsPerPage": 5,
-            }))
-            .ensure_successful()
-            .await?
-            .json()?;
+async fn pocket_sets() -> laravel::Result<Vec<SetSummary>> {
+    let series: RawSeries = request(&format!("/series/{POCKET_SERIES}")).await?;
 
-        for summary in sets {
-            let set: RawSet = client::get(format!("{BASE_URL}/sets/{{id}}"))
-                .url_parameters([("id", &summary.id)])
-                .ensure_successful()
-                .await?
-                .json()?;
-
-            if !set.cards.is_empty() {
-                return Ok(NewestSet {
-                    name: set.name,
-                    release_date: set.release_date,
-                    cards: set.cards,
-                });
-            }
-        }
-
-        Err(laravel::abort_with(
-            502,
-            "Nenhuma coleção de cartas está disponível agora.",
-        ))
-    })
-    .await
+    Ok(series
+        .sets
+        .into_iter()
+        .map(|set| SetSummary {
+            id: set.id,
+            name: set.name,
+            logo: set.logo,
+        })
+        .collect())
 }
 
-async fn request_card(id: &str) -> Result<RawCard, Error> {
-    client::get(format!("{BASE_URL}/cards/{{id}}"))
-        .url_parameters([("id", id)])
+async fn request<T: for<'de> Deserialize<'de>>(path: &str) -> Result<T, Error> {
+    client::get(format!("{BASE_URL}{path}"))
+        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
         .ensure_successful()
         .await?
         .json()
 }
 
-fn card_from(raw: RawCard) -> Card {
-    let price_usd = raw.pricing.as_ref().and_then(tcgplayer_price);
-    let price_eur = raw.pricing.as_ref().and_then(cardmarket_price);
-    let price_updated = raw.pricing.as_ref().and_then(price_updated);
-    let image = image_url(raw.image.as_deref());
-    let set_name = raw.set.as_ref().map(|set| set.name.clone()).unwrap_or_default();
-    let set_id = raw.set.as_ref().map(|set| set.id.clone()).unwrap_or_default();
+async fn request_with_id<T: for<'de> Deserialize<'de>>(path: &str, id: &str) -> Result<T, Error> {
+    client::get(format!("{BASE_URL}{path}"))
+        .url_parameters([("id", id)])
+        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
+        .ensure_successful()
+        .await?
+        .json()
+}
 
-    Card {
-        id: raw.id,
-        name: raw.name,
-        image,
-        set_name,
-        set_id,
-        rarity: raw.rarity,
-        category: raw.category,
-        hp: raw.hp,
-        types: raw.types.unwrap_or_default(),
-        price_usd,
-        price_eur,
-        price_updated,
+fn image_url(base: &str) -> String {
+    format!("{}/high.webp", base.trim_end_matches('/'))
+}
+
+fn variants_from(raw: &RawCard) -> Vec<VariantDetail> {
+    if let Some(detailed) = raw.variants_detailed.as_ref().filter(|variants| !variants.is_empty()) {
+        return detailed
+            .iter()
+            .enumerate()
+            .map(|(index, variant)| {
+                let source_id = variant
+                    .variant_id
+                    .clone()
+                    .filter(|id| !id.is_empty() && id != "generated");
+                let key = source_id.clone().unwrap_or_else(|| format!("generated-{index}"));
+                let pricing = variant.pricing.as_ref().or(raw.pricing.as_ref());
+
+                VariantDetail {
+                    key,
+                    source_id,
+                    kind: variant.kind.clone(),
+                    subtype: variant.subtype.clone(),
+                    size: variant.size.clone(),
+                    stamp: variant.stamp.as_ref().map(|stamp| stamp.join(",")),
+                    prices: price_quotes(pricing, variant.kind.as_deref()),
+                }
+            })
+            .collect();
     }
+
+    let mut variants = Vec::new();
+    if let Some(flags) = &raw.variants {
+        let entries = [
+            ("normal", flags.normal),
+            ("holo", flags.holo),
+            ("reverse", flags.reverse),
+            ("firstEdition", flags.first_edition),
+            ("promo", flags.w_promo),
+        ];
+
+        for (kind, present) in entries {
+            if present {
+                variants.push(VariantDetail {
+                    key: kind.to_string(),
+                    source_id: None,
+                    kind: Some(kind.to_string()),
+                    subtype: None,
+                    size: None,
+                    stamp: None,
+                    prices: price_quotes(raw.pricing.as_ref(), Some(kind)),
+                });
+            }
+        }
+    }
+
+    if variants.is_empty() {
+        let prices = price_quotes(raw.pricing.as_ref(), None);
+        if !prices.is_empty() {
+            variants.push(VariantDetail {
+                key: "default".to_string(),
+                source_id: None,
+                kind: None,
+                subtype: None,
+                size: None,
+                stamp: None,
+                prices,
+            });
+        }
+    }
+
+    variants
 }
 
-fn image_url(base: Option<&str>) -> String {
-    base.map(|base| format!("{}/high.webp", base.trim_end_matches('/')))
-        .unwrap_or_default()
+fn price_quotes(pricing: Option<&Value>, kind: Option<&str>) -> Vec<PriceQuote> {
+    let Some(pricing) = pricing else {
+        return Vec::new();
+    };
+
+    let mut quotes = Vec::new();
+
+    if let Some(tcgplayer) = pricing.get("tcgplayer").and_then(Value::as_object)
+        && let Some(amount) = tcgplayer_amount(tcgplayer, kind)
+    {
+        quotes.push(PriceQuote {
+            source: "tcgplayer",
+            currency: "USD",
+            amount,
+            updated: tcgplayer.get("updated").and_then(Value::as_str).map(str::to_string),
+        });
+    }
+
+    if let Some(cardmarket) = pricing.get("cardmarket").and_then(Value::as_object)
+        && let Some(amount) = cardmarket_amount(cardmarket, kind)
+    {
+        quotes.push(PriceQuote {
+            source: "cardmarket",
+            currency: "EUR",
+            amount,
+            updated: cardmarket.get("updated").and_then(Value::as_str).map(str::to_string),
+        });
+    }
+
+    quotes
 }
 
-fn tcgplayer_price(pricing: &Value) -> Option<f64> {
-    let tcgplayer = pricing.get("tcgplayer")?.as_object()?;
-    let preferred = [
-        "holofoil",
-        "normal",
-        "reverse-holofoil",
-        "1st-edition-holofoil",
-        "unlimited-holofoil",
-        "1st-edition",
-    ];
-
-    for variant in preferred {
-        if let Some(price) = tcgplayer.get(variant).and_then(variant_price) {
+fn tcgplayer_amount(tcgplayer: &serde_json::Map<String, Value>, kind: Option<&str>) -> Option<f64> {
+    for key in tcgplayer_keys(kind) {
+        if let Some(price) = tcgplayer.get(key).and_then(variant_price) {
             return Some(price);
         }
     }
 
-    tcgplayer.values().find_map(variant_price)
-}
-
-fn variant_price(variant: &Value) -> Option<f64> {
-    variant
-        .get("marketPrice")
-        .and_then(Value::as_f64)
-        .or_else(|| variant.get("midPrice").and_then(Value::as_f64))
-        .filter(|price| *price > 0.0)
-}
-
-fn cardmarket_price(pricing: &Value) -> Option<f64> {
-    let cardmarket = pricing.get("cardmarket")?;
-
-    ["trend", "avg", "avg30"]
+    tcgplayer
         .iter()
-        .find_map(|key| cardmarket.get(key).and_then(Value::as_f64))
+        .filter(|(key, _)| !matches!(key.as_str(), "updated" | "unit"))
+        .find_map(|(_, value)| variant_price(value))
+}
+
+fn tcgplayer_keys(kind: Option<&str>) -> Vec<&'static str> {
+    let kind = kind.unwrap_or_default().to_lowercase();
+
+    if kind.contains("reverse") {
+        vec!["reverse-holofoil", "reverseHolofoil"]
+    } else if kind.contains("first") {
+        vec!["1st-edition-holofoil", "1st-edition"]
+    } else if kind.contains("holo") {
+        vec!["holofoil", "holo"]
+    } else if kind.contains("normal") {
+        vec!["normal"]
+    } else if kind.contains("promo") {
+        vec!["promo"]
+    } else {
+        Vec::new()
+    }
+}
+
+fn variant_price(value: &Value) -> Option<f64> {
+    ["marketPrice", "midPrice", "lowPrice"]
+        .iter()
+        .find_map(|key| value.get(*key).and_then(Value::as_f64))
         .filter(|price| *price > 0.0)
 }
 
-fn price_updated(pricing: &Value) -> Option<String> {
-    pricing
-        .get("tcgplayer")
-        .and_then(|tcgplayer| tcgplayer.get("updated"))
-        .or_else(|| {
-            pricing
-                .get("cardmarket")
-                .and_then(|cardmarket| cardmarket.get("updated"))
-        })
-        .and_then(Value::as_str)
-        .map(|value| value.to_string())
+fn cardmarket_amount(cardmarket: &serde_json::Map<String, Value>, kind: Option<&str>) -> Option<f64> {
+    let kind = kind.unwrap_or_default().to_lowercase();
+    let keys: &[&str] = if kind.contains("holo") {
+        &["trend-holo", "avg-holo", "avg30-holo", "trend", "avg", "avg30"]
+    } else {
+        &["trend", "avg", "avg30", "trend-holo"]
+    };
+
+    for key in keys {
+        if let Some(price) = cardmarket
+            .get(*key)
+            .and_then(Value::as_f64)
+            .filter(|price| *price > 0.0)
+        {
+            return Some(price);
+        }
+    }
+
+    cardmarket
+        .iter()
+        .filter(|(key, _)| !matches!(key.as_str(), "updated" | "unit" | "idProduct"))
+        .find_map(|(_, value)| value.as_f64().filter(|price| *price > 0.0))
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct NewestSet {
-    name: String,
-    release_date: Option<String>,
-    cards: Vec<RawCardStub>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RawCardStub {
-    id: String,
-    image: Option<String>,
+#[derive(Debug, Deserialize)]
+struct RawSeries {
+    sets: Vec<RawSetSummary>,
 }
 
 #[derive(Debug, Deserialize)]
 struct RawSetSummary {
     id: String,
+    name: String,
+    logo: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct RawSet {
+    id: String,
     name: String,
     #[serde(rename = "releaseDate")]
     release_date: Option<String>,
+    logo: Option<String>,
+    serie: Option<RawSeriesRef>,
+    #[serde(rename = "cardCount")]
+    card_count: Option<RawCardCount>,
     cards: Vec<RawCardStub>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSeriesRef {
+    id: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RawCardCount {
+    official: Option<u32>,
+    total: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawCardStub {
+    id: String,
+    #[serde(rename = "localId")]
+    local_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -334,11 +412,39 @@ struct RawCard {
     hp: Option<u32>,
     types: Option<Vec<String>>,
     set: Option<RawCardSet>,
+    #[serde(rename = "localId")]
+    local_id: Option<String>,
     pricing: Option<Value>,
+    variants: Option<RawVariants>,
+    #[serde(rename = "variants_detailed")]
+    variants_detailed: Option<Vec<RawVariantDetail>>,
 }
 
 #[derive(Debug, Deserialize)]
 struct RawCardSet {
     id: String,
     name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawVariants {
+    #[serde(rename = "firstEdition")]
+    first_edition: bool,
+    holo: bool,
+    normal: bool,
+    reverse: bool,
+    #[serde(rename = "wPromo")]
+    w_promo: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawVariantDetail {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    subtype: Option<String>,
+    size: Option<String>,
+    stamp: Option<Vec<String>>,
+    #[serde(rename = "variantId")]
+    variant_id: Option<String>,
+    pricing: Option<Value>,
 }
