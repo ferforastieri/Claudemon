@@ -98,6 +98,7 @@ pub async fn send(user_id: u64, content: &str) -> laravel::Result<()> {
         completion_tokens: Option::<i32>::None,
         total_tokens: Option::<i32>::None,
         citations: None,
+        tools_used: None,
     })
     .await?;
 
@@ -120,6 +121,7 @@ pub async fn send(user_id: u64, content: &str) -> laravel::Result<()> {
     );
 
     let mut used_tools = 0;
+    let mut used_tool_names: Vec<String> = Vec::new();
     let mut citations = Vec::new();
     let mut final_reply = None;
 
@@ -147,6 +149,7 @@ pub async fn send(user_id: u64, content: &str) -> laravel::Result<()> {
                     .and_then(|value| serde_json::from_str(value).ok())
                     .unwrap_or_else(|| json!({}));
                 used_tools += 1;
+                used_tool_names.push(name.to_string());
                 let result = if used_tools > 3 {
                     Err(laravel::abort_with(422, "Limite de ferramentas por mensagem atingido."))
                 } else {
@@ -197,6 +200,7 @@ pub async fn send(user_id: u64, content: &str) -> laravel::Result<()> {
         completion_tokens: reply.completion_tokens,
         total_tokens: reply.total_tokens,
         citations: Some(serde_json::to_value(citations)?),
+        tools_used: Some(serde_json::to_value(used_tool_names)?),
     })
     .await?;
 

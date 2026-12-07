@@ -20,5 +20,6 @@ pub struct ChatMessage {
     pub completion_tokens: Option<i32>,
     pub total_tokens: Option<i32>,
     pub citations: Option<serde_json::Value>,
+    pub tools_used: Option<serde_json::Value>,
     pub created_at: Timestamp,
 }

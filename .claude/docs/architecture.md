@@ -134,6 +134,16 @@ top-k, filtros de tipo/idioma e limite de custo. O resultado vira ferramenta do
 chat (`search_documents`) com trechos delimitados como dados não confiáveis e
 citações de documento/trecho. Detalhes em [`rag.md`](rag.md).
 
+## Avaliações do assistente
+
+`evals/assistant_cases.json` versiona perguntas, ferramentas esperadas, fatos,
+fontes e prazo de atualidade. O harness em `tests/assistant_eval.rs` roda no CI
+com provedor fake e falha se factual, ferramentas, citações, idioma ou atualidade
+ficarem abaixo do baseline. A mesma suíte pode ser executada com o provedor real
+via teste `--ignored`, fora da suíte padrão. Casos subjetivos têm roteiro de
+revisão humana em `evals/human-review.md`. Detalhes em
+[`assistant-evals.md`](assistant-evals.md).
+
 ## Dano e análise
 
 O motor roda em Rust (`src/services/damage.rs`), sem chamada externa por

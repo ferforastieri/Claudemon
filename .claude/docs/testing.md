@@ -78,6 +78,7 @@ Arquivos atuais:
 | `tests/damage_analysis.rs` | análise, calculadora, entradas inválidas e autorização |
 | `tests/chat.rs` | histórico, sucesso, erro/timeout do provedor, convidado, limites, registro de ferramentas e citações |
 | `tests/rag.rs` | indexação idempotente, filtro publish, busca, citação e injection |
+| `tests/assistant_eval.rs` | dataset dourado, métricas e baseline; avaliação real via `--ignored` |
 | `tests/seo.rs` | robots, sitemap, canonical/OG/Twitter e noindex em páginas privadas |
 | `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
