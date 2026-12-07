@@ -35,6 +35,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware
+                .trust_hosts(["claudemon.vira.ia.br", "claudemon.fer.tec.br"])
                 .append(add_security_headers)
                 .append(LimitBody::megabytes(1))
                 .append(LimitUploads::megabytes(2))
