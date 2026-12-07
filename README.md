@@ -16,6 +16,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
 - Cartas com coleção mais recente, busca e preços TCGplayer/Cardmarket via TCGdex.
 - Contas com cadastro, login/logout, verificação de e-mail, recuperação de senha e perfil, usando sessão do framework e mensagens em pt-BR.
+- Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
 - Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.

@@ -2,13 +2,15 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, cards, home, passwords, pokedex, profile, verification};
+use crate::http::handlers::{auth, cards, competitive, home, passwords, pokedex, profile, verification};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::index);
     route.get("/pokedex", pokedex::index);
     route.get("/pokedex/{pokemon}", pokedex::show);
     route.get("/cartas", cards::index);
+    route.get("/competitivo", competitive::index);
+    route.get("/competitivo/{usage}", competitive::show);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);

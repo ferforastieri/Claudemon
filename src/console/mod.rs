@@ -1,3 +1,4 @@
+mod competitive;
 mod inspire;
 mod pokemon_sync;
 

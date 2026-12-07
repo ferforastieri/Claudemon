@@ -60,6 +60,7 @@ Arquivos atuais:
 |---|---|
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
+| `tests/competitive.rs` | sync/idempotência, checksum, período indisponível, filtros, tendência, detalhe e banco vazio |
 | `tests/cards.rs` | coleção mais recente, busca e preços |
 | `tests/auth.rs` | cadastro, login, logout, URL pretendida, validação e mensagens pt-BR |
 | `tests/passwords.rs` | recuperação sem enumeração, token válido/expirado e nova senha |
