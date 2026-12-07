@@ -36,7 +36,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 - Test the native shell configuration: `npm run native:test`
-- CI: `.github/workflows/ci.yml` runs Rust, frontend and native jobs on the self-hosted runner (`self-hosted`, `linux`, `x64`, `claudemon`). Fork PRs are skipped; docs-only changes do not trigger it.
+- CI: `.github/workflows/ci.yml` runs Rust, frontend and native jobs on GitHub-hosted runners. Every PR runs the full gate, so the check can block a broken merge; docs-only pushes to `main` do not trigger it.
 
 ## Conventions
 
