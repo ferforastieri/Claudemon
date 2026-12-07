@@ -1,9 +1,9 @@
 use laravel::inertia::{self, Page, props};
 
-use crate::services::{pokeapi, tcgdex};
+use crate::services::{pokedex, tcgdex};
 
 pub async fn index() -> Page {
-    let featured_pokemon = pokeapi::featured().await.unwrap_or_else(|error| {
+    let featured_pokemon = pokedex::featured().await.unwrap_or_else(|error| {
         tracing::warn!(error = %error, "failed to load featured pokemon");
 
         Vec::new()

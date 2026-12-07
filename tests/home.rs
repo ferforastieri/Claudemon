@@ -2,15 +2,25 @@ use laravel::http::client::{self, Request};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+fn featured_id(name: &str) -> u32 {
+    match name {
+        "pikachu" => 25,
+        "charizard" => 6,
+        "mewtwo" => 150,
+        "eevee" => 133,
+        "gengar" => 94,
+        "lucario" => 448,
+        "garchomp" => 445,
+        "dragonite" => 149,
+        _ => 25,
+    }
+}
+
 fn pokemon(request: &Request) -> Value {
     let url = request.url();
-    let segment = url.rsplit('/').next().unwrap_or("25");
-    let id: u32 = segment.parse().unwrap_or(25);
-    let name = if segment.parse::<u32>().is_ok() {
-        format!("pokemon-{id}")
-    } else {
-        segment.to_string()
-    };
+    let segment = url.rsplit('/').next().unwrap_or("pikachu");
+    let id = featured_id(segment);
+    let name = segment.to_string();
 
     json!({
         "id": id,
@@ -31,6 +41,16 @@ fn pokemon(request: &Request) -> Value {
                 }
             }
         }
+    })
+}
+
+fn species(_request: &Request) -> Value {
+    json!({
+        "genera": [{ "genus": "Mouse Pokémon", "language": { "name": "en" } }],
+        "flavor_text_entries": [{
+            "flavor_text": "A test Pokémon.",
+            "language": { "name": "en" }
+        }]
     })
 }
 
@@ -59,9 +79,29 @@ fn card(request: &Request) -> Value {
 
 #[laravel::test]
 async fn the_home_page_renders_featured_data(app: Application) {
-    let http = client::fake()
-        .with("pokeapi.co/api/v2/pokemon/*", pokemon)
-        .with("api.tcgdex.net/v2/en/cards/*", card);
+    {
+        let _http = client::fake()
+            .with("pokeapi.co/api/v2/pokemon-species/*", species)
+            .with("pokeapi.co/api/v2/pokemon/*", pokemon)
+            .with("pokeapi.co/api/v2/pokemon?*", |_request: &Request| {
+                json!({
+                    "results": [
+                        { "name": "pikachu" },
+                        { "name": "charizard" },
+                        { "name": "mewtwo" },
+                        { "name": "eevee" },
+                        { "name": "gengar" },
+                        { "name": "lucario" },
+                        { "name": "garchomp" },
+                        { "name": "dragonite" }
+                    ]
+                })
+            });
+
+        app.command("pokemon:sync").await.assert_successful();
+    }
+
+    let http = client::fake().with("api.tcgdex.net/v2/en/cards/*", card);
 
     app.get("/")
         .await
@@ -74,5 +114,5 @@ async fn the_home_page_renders_featured_data(app: Application) {
             card.satisfies("priceUsd", |price: f64| price > 0.0).etc()
         });
 
-    http.assert_sent_count(14);
+    http.assert_sent_count(6);
 }

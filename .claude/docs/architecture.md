@@ -35,8 +35,8 @@ telas e sem embarcar o servidor.
 1. Rota em `src/routes/web.rs` aponta para o handler.
 2. Handler lê `Query<T>`/parâmetros, chama um service e devolve `Inertia::render`
    com props em `camelCase`.
-3. Service consulta o cache; se faltar, chama a API externa, converte o payload
-   para os DTOs do domínio e grava no cache.
+3. Service lê o banco (Pokédex) ou o cache (cartas); na Pokédex, a API externa
+   só é chamada pelo job de sincronização, que grava os DTOs no PostgreSQL.
 4. A página React renderiza; não há fetch externo no cliente.
 
 Erros de rede viram resposta de erro do Laravel, não página meio renderizada. A
@@ -44,10 +44,11 @@ UI mostra estado vazio ou mensagem em português quando a API não tem dados.
 
 ## Dados externos e cache
 
-- **PokéAPI** (`src/services/pokeapi.rs`): lista paginada, busca por nome,
-  detalhe e destaques. Cache de 1h para páginas/busca, 6h para destaques e 24h
-  para resumos/detalhes. A busca usa o índice de nomes em cache, não uma tabela
-  local.
+- **PokéAPI** (`src/services/pokeapi.rs`): usada apenas pela sincronização. O
+  comando `pokemon:sync` e o job `SyncPokemon` percorrem a listagem em lotes,
+  fazem upsert por id com retries/backoff e registram origem, data da fonte e
+  contagens em `pokemon_sync_runs`. As páginas leem `src/services/pokedex.rs`
+  diretamente do PostgreSQL; não há chamada externa no request.
 - **TCGdex** (`src/services/tcgdex.rs`): coleção mais recente, busca por nome e
   destaques. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
   (EUR); quando um não existe, a UI mostra o outro. Imagens usam a base do
@@ -59,17 +60,18 @@ Regras:
 - Toda chamada externa nova passa por um service com cache e tratamento de 404.
 - Timeout, status inesperado e payload inválido são erro do service, não do
   handler.
-- Não grave dados externos em tabela sem uma Issue de sincronização com origem,
-  data e idempotência.
+- Novos dados externos só entram em tabela por uma Issue de sincronização com
+  origem, data e idempotência; a Pokédex segue esse contrato.
 - Formatos e valores de preço são exibidos como vêm da fonte; converta moeda só
   quando houver regra explícita.
 
 ## Banco e estado
 
-O produto ainda não persiste Pokédex nem cartas. O Postgres guarda sessões,
-cache quando configurado e, futuramente, dados sincronizados. pgvector está
-aprovado apenas para a fase de busca/RAG; não introduza embeddings antes da
-Issue correspondente.
+A Pokédex é persistida no Postgres (Pokémon, tipos, habilidades, stats,
+espécie e execuções de sync). Cartas ainda não são persistidas. O Postgres
+também guarda sessões e cache quando configurado. pgvector está aprovado apenas
+para a fase de busca/RAG; não introduza embeddings antes da Issue
+correspondente.
 
 ## Chat
 

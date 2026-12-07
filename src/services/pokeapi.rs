@@ -1,13 +1,9 @@
-use laravel::cache;
-use laravel::http::client::{self, Error};
+use laravel::http::client::{self, Backoff, Error};
 use laravel::prelude::*;
-use laravel::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 
 const BASE_URL: &str = "https://pokeapi.co/api/v2";
-const PER_PAGE_LIMIT: u32 = 48;
-const CONCURRENCY: usize = 8;
-const FEATURED_POKEMON: [&str; 8] = ["25", "6", "150", "133", "94", "448", "445", "149"];
+const RETRIES: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,65 +57,19 @@ pub struct PokemonDetail {
     pub flavor_text: Option<String>,
 }
 
-pub async fn page(page: u32, per_page: u32) -> laravel::Result<PokemonListing> {
-    let page = page.max(1);
-    let per_page = per_page.clamp(1, PER_PAGE_LIMIT);
-    let key = format!("pokeapi:page:{page}:{per_page}");
+pub async fn pokemon_names() -> laravel::Result<Vec<String>> {
+    let list: RawList = client::get(format!("{BASE_URL}/pokemon"))
+        .query([("limit", 100_000_u32), ("offset", 0)])
+        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
+        .ensure_successful()
+        .await?
+        .json()?;
 
-    cache::remember(&key, 1.hour(), async move || {
-        let offset = (page - 1) * per_page;
-        let list: RawList = client::get(format!("{BASE_URL}/pokemon"))
-            .query([("limit", per_page), ("offset", offset)])
-            .ensure_successful()
-            .await?
-            .json()?;
-
-        let names = list.results.into_iter().map(|resource| resource.name).collect();
-        let items = fetch_summaries(names).await?;
-
-        Ok(listing(items, list.count, page, per_page))
-    })
-    .await
+    Ok(list.results.into_iter().map(|resource| resource.name).collect())
 }
 
-pub async fn search(query: &str, page: u32, per_page: u32) -> laravel::Result<PokemonListing> {
-    let needle = query.trim().to_lowercase();
-
-    if needle.is_empty() {
-        return self::page(page, per_page).await;
-    }
-
-    let page = page.max(1);
-    let per_page = per_page.clamp(1, PER_PAGE_LIMIT);
-    let key = format!("pokeapi:search:{needle}:{page}:{per_page}");
-
-    cache::remember(&key, 1.hour(), async move || {
-        let matches: Vec<String> = pokemon_names()
-            .await?
-            .into_iter()
-            .filter(|name| name.contains(&needle))
-            .collect();
-        let total = matches.len() as u32;
-        let names = matches
-            .into_iter()
-            .skip(((page - 1) * per_page) as usize)
-            .take(per_page as usize)
-            .collect();
-
-        let items = fetch_summaries(names).await?;
-
-        Ok(listing(items, total, page, per_page))
-    })
-    .await
-}
-
-pub async fn find(key: &str) -> laravel::Result<Option<PokemonDetail>> {
+pub async fn fetch_detail(key: &str) -> laravel::Result<Option<PokemonDetail>> {
     let key = key.trim().to_lowercase();
-    let cache_key = format!("pokeapi:detail:{key}");
-
-    if let Some(detail) = cache::get::<PokemonDetail>(&cache_key).await? {
-        return Ok(Some(detail));
-    }
 
     let raw = match request_pokemon(&key).await {
         Ok(raw) => raw,
@@ -127,54 +77,18 @@ pub async fn find(key: &str) -> laravel::Result<Option<PokemonDetail>> {
         Err(error) => return Err(error.into()),
     };
 
-    let detail = detail_from(raw).await?;
-    cache::put(&cache_key, &detail, 24.hours()).await?;
-
-    Ok(Some(detail))
-}
-
-pub async fn featured() -> laravel::Result<Vec<PokemonSummary>> {
-    cache::remember("pokeapi:featured", 6.hours(), async || {
-        let mut names = Vec::with_capacity(FEATURED_POKEMON.len());
-        for name in FEATURED_POKEMON {
-            names.push(name.to_string());
-        }
-
-        fetch_summaries(names).await
-    })
-    .await
-}
-
-async fn fetch_summaries(names: Vec<String>) -> laravel::Result<Vec<PokemonSummary>> {
-    let loaded = stream::iter(names)
-        .map(load_summary)
-        .buffered(CONCURRENCY)
-        .collect::<Vec<_>>()
-        .await;
-
-    loaded.into_iter().collect()
-}
-
-async fn load_summary(name: String) -> laravel::Result<PokemonSummary> {
-    let key = format!("pokeapi:summary:{name}");
-
-    cache::remember(&key, 24.hours(), async move || {
-        let raw = request_pokemon(&name).await?;
-
-        Ok(summary_from(raw))
-    })
-    .await
-}
-
-async fn detail_from(raw: RawPokemon) -> laravel::Result<PokemonDetail> {
     let species = request_species(raw.id).await.ok();
 
+    Ok(Some(detail_from(raw, species)))
+}
+
+fn detail_from(raw: RawPokemon, species: Option<RawSpecies>) -> PokemonDetail {
     let image = official_artwork(&raw)
         .or_else(|| raw.sprites.front_default.clone())
         .unwrap_or_default();
     let shiny_image = official_shiny_artwork(&raw).or_else(|| raw.sprites.front_shiny.clone());
 
-    Ok(PokemonDetail {
+    PokemonDetail {
         id: raw.id,
         name: raw.name,
         image,
@@ -201,52 +115,13 @@ async fn detail_from(raw: RawPokemon) -> laravel::Result<PokemonDetail> {
         base_experience: raw.base_experience,
         genus: species.as_ref().and_then(english_genus),
         flavor_text: species.as_ref().and_then(english_flavor_text),
-    })
-}
-
-fn summary_from(raw: RawPokemon) -> PokemonSummary {
-    let image = official_artwork(&raw)
-        .or_else(|| raw.sprites.front_default.clone())
-        .unwrap_or_default();
-
-    PokemonSummary {
-        id: raw.id,
-        name: raw.name,
-        image,
-        types: raw.types.into_iter().map(|slot| slot.kind.name).collect(),
     }
-}
-
-fn listing(items: Vec<PokemonSummary>, total: u32, page: u32, per_page: u32) -> PokemonListing {
-    let total_pages = total.div_ceil(per_page);
-
-    PokemonListing {
-        items,
-        page,
-        per_page,
-        total,
-        total_pages,
-        has_previous: page > 1,
-        has_next: page < total_pages,
-    }
-}
-
-async fn pokemon_names() -> laravel::Result<Vec<String>> {
-    cache::remember("pokeapi:names", 24.hours(), async || {
-        let list: RawList = client::get(format!("{BASE_URL}/pokemon"))
-            .query([("limit", 2000), ("offset", 0)])
-            .ensure_successful()
-            .await?
-            .json()?;
-
-        Ok(list.results.into_iter().map(|resource| resource.name).collect())
-    })
-    .await
 }
 
 async fn request_pokemon(key: &str) -> Result<RawPokemon, Error> {
     client::get(format!("{BASE_URL}/pokemon/{{key}}"))
         .url_parameters([("key", key)])
+        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
         .ensure_successful()
         .await?
         .json()
@@ -255,6 +130,7 @@ async fn request_pokemon(key: &str) -> Result<RawPokemon, Error> {
 async fn request_species(id: u32) -> Result<RawSpecies, Error> {
     client::get(format!("{BASE_URL}/pokemon-species/{{id}}"))
         .url_parameters([("id", id.to_string())])
+        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
         .ensure_successful()
         .await?
         .json()
@@ -307,7 +183,6 @@ struct RawNamedResource {
 
 #[derive(Debug, Deserialize)]
 struct RawList {
-    count: u32,
     results: Vec<RawNamedResource>,
 }
 
