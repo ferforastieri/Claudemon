@@ -30,6 +30,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
 - Workflow Android gera APK de debug como artefato do GitHub Actions; publicação em lojas não faz parte do escopo atual.
+- Deploy de produção com systemd/Caddy e backup diário do PostgreSQL com retenção e restauração testada; observabilidade fica fora do escopo atual.
 - Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
 
 ## Documentação e fluxo

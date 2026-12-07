@@ -1,0 +1,17 @@
+[Unit]
+Description=Claudemon Laravel Rust app
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=claudemon
+Group=claudemon
+WorkingDirectory=/opt/claudemon
+EnvironmentFile=/etc/claudemon/claudemon.env
+ExecStart=/opt/claudemon/claudemon serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Claudemon PostgreSQL backup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=claudemon
+Group=claudemon
+EnvironmentFile=/etc/claudemon/backup.env
+ExecStart=/opt/claudemon/scripts/backup-postgres.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

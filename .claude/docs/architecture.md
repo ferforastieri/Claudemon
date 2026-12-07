@@ -94,6 +94,15 @@ de espécie, cláusula de item em formatos `vgc`/`doubles` e bans cadastrados em
 `/times/publico/{token}`, que expõe apenas nome, formato e slots — nunca dados da
 conta.
 
+## Operação
+
+`deploy/systemd/` traz unidades para app, worker e backup diário; `deploy/Caddyfile`
+é o template HTTPS. O runbook em [`deployment.md`](deployment.md) cobre deploy,
+rollback, restore, cron do scheduler, rotação de segredo e limites atuais.
+Backups usam `scripts/backup-postgres.sh` (pg_dump custom, checksum, retenção) e
+`scripts/restore-postgres.sh` (restore destrutivo em banco separado). Observabilidade
+e alertas não fazem parte desta entrega.
+
 ## Segurança
 
 Rate limits ficam nas rotas (`Throttle`) e no login, que conta apenas falhas por
