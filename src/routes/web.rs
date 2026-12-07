@@ -7,6 +7,7 @@ pub fn routes(route: &mut Router) {
     route.get("/pokedex", pokedex::index);
     route.get("/pokedex/{pokemon}", pokedex::show);
     route.get("/cartas", cards::index);
+    route.get("/cartas/{card}", cards::show);
 
     route.fallback(async || laravel::abort(404));
 }

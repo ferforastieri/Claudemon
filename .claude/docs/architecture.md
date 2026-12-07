@@ -52,9 +52,10 @@ UI mostra estado vazio ou mensagem em português quando a API não tem dados.
 - **TCGdex** (`src/services/tcgdex.rs`): usada apenas pela sincronização. O
   comando `cards:sync` e o job `SyncCards` percorrem os sets por domínio (`tcg`
   e `pocket`) em lotes, com retries/backoff e contagens em `card_sync_runs`.
-  Sets, cartas, variantes e snapshots de preço ficam no PostgreSQL; `/cartas` e
-  os destaques da home leem `src/services/cards.rs`, sem chamada externa no
-  request. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
+  Sets, cartas, variantes e snapshots de preço ficam no PostgreSQL; `/cartas`,
+  `/cartas/{id}` e os destaques da home leem `src/services/cards.rs`, sem
+  chamada externa no request. O detalhe monta o histórico por dia e variante a
+  partir dos snapshots. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
   (EUR), mantendo variante e data da fonte; imagens usam a base do TCGdex com
   `/high.webp`.
 

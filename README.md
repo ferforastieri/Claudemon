@@ -14,11 +14,11 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 
 - Portal responsivo React/Inertia com home, Pokédex e cartas.
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
-- Cartas persistidas no PostgreSQL, com sincronização TCGdex (`cards:sync`) para TCG tradicional e Pocket, snapshots de preço por variante/moeda/dia e listagem lida do banco.
+- Cartas persistidas no PostgreSQL, com sincronização TCGdex (`cards:sync`) para TCG tradicional e Pocket, snapshots de preço por variante/moeda/dia, listagem e detalhe (`/cartas/{id}`) com histórico acessível.
 - Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Contas, notícias, builders, detalhe/histórico de carta, chat real e pgvector ainda não implementados.
+- Contas, notícias, builders, chat real e pgvector ainda não implementados.
 
 ## Documentação e fluxo
 
@@ -73,12 +73,11 @@ Veja [native/README.md](native/README.md). O modo remoto depende de conexão e d
 
 1. Validar o shell em aparelhos: sessão, navegação/voltar, teclado, links externos e tratamento de falhas de conexão. Implementar uma tela local de recuperação antes da publicação.
 2. Autenticação e autorização usando sessões e políticas do Laravel Rust. Nenhum mecanismo separado de tokens mobile é necessário apenas por usar WebView.
-3. Página de detalhe da carta com histórico de preços a partir dos snapshots persistidos (Issue #8).
-4. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
-5. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
-6. Notícias com fontes autorizadas, deduplicação e datas; nenhuma publicação automática inicial.
-7. Smogon Stats por geração, formato, mês e rating; validar times e calcular dano usando Showdown/Smogon via serviço interno TypeScript quando necessário.
-8. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
+3. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
+4. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
+5. Notícias com fontes autorizadas, deduplicação e datas; nenhuma publicação automática inicial.
+6. Smogon Stats por geração, formato, mês e rating; validar times e calcular dano usando Showdown/Smogon via serviço interno TypeScript quando necessário.
+7. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
 
 ## Operação e pendências
 
