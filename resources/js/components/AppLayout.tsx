@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 const NAV_ITEMS = [
     { href: '/', label: 'Início', short: 'Início', icon: 'home' },
@@ -53,6 +53,14 @@ export default function AppLayout({ children, active, fit = false }: Props) {
     const [query, setQuery] = useState(initialQuery);
     const [menuOpen, setMenuOpen] = useState(false);
     const closeRef = useRef<HTMLButtonElement>(null);
+    const moreRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const moreActive = NAV_ITEMS.slice(4).some((item) => item.href === selected);
+
+    const closeMenu = useCallback(() => {
+        setMenuOpen(false);
+        moreRef.current?.focus();
+    }, []);
 
     useEffect(() => {
         if (!menuOpen) {
@@ -61,16 +69,43 @@ export default function AppLayout({ children, active, fit = false }: Props) {
 
         closeRef.current?.focus();
 
-        function closeOnEscape(event: KeyboardEvent) {
+        function onKeyDown(event: KeyboardEvent) {
             if (event.key === 'Escape') {
-                setMenuOpen(false);
+                event.preventDefault();
+                closeMenu();
+                return;
+            }
+
+            if (event.key !== 'Tab' || !menuRef.current) {
+                return;
+            }
+
+            const focusable = Array.from(
+                menuRef.current.querySelectorAll<HTMLElement>(
+                    'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+                ),
+            ).filter((element) => element.offsetParent !== null);
+
+            if (focusable.length === 0) {
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
             }
         }
 
-        document.addEventListener('keydown', closeOnEscape);
+        document.addEventListener('keydown', onKeyDown);
 
-        return () => document.removeEventListener('keydown', closeOnEscape);
-    }, [menuOpen]);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [menuOpen, closeMenu]);
 
     function submitSearch(event: FormEvent) {
         event.preventDefault();
@@ -160,7 +195,7 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                 {children}
             </div>
 
-            <footer className="border-t-2 border-ink bg-paper-deep pb-16 lg:pb-0">
+            <footer className={`border-t-2 border-ink bg-paper-deep ${fit ? '' : 'pb-16'} lg:pb-0`}>
                 <div className="mx-auto max-w-[78rem] px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <p className="max-w-2xl text-[0.72rem] leading-relaxed text-ink-soft">
@@ -222,11 +257,14 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                     );
                 })}
                 <button
+                    ref={moreRef}
                     type="button"
                     onClick={() => setMenuOpen(true)}
                     aria-expanded={menuOpen}
                     aria-controls="mobile-menu"
-                    className="flex min-h-16 flex-col items-center justify-center gap-1 border-l border-rule/70 px-1 py-2 font-mono text-[0.6rem] font-semibold tracking-[0.04em] whitespace-nowrap text-ink-soft uppercase"
+                    className={`flex min-h-16 flex-col items-center justify-center gap-1 border-l border-rule/70 px-1 py-2 font-mono text-[0.6rem] font-semibold tracking-[0.04em] whitespace-nowrap uppercase ${
+                        moreActive ? 'bg-torchic-soft text-ink' : 'text-ink-soft'
+                    }`}
                 >
                     <Icon name="menu" className="h-4 w-4" />
                     Mais
@@ -238,10 +276,11 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                     <button
                         type="button"
                         aria-label="Fechar menu"
-                        onClick={() => setMenuOpen(false)}
+                        onClick={closeMenu}
                         className="absolute inset-0 h-full w-full bg-ink/40"
                     />
                     <div
+                        ref={menuRef}
                         id="mobile-menu"
                         role="dialog"
                         aria-modal="true"
@@ -253,7 +292,7 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                             <button
                                 ref={closeRef}
                                 type="button"
-                                onClick={() => setMenuOpen(false)}
+                                onClick={closeMenu}
                                 className="btn h-10 min-h-0 w-10 p-0"
                                 aria-label="Fechar menu"
                             >
@@ -282,7 +321,8 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    onClick={() => setMenuOpen(false)}
+                                    onClick={closeMenu}
+                                    aria-current={selected === item.href ? 'page' : undefined}
                                     className="border-b border-rule py-2 text-sm font-semibold"
                                 >
                                     {item.label}
@@ -290,7 +330,8 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                             ))}
                             <Link
                                 href="/buscar"
-                                onClick={() => setMenuOpen(false)}
+                                onClick={closeMenu}
+                                aria-current={selected === '/buscar' ? 'page' : undefined}
                                 className="border-b border-rule py-2 text-sm font-semibold"
                             >
                                 Busca global
@@ -298,16 +339,16 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                         </div>
 
                         <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
-                            <Link href="/privacidade" onClick={() => setMenuOpen(false)} className="link">
+                            <Link href="/privacidade" onClick={closeMenu} className="link">
                                 Privacidade
                             </Link>
-                            <Link href="/termos" onClick={() => setMenuOpen(false)} className="link">
+                            <Link href="/termos" onClick={closeMenu} className="link">
                                 Termos
                             </Link>
-                            <Link href="/cookies" onClick={() => setMenuOpen(false)} className="link">
+                            <Link href="/cookies" onClick={closeMenu} className="link">
                                 Cookies
                             </Link>
-                            <Link href="/contato" onClick={() => setMenuOpen(false)} className="link">
+                            <Link href="/contato" onClick={closeMenu} className="link">
                                 Contato
                             </Link>
                         </div>

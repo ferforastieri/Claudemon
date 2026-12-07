@@ -180,6 +180,13 @@ body {
     border: 1px solid rgba(30, 22, 17, 0.25);
 }
 
+.sprite-loading {
+    background-image: url('/brand/placeholder.svg');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 58%;
+}
+
 .halftone {
     background-image: radial-gradient(rgba(30, 22, 17, 0.7) 0.5px, transparent 0.5px);
     background-size: 3px 3px;

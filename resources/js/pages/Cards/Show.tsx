@@ -90,8 +90,8 @@ export default function CardsShow({ card }: Props) {
 
                         <h2 className="font-display mt-7 text-3xl leading-none">Preços por variante</h2>
                         {hasPrices ? (
-                            <div className="mt-2 overflow-x-auto border-t-2 border-ink">
-                                <table className="ledger min-w-[34rem]">
+                            <div className="mt-2 border-t-2 border-ink">
+                                <table className="ledger">
                                     <thead>
                                         <tr>
                                             <th scope="col">Variante</th>

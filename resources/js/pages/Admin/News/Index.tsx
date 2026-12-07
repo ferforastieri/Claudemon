@@ -62,6 +62,27 @@ function statusTone(status: string): string {
     return 'text-ink-soft';
 }
 
+function SourceRunStatus({ run }: { run?: Run }) {
+    if (!run) {
+        return <span className="text-ink-faint">Sem execução</span>;
+    }
+
+    return (
+        <>
+            <span
+                className={`font-mono font-semibold uppercase ${statusTone(run.status === 'succeeded' ? 'published' : run.status === 'failed' ? 'rejected' : 'draft')}`}
+            >
+                {run.status}
+            </span>
+            <p className="mt-1 text-ink-soft">
+                {run.items_found} itens · {run.created_count} criados · {run.skipped_count} ignorados ·{' '}
+                {run.failed_count} falhas
+            </p>
+            {run.error ? <p className="mt-1 max-w-sm text-margin">{run.error}</p> : null}
+        </>
+    );
+}
+
 export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props) {
     const status = useStatus();
     const form = useForm({ name: '', feed_url: '', site_url: '' });
@@ -94,80 +115,102 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                     <p className="mt-1 text-sm text-ink-soft">Feeds RSS/Atom e saúde da última execução.</p>
 
                     {sources.length > 0 ? (
-                        <div className="mt-3 overflow-x-auto border-t-2 border-ink">
-                            <table className="ledger min-w-[760px]">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Fonte</th>
-                                        <th scope="col">Última execução</th>
-                                        <th scope="col">Resultado</th>
-                                        <th scope="col" className="text-right">
-                                            Ação
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {sources.map((source) => {
-                                        const lastRun = runs.find((run) => run.source_id === source.id);
+                        <>
+                            <ul className="mt-3 space-y-3 sm:hidden">
+                                {sources.map((source) => {
+                                    const lastRun = runs.find((run) => run.source_id === source.id);
 
-                                        return (
-                                            <tr key={source.id}>
-                                                <td>
-                                                    <p className="font-semibold">{source.name}</p>
-                                                    <a
-                                                        href={source.feed_url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="link mt-0.5 block max-w-xs truncate font-mono text-[0.68rem]"
-                                                    >
-                                                        {source.feed_url}
-                                                    </a>
-                                                </td>
-                                                <td className="text-xs text-ink-soft">
+                                    return (
+                                        <li key={source.id} className="border border-rule bg-paper-light p-3">
+                                            <p className="font-semibold">{source.name}</p>
+                                            <a
+                                                href={source.feed_url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="link mt-0.5 block font-mono text-[0.68rem] break-all"
+                                            >
+                                                {source.feed_url}
+                                            </a>
+                                            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                                                <dt className="t-label text-[0.55rem]">Última execução</dt>
+                                                <dd className="text-ink-soft">
                                                     {lastRun ? formatDate(lastRun.started_at) : 'Nunca'}
-                                                </td>
-                                                <td className="text-xs">
-                                                    {lastRun ? (
-                                                        <>
-                                                            <span
-                                                                className={`font-mono font-semibold uppercase ${statusTone(lastRun.status === 'succeeded' ? 'published' : lastRun.status === 'failed' ? 'rejected' : 'draft')}`}
-                                                            >
-                                                                {lastRun.status}
-                                                            </span>
-                                                            <p className="mt-1 text-ink-soft">
-                                                                {lastRun.items_found} itens · {lastRun.created_count}{' '}
-                                                                criados · {lastRun.skipped_count} ignorados ·{' '}
-                                                                {lastRun.failed_count} falhas
-                                                            </p>
-                                                            {lastRun.error ? (
-                                                                <p className="mt-1 max-w-sm text-margin">
-                                                                    {lastRun.error}
-                                                                </p>
-                                                            ) : null}
-                                                        </>
-                                                    ) : (
-                                                        <span className="text-ink-faint">Sem execução</span>
-                                                    )}
-                                                </td>
-                                                <td className="text-right">
-                                                    <Form action={`/admin/fontes/${source.id}/retry`} method="post">
-                                                        {({ processing }) => (
-                                                            <button
-                                                                type="submit"
-                                                                disabled={processing}
-                                                                className="btn px-2 text-xs"
-                                                            >
-                                                                Retry
-                                                            </button>
-                                                        )}
-                                                    </Form>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                                </dd>
+                                                <dt className="t-label text-[0.55rem]">Resultado</dt>
+                                                <dd>
+                                                    <SourceRunStatus run={lastRun} />
+                                                </dd>
+                                            </dl>
+                                            <Form action={`/admin/fontes/${source.id}/retry`} method="post">
+                                                {({ processing }) => (
+                                                    <button
+                                                        type="submit"
+                                                        disabled={processing}
+                                                        className="btn mt-3 px-2 text-xs"
+                                                    >
+                                                        Retry
+                                                    </button>
+                                                )}
+                                            </Form>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            <div className="mt-3 hidden border-t-2 border-ink sm:block">
+                                <table className="ledger">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fonte</th>
+                                            <th scope="col">Última execução</th>
+                                            <th scope="col">Resultado</th>
+                                            <th scope="col" className="text-right">
+                                                Ação
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {sources.map((source) => {
+                                            const lastRun = runs.find((run) => run.source_id === source.id);
+
+                                            return (
+                                                <tr key={source.id}>
+                                                    <td>
+                                                        <p className="font-semibold">{source.name}</p>
+                                                        <a
+                                                            href={source.feed_url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="link mt-0.5 block max-w-xs font-mono text-[0.68rem] break-all"
+                                                        >
+                                                            {source.feed_url}
+                                                        </a>
+                                                    </td>
+                                                    <td className="text-xs text-ink-soft">
+                                                        {lastRun ? formatDate(lastRun.started_at) : 'Nunca'}
+                                                    </td>
+                                                    <td className="text-xs">
+                                                        <SourceRunStatus run={lastRun} />
+                                                    </td>
+                                                    <td className="text-right">
+                                                        <Form action={`/admin/fontes/${source.id}/retry`} method="post">
+                                                            {({ processing }) => (
+                                                                <button
+                                                                    type="submit"
+                                                                    disabled={processing}
+                                                                    className="btn px-2 text-xs"
+                                                                >
+                                                                    Retry
+                                                                </button>
+                                                            )}
+                                                        </Form>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     ) : (
                         <p className="note mt-3">Nenhuma fonte cadastrada.</p>
                     )}

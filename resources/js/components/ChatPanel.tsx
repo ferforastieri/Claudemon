@@ -21,6 +21,32 @@ const SUGGESTIONS = ['Qual o preço do Charizard base set?', 'Me fale sobre o Pi
 
 const GREETING = 'Sou o Claudemon. Consulte a Pokédex, cartas, preços e dados competitivos.';
 
+const DRAFT_KEY = 'claudemon:guest-note';
+
+function readDraft(): string | null {
+    try {
+        return window.sessionStorage.getItem(DRAFT_KEY);
+    } catch {
+        return null;
+    }
+}
+
+function saveDraft(text: string) {
+    try {
+        window.sessionStorage.setItem(DRAFT_KEY, text);
+    } catch {
+        // Storage can be unavailable; the guest card still works for this visit.
+    }
+}
+
+function clearDraft() {
+    try {
+        window.sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+        // Nothing to clear when storage is unavailable.
+    }
+}
+
 export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; authenticated: boolean }) {
     const page = usePage();
     const chatError = typeof page.props.chat_error === 'string' ? page.props.chat_error : null;
@@ -31,6 +57,22 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
     const logRef = useRef<HTMLDivElement>(null);
     const messages = chat?.messages ?? [];
     const hasMessages = messages.length > 0;
+
+    useEffect(() => {
+        const draft = readDraft();
+
+        if (!draft) {
+            return;
+        }
+
+        if (authenticated) {
+            form.setData('message', draft);
+            clearDraft();
+        } else {
+            setGuestNotice(draft);
+        }
+        // The home remounts on navigation; this only restores the note once per visit.
+    }, [authenticated]);
 
     useEffect(() => {
         if (!logRef.current || (!hasMessages && !guestNotice && !form.processing)) {
@@ -48,6 +90,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
         }
 
         if (!authenticated) {
+            saveDraft(message);
             setGuestNotice(message);
             return;
         }
@@ -74,6 +117,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
 
     function choose(text: string) {
         form.setData('message', text);
+        clearDraft();
         setGuestNotice(null);
         inputRef.current?.focus();
     }
@@ -87,7 +131,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
     return (
         <section
             aria-label="Chat com o Claudemon"
-            className="page-in flex min-h-[26rem] min-w-0 flex-1 flex-col border border-ink/40 bg-paper-light shadow-[0_2px_8px_rgba(30,22,17,0.1)]"
+            className="page-in flex min-h-0 min-w-0 flex-1 flex-col border border-ink/40 bg-paper-light shadow-[0_2px_8px_rgba(30,22,17,0.1)]"
         >
             <div className="relative border-b border-rule px-4 py-3 sm:px-6 sm:py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-0 sm:pr-24">
@@ -117,7 +161,8 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                 aria-live="polite"
                 aria-relevant="additions"
                 aria-label="Mensagens da conversa"
-                className="ruled relative min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6"
+                tabIndex={0}
+                className="ruled relative min-h-0 flex-1 overflow-y-auto px-3 py-5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blaziken sm:px-6"
             >
                 <span
                     aria-hidden
@@ -195,7 +240,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                 {guestNotice ? (
                     <div className="chat-bubble relative mt-5 ml-3 max-w-2xl border border-ink/30 bg-torchic-soft/35 p-4 sm:ml-5">
                         <p className="t-label">Sua anotação está pronta</p>
-                        <p className="mt-2 border-l-2 border-combusken pl-3 text-[0.95rem] leading-7">
+                        <p className="mt-2 border-l-2 border-combusken pl-3 text-[0.95rem] leading-7 break-words [overflow-wrap:anywhere]">
                             “{guestNotice}”
                         </p>
                         <p className="mt-3 text-sm leading-6 text-ink-soft">
@@ -213,7 +258,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                 ) : null}
 
                 {form.processing ? (
-                    <div className="chat-bubble relative mt-5 flex items-start gap-3 pl-3 sm:pl-5" role="status">
+                    <div className="chat-bubble relative mt-5 flex items-start gap-3 pl-3 sm:pl-5">
                         <PokemonSprite
                             id={256}
                             name="combusken"
@@ -257,7 +302,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
 
             <div className="border-t-2 border-ink px-4 py-3 sm:px-6 sm:py-4">
                 {hasMessages || guestNotice ? (
-                    <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+                    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
                         {SUGGESTIONS.map((suggestion) => (
                             <button
                                 key={suggestion}
@@ -285,7 +330,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                             maxLength={2000}
                             disabled={form.processing}
                             autoComplete="off"
-                            className="min-w-0 flex-1 border-0 border-b-2 border-ink bg-transparent px-0 py-2 text-[0.95rem] text-ink placeholder:text-ink-faint focus:border-blaziken focus:outline-none disabled:opacity-60"
+                            className="min-w-0 flex-1 border-0 border-b-2 border-ink bg-transparent px-0 py-2 text-[0.95rem] text-ink placeholder:text-ink-faint focus:border-blaziken disabled:opacity-60"
                         />
                         {form.processing ? (
                             <button type="button" onClick={() => form.cancel()} className="btn shrink-0 px-3 text-xs">
@@ -339,7 +384,10 @@ function ChatEntry({ message }: { message: Message }) {
                         <ul className="mt-1 space-y-0.5">
                             {message.citations.map((citation, index) =>
                                 citation.url ? (
-                                    <li key={`${citation.url}-${index}`}>
+                                    <li
+                                        key={`${citation.url}-${index}`}
+                                        className="break-words [overflow-wrap:anywhere]"
+                                    >
                                         <a href={citation.url} className="link">
                                             {citation.label}
                                         </a>{' '}
@@ -363,7 +411,7 @@ function MessageText({ text }: { text: string }) {
     const parts = text.split(/(\*\*[^*]+\*\*)/g);
 
     return (
-        <p className="mt-1 whitespace-pre-wrap text-[0.95rem] leading-7 text-ink">
+        <p className="mt-1 whitespace-pre-wrap text-[0.95rem] leading-7 break-words text-ink [overflow-wrap:anywhere]">
             {parts.map((part, index) =>
                 part.startsWith('**') && part.endsWith('**') ? (
                     <strong key={index} className="font-semibold">

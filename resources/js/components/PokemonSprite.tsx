@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { SPRITE_FALLBACK, spriteUrl } from '../lib/sprites';
 import { titleCase } from '../lib/pokemon';
-
 interface Props {
     id: number | null;
     name: string;
@@ -22,18 +21,28 @@ export default function PokemonSprite({
     decorative = true,
     loading = 'lazy',
 }: Props) {
-    const [failed, setFailed] = useState(false);
-    const source = id && !failed ? spriteUrl(id, shiny) : SPRITE_FALLBACK;
+    const key = `${id ?? 'none'}-${shiny ? 'shiny' : 'normal'}`;
+    const [failedKey, setFailedKey] = useState<string | null>(null);
+    const [loadedKey, setLoadedKey] = useState<string | null>(null);
+    const failed = failedKey === key;
+    const loaded = loadedKey === key;
+    const isFallback = !id || failed;
+    const source = isFallback ? SPRITE_FALLBACK : spriteUrl(id, shiny);
+    const showImage = isFallback || loaded;
 
     return (
-        <span className={`sprite-frame shrink-0 overflow-hidden ${className}`} aria-hidden={decorative}>
+        <span
+            className={`sprite-frame shrink-0 overflow-hidden ${!isFallback && !loaded ? 'sprite-loading' : ''} ${className}`}
+            aria-hidden={decorative}
+        >
             <img
                 src={source}
                 alt={decorative ? '' : `Sprite de ${titleCase(name)}`}
                 loading={loading}
                 decoding="async"
-                onError={() => setFailed(true)}
-                className={`sprite-pixel object-contain ${imageClassName}`}
+                onLoad={() => setLoadedKey(key)}
+                onError={() => setFailedKey(key)}
+                className={`sprite-pixel object-contain transition-opacity duration-150 motion-reduce:transition-none ${showImage ? 'opacity-100' : 'opacity-0'} ${imageClassName}`}
             />
         </span>
     );

@@ -1,6 +1,6 @@
 # Sprites da linha evolutiva
 
-Assets locais usados na home do Claudemon. Nenhum hotlink em runtime.
+Assets locais usados na home do Claudemon. Os mascotes são servidos localmente, sem hotlink. Os sprites de Pokémon por id (listas, fichas, times e chat) são carregados da PokéAPI em runtime, com fallback local em `/brand/placeholder.svg`.
 
 | Arquivo | Pokémon | Origem |
 | --- | --- | --- |
