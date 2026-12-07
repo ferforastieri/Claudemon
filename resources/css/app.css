@@ -17,3 +17,10 @@
     outline: 2px solid #6ee7b7;
     outline-offset: 2px;
 }
+
+@supports (padding: env(safe-area-inset-top)) {
+    body {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+}
