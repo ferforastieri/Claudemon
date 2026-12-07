@@ -28,16 +28,15 @@ export default function ResetPassword({ token, email, valid }: Props) {
         return (
             <AppLayout>
                 <AuthPanel
-                    eyebrow="Recuperação"
                     title="Link inválido ou expirado"
                     subtitle="Este link de redefinição não é mais válido. Peça um novo link para continuar."
                     footer={
-                        <Link href="/forgot-password" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/forgot-password" className="link font-semibold">
                             Pedir novo link
                         </Link>
                     }
                 >
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm leading-6 text-ink-soft">
                         Por segurança, cada link pode ser usado uma única vez e expira em 60 minutos.
                     </p>
                 </AuthPanel>
@@ -48,11 +47,10 @@ export default function ResetPassword({ token, email, valid }: Props) {
     return (
         <AppLayout>
             <AuthPanel
-                eyebrow="Recuperação"
                 title="Defina uma nova senha"
                 subtitle="Escolha uma senha forte e confirme para concluir."
                 footer={
-                    <Link href="/login" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                    <Link href="/login" className="link font-semibold">
                         Voltar para o login
                     </Link>
                 }
@@ -90,11 +88,7 @@ export default function ResetPassword({ token, email, valid }: Props) {
                         required
                     />
 
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={processing} className="btn btn-primary w-full">
                         {processing ? 'Salvando...' : 'Redefinir senha'}
                     </button>
                 </form>

@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::models::{CompetitiveEntry, CompetitiveSnapshot, CompetitiveUsage};
+use crate::models::{CompetitiveEntry, CompetitiveSnapshot, CompetitiveUsage, Pokemon};
+use crate::services::species_key;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +26,7 @@ pub struct UsageRow {
     pub id: i64,
     pub rank: i32,
     pub name: String,
+    pub pokemon_id: Option<i64>,
     pub usage: f64,
     pub raw_count: i64,
     pub delta: Option<f64>,
@@ -58,6 +60,7 @@ pub struct DetailData {
     pub id: i64,
     pub rank: i32,
     pub name: String,
+    pub pokemon_id: Option<i64>,
     pub usage: f64,
     pub raw_count: i64,
     pub delta: Option<f64>,
@@ -100,6 +103,7 @@ pub async fn index(generation: &str, format: &str, month: &str, rating: &str) ->
         });
     };
 
+    let pokemon_ids = pokemon_ids().await?;
     let previous = previous_snapshot(&selected).await?;
     let previous_usage = match &previous {
         Some(previous) => usage_map(previous.id).await?,
@@ -115,6 +119,7 @@ pub async fn index(generation: &str, format: &str, month: &str, rating: &str) ->
             id: usage.id,
             rank: usage.rank,
             name: usage.pokemon_name.clone(),
+            pokemon_id: pokemon_ids.get(&species_key(&usage.pokemon_name)).copied(),
             usage: usage.usage,
             raw_count: usage.raw_count,
             delta: previous_usage
@@ -138,6 +143,12 @@ pub async fn detail(id: i64) -> laravel::Result<Option<DetailData>> {
         return Ok(None);
     };
     let previous = previous_snapshot(&snapshot).await?;
+    let pokemon_id = Pokemon::query()
+        .get()
+        .await?
+        .into_iter()
+        .find(|pokemon| species_key(&pokemon.name) == species_key(&usage.pokemon_name))
+        .map(|pokemon| pokemon.id);
     let delta = match previous {
         Some(previous) => CompetitiveUsage::query()
             .filter(CompetitiveUsage::snapshot_id.eq(previous.id))
@@ -179,12 +190,22 @@ pub async fn detail(id: i64) -> laravel::Result<Option<DetailData>> {
         id: usage.id,
         rank: usage.rank,
         name: usage.pokemon_name,
+        pokemon_id,
         usage: usage.usage,
         raw_count: usage.raw_count,
         delta,
         snapshot: period(&snapshot),
         groups,
     }))
+}
+
+async fn pokemon_ids() -> laravel::Result<std::collections::HashMap<String, i64>> {
+    Ok(Pokemon::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|pokemon| (species_key(&pokemon.name), pokemon.id))
+        .collect())
 }
 
 async fn periods() -> laravel::Result<Vec<PeriodOption>> {

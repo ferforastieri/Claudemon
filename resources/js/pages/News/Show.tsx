@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import AppLayout from '../../components/AppLayout';
-import { formatDate } from '../../lib/pokemon';
+import { formatDate, plainText } from '../../lib/pokemon';
 
 interface Article {
     id: number;
@@ -29,83 +29,102 @@ interface RelatedArticle {
 }
 
 export default function NewsShow({ article }: { article: Article }) {
+    const summaryText = plainText(article.summary);
+    const bodyText = plainText(article.content);
+    const hasFullBody = Boolean(bodyText && bodyText.length > (summaryText?.length ?? 0) + 40);
     return (
         <AppLayout active="/noticias">
-            <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-                <Link href="/noticias" className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">
-                    ← Voltar para as notícias
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <Link href="/noticias" className="link text-sm font-semibold">
+                    ← Voltar aos recortes
                 </Link>
 
-                <article className="mt-6">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <a
-                            href={article.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-emerald-300 hover:text-emerald-200"
-                        >
-                            {article.sourceName}
-                        </a>
-                        <span>· {formatDate(article.publishedAt)}</span>
-                        {article.author ? <span>· {article.author}</span> : null}
-                    </div>
+                <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
+                    <article>
+                        <header className="border-b-2 border-ink pb-5">
+                            <p className="t-label text-[0.6rem]">
+                                <a href={article.sourceUrl} target="_blank" rel="noreferrer" className="link">
+                                    {article.sourceName}
+                                </a>{' '}
+                                · {formatDate(article.publishedAt)}
+                                {article.author ? ` · ${article.author}` : ''}
+                            </p>
+                            <h1 className="font-display mt-2 text-4xl leading-[0.95] sm:text-5xl lg:text-6xl">
+                                {article.title}
+                            </h1>
+                            {plainText(article.summary) ? (
+                                <p className="mt-4 max-w-3xl text-lg leading-8 text-ink-soft">
+                                    {plainText(article.summary)}
+                                </p>
+                            ) : null}
+                        </header>
 
-                    <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                        {article.title}
-                    </h1>
+                        {article.imageUrl ? (
+                            <figure className="mt-5">
+                                <img
+                                    src={article.imageUrl}
+                                    alt=""
+                                    className="w-full border border-ink/25 object-cover grayscale-[15%]"
+                                />
+                                <figcaption className="t-label mt-2 text-[0.55rem]">
+                                    Imagem: {article.sourceName}
+                                </figcaption>
+                            </figure>
+                        ) : (
+                            <div className="halftone mt-5 grid h-40 place-items-center border border-ink/20 bg-paper-deep">
+                                <span className="t-label bg-paper-light px-3 py-1.5">recorte sem imagem</span>
+                            </div>
+                        )}
 
-                    {article.summary ? (
-                        <p className="mt-4 border-l-2 border-emerald-300/40 pl-4 text-base leading-relaxed text-slate-300">
-                            {article.summary}
+                        {hasFullBody && article.content ? (
+                            <div
+                                className="article-body mt-6 max-w-3xl"
+                                dangerouslySetInnerHTML={{ __html: article.content }}
+                            />
+                        ) : (
+                            <p className="note mt-6 max-w-3xl text-sm">
+                                A fonte publica apenas o resumo deste recorte. Leia a matéria completa na{' '}
+                                <a href={article.url} target="_blank" rel="noreferrer" className="link font-semibold">
+                                    fonte original
+                                </a>
+                                .
+                            </p>
+                        )}
+
+                        <p className="mt-4 max-w-3xl text-xs text-ink-faint">
+                            Conteúdo sanitizado na ingestão. A fonte original é sempre o registro completo.
                         </p>
-                    ) : null}
+                    </article>
 
-                    {article.imageUrl ? (
-                        <img
-                            src={article.imageUrl}
-                            alt=""
-                            className="mt-6 w-full rounded-3xl border border-white/10 object-cover"
-                        />
-                    ) : null}
-
-                    <div
-                        className="prose prose-invert mt-6 max-w-none text-base leading-relaxed text-slate-300"
-                        dangerouslySetInnerHTML={{ __html: article.content ?? article.summary ?? 'Sem conteúdo.' }}
-                    />
-
-                    <p className="mt-6 text-sm text-slate-500">
-                        Conteúdo sanitizado na ingestão. Leia a matéria completa na{' '}
-                        <a
-                            href={article.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-emerald-300 hover:text-emerald-200"
-                        >
-                            fonte original
-                        </a>
-                        .
-                    </p>
-                </article>
-
-                {article.related.length > 0 ? (
-                    <section className="mt-12">
-                        <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                            Mais de {article.sourceName}
-                        </h2>
-                        <div className="mt-4 grid gap-4 md:grid-cols-3">
-                            {article.related.map((related) => (
-                                <Link
-                                    key={related.id}
-                                    href={`/noticias/${encodeURIComponent(related.slug)}`}
-                                    className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-emerald-300/30"
-                                >
-                                    <p className="text-xs text-slate-500">{formatDate(related.publishedAt)}</p>
-                                    <p className="mt-1 text-sm font-semibold text-white">{related.title}</p>
-                                </Link>
-                            ))}
+                    <aside className="lg:sticky lg:top-36 lg:self-start">
+                        <div className="flex items-center gap-3 border-b border-rule pb-3">
+                            <img
+                                src="/brand/257-pixel.png"
+                                alt=""
+                                aria-hidden
+                                className="sprite-pixel h-10 w-10 object-contain"
+                            />
+                            <p className="t-label text-[0.55rem]">Arquivo de recortes</p>
                         </div>
-                    </section>
-                ) : null}
+                        {article.related.length > 0 ? (
+                            <section className="mt-4">
+                                <h2 className="font-display text-2xl leading-none">Mais de {article.sourceName}</h2>
+                                <div className="mt-2">
+                                    {article.related.map((related) => (
+                                        <Link
+                                            key={related.id}
+                                            href={`/noticias/${encodeURIComponent(related.slug)}`}
+                                            className="block border-b border-rule py-2 hover:bg-torchic-soft/25"
+                                        >
+                                            <p className="t-label text-[0.52rem]">{formatDate(related.publishedAt)}</p>
+                                            <p className="mt-0.5 text-sm font-semibold leading-5">{related.title}</p>
+                                        </Link>
+                                    ))}
+                                </div>
+                            </section>
+                        ) : null}
+                    </aside>
+                </div>
             </main>
         </AppLayout>
     );

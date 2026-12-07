@@ -23,13 +23,12 @@ export default function Login() {
     return (
         <AppLayout>
             <AuthPanel
-                eyebrow="Entrar"
-                title="Acesse sua conta"
-                subtitle="Use o e-mail e a senha cadastrados para continuar."
+                title="Acesse o caderno"
+                subtitle="Use o e-mail e a senha cadastrados para continuar o histórico, os times e a conversa com o Claudemon."
                 footer={
                     <>
                         Ainda não tem conta?{' '}
-                        <Link href="/register" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/register" className="link font-semibold">
                             Criar conta
                         </Link>
                     </>
@@ -59,26 +58,22 @@ export default function Login() {
                         required
                     />
 
-                    <div className="flex items-center justify-between gap-3">
-                        <label className="flex items-center gap-2 text-sm text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="flex items-center gap-2 text-sm text-ink-soft">
                             <input
                                 type="checkbox"
                                 checked={data.remember}
                                 onChange={(event) => setData('remember', event.target.checked)}
-                                className="h-4 w-4 rounded border-white/20 bg-[#070b12] accent-emerald-400"
+                                className="h-4 w-4 accent-combusken"
                             />
                             Lembrar de mim
                         </label>
-                        <Link href="/forgot-password" className="text-sm text-slate-400 hover:text-emerald-200">
+                        <Link href="/forgot-password" className="link text-sm">
                             Esqueci a senha
                         </Link>
                     </div>
 
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={processing} className="btn btn-primary w-full">
                         {processing ? 'Entrando...' : 'Entrar'}
                     </button>
                 </form>

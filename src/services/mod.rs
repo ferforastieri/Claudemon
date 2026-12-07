@@ -15,3 +15,11 @@ pub mod search;
 pub mod tcgdex;
 pub mod teams;
 pub mod tools;
+
+/// A display-name key for matching Pokémon names regardless of spaces or punctuation.
+pub fn species_key(name: &str) -> String {
+    name.chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .map(|character| character.to_ascii_lowercase())
+        .collect()
+}

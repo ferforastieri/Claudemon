@@ -48,31 +48,26 @@ export default function Pagination({ basePath, page, hasPrevious, hasNext, query
     }
 
     return (
-        <nav className="mt-10 flex items-center justify-center gap-3" aria-label="Paginação">
+        <nav
+            className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink pt-3"
+            aria-label="Paginação"
+        >
             {hasPrevious ? (
-                <Link
-                    href={pageHref(basePath, page - 1, query, domain, params)}
-                    preserveScroll
-                    className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:border-emerald-300/30 hover:text-emerald-200"
-                >
+                <Link href={pageHref(basePath, page - 1, query, domain, params)} preserveScroll className="btn">
                     ← Anterior
                 </Link>
             ) : (
-                <span className="rounded-full border border-white/5 px-4 py-2 text-sm text-slate-600">← Anterior</span>
+                <span className="btn cursor-default opacity-40">← Anterior</span>
             )}
 
-            <span className="text-sm text-slate-400">Página {page}</span>
+            <span className="t-label text-[0.62rem]">Página {page}</span>
 
             {hasNext ? (
-                <Link
-                    href={pageHref(basePath, page + 1, query, domain, params)}
-                    preserveScroll
-                    className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-200 transition hover:border-emerald-300/30 hover:text-emerald-200"
-                >
+                <Link href={pageHref(basePath, page + 1, query, domain, params)} preserveScroll className="btn">
                     Próxima →
                 </Link>
             ) : (
-                <span className="rounded-full border border-white/5 px-4 py-2 text-sm text-slate-600">Próxima →</span>
+                <span className="btn cursor-default opacity-40">Próxima →</span>
             )}
         </nav>
     );

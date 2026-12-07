@@ -11,19 +11,17 @@ interface Team {
 
 export default function PublicTeam({ team }: { team: Team }) {
     return (
-        <AppLayout>
-            <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-                <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">Time compartilhado</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{team.name}</h1>
-                <p className="mt-2 text-sm text-slate-400">{team.format} · somente leitura</p>
+        <AppLayout active="/times">
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="border-b-2 border-ink pb-5">
+                    <p className="t-label text-[0.58rem]">{team.format} · ficha compartilhada · somente leitura</p>
+                    <h1 className="font-display mt-1 text-5xl leading-[0.9] sm:text-6xl">{team.name}</h1>
+                </header>
 
                 <TeamSlots slots={team.slots} />
 
-                <Link
-                    href="/times"
-                    className="mt-8 inline-block text-sm font-semibold text-emerald-300 hover:text-emerald-200"
-                >
-                    Ver meus times
+                <Link href="/times" className="link mt-8 inline-block text-sm font-semibold">
+                    Ver minhas fichas de time
                 </Link>
             </main>
         </AppLayout>

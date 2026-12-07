@@ -5,6 +5,7 @@
 .env.production
 /.cargo/config.local.toml
 /.codex
+/.impeccable/
 /.cursor/
 /.idea
 /.nova

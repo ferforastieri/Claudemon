@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import AppLayout from './AppLayout';
@@ -11,12 +12,36 @@ interface Props {
 export default function LegalPage({ title, updatedAt, children }: Props) {
     return (
         <AppLayout>
-            <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
-                <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">Documentos legais</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{title}</h1>
-                <p className="mt-2 text-xs text-slate-500">Atualizado em {updatedAt}</p>
-                <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-300 [&_a]:font-semibold [&_a]:text-emerald-300 [&_a:hover]:text-emerald-200 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_strong]:text-white [&_ul]:space-y-2">
-                    {children}
+            <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
+                    <aside className="lg:sticky lg:top-36 lg:self-start">
+                        <p className="font-display text-2xl leading-none">Documento</p>
+                        <p className="t-label mt-2 text-[0.58rem]">Atualizado em {updatedAt}</p>
+                        <nav
+                            aria-label="Documentos legais"
+                            className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:flex-col"
+                        >
+                            <Link href="/privacidade" className="link">
+                                Privacidade
+                            </Link>
+                            <Link href="/termos" className="link">
+                                Termos
+                            </Link>
+                            <Link href="/cookies" className="link">
+                                Cookies
+                            </Link>
+                            <Link href="/contato" className="link">
+                                Contato
+                            </Link>
+                        </nav>
+                    </aside>
+
+                    <article className="paper-sheet relative px-5 py-7 sm:px-8 sm:py-9">
+                        <span className="tape -top-2 right-8 rotate-2" />
+                        <h1 className="font-display text-4xl leading-none sm:text-5xl">{title}</h1>
+                        <p className="t-label mt-3 text-[0.58rem]">Claudemon · caderno de campo · {updatedAt}</p>
+                        <div className="legal-body mt-7">{children}</div>
+                    </article>
                 </div>
             </main>
         </AppLayout>

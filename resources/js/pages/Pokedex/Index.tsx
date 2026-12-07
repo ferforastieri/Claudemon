@@ -27,73 +27,95 @@ export default function PokedexIndex({ listing, q }: Props) {
 
     return (
         <AppLayout active="/pokedex">
-            <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">Pokédex</p>
-                        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            {q ? `Resultados para “${q}”` : 'Todos os Pokémon'}
-                        </h1>
-                        <p className="mt-2 text-sm text-slate-400">
-                            {listing.total} {listing.total === 1 ? 'Pokémon encontrado' : 'Pokémon encontrados'} ·
-                            página {listing.page} de {listing.totalPages}
-                        </p>
-                    </div>
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <header className="border-b-2 border-ink pb-5">
+                    <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">Índice de espécimes</h1>
+                    <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
+                        Todos os Pokémon sincronizados da PokéAPI, com número nacional, tipos e ficha completa. Use a
+                        busca para encontrar um espécime pelo nome.
+                    </p>
+                </header>
 
-                    <form onSubmit={submit} className="flex w-full max-w-md gap-2">
-                        <input
-                            value={value}
-                            onChange={(event) => setValue(event.target.value)}
-                            aria-label="Buscar Pokémon por nome"
-                            placeholder="Buscar por nome (ex.: pikachu)"
-                            className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-emerald-300/40"
+                <div className="mt-6 grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
+                    <aside className="lg:sticky lg:top-36 lg:self-start">
+                        <form onSubmit={submit} className="border border-ink/30 bg-paper-light p-3">
+                            <label htmlFor="pokedex-search" className="t-label text-[0.58rem]">
+                                Nome do espécime
+                            </label>
+                            <input
+                                id="pokedex-search"
+                                value={value}
+                                onChange={(event) => setValue(event.target.value)}
+                                placeholder="ex.: pikachu"
+                                className="field mt-1 text-sm"
+                            />
+                            <div className="mt-2 flex gap-2">
+                                <button type="submit" className="btn btn-primary flex-1 px-2 text-xs">
+                                    Buscar
+                                </button>
+                                {q ? (
+                                    <button type="button" onClick={clear} className="btn px-2 text-xs">
+                                        Limpar
+                                    </button>
+                                ) : null}
+                            </div>
+                        </form>
+
+                        <div className="mt-4 flex items-start gap-3 border-t border-rule pt-4">
+                            <img
+                                src="/brand/256-pixel.png"
+                                alt=""
+                                aria-hidden
+                                className="sprite-pixel h-10 w-10 object-contain"
+                            />
+                            <div>
+                                <p className="t-label text-[0.55rem]">Lista de campo</p>
+                                <p className="mt-1 text-sm leading-5 text-ink-soft">
+                                    {listing.total}{' '}
+                                    {listing.total === 1 ? 'espécime catalogado' : 'espécimes catalogados'}. Página{' '}
+                                    {listing.page} de {listing.totalPages}.
+                                </p>
+                            </div>
+                        </div>
+
+                        {q ? (
+                            <p className="note mt-4 text-xs">
+                                Filtro ativo: <strong>{q}</strong>.{' '}
+                                <button type="button" onClick={clear} className="link">
+                                    remover
+                                </button>
+                            </p>
+                        ) : null}
+                    </aside>
+
+                    <section aria-label="Lista de Pokémon">
+                        {listing.items.length > 0 ? (
+                            <div className="grid gap-x-8 sm:grid-cols-2">
+                                {listing.items.map((pokemon) => (
+                                    <PokemonTile key={pokemon.id} pokemon={pokemon} />
+                                ))}
+                            </div>
+                        ) : (
+                            <EmptyState
+                                title="Nenhum espécime encontrado"
+                                description="Tente outro nome ou volte ao índice completo. A busca usa o nome em inglês, como aparece na PokéAPI."
+                                action={
+                                    <Link href="/pokedex" className="btn btn-primary">
+                                        Ver todos os espécimes
+                                    </Link>
+                                }
+                            />
+                        )}
+
+                        <Pagination
+                            basePath="/pokedex"
+                            page={listing.page}
+                            hasPrevious={listing.hasPrevious}
+                            hasNext={listing.hasNext}
+                            query={q || undefined}
                         />
-                        <button
-                            type="submit"
-                            className="rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300"
-                        >
-                            Buscar
-                        </button>
-                    </form>
+                    </section>
                 </div>
-
-                {q ? (
-                    <div className="mt-4 flex items-center gap-3 text-sm text-slate-400">
-                        <span>Filtro ativo: {q}</span>
-                        <button type="button" onClick={clear} className="text-emerald-300 hover:text-emerald-200">
-                            limpar
-                        </button>
-                    </div>
-                ) : null}
-
-                {listing.items.length > 0 ? (
-                    <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                        {listing.items.map((pokemon) => (
-                            <PokemonTile key={pokemon.id} pokemon={pokemon} />
-                        ))}
-                    </div>
-                ) : (
-                    <EmptyState
-                        title="Nenhum Pokémon encontrado"
-                        description="Tente outro nome ou volte para a Pokédex completa."
-                        action={
-                            <Link
-                                href="/pokedex"
-                                className="inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-300/40"
-                            >
-                                Ver todos os Pokémon
-                            </Link>
-                        }
-                    />
-                )}
-
-                <Pagination
-                    basePath="/pokedex"
-                    page={listing.page}
-                    hasPrevious={listing.hasPrevious}
-                    hasNext={listing.hasNext}
-                    query={q || undefined}
-                />
             </main>
         </AppLayout>
     );

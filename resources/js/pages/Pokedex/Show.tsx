@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import PokemonSprite from '../../components/PokemonSprite';
 import TypeBadge from '../../components/TypeBadge';
 import { pokemonNumber, statLabel, statPercent, titleCase } from '../../lib/pokemon';
 import type { PokemonDetail } from '../../types/pokemon';
@@ -10,147 +11,156 @@ interface Props {
     pokemon: PokemonDetail;
 }
 
-function statTone(value: number): string {
-    if (value >= 110) {
-        return 'bg-emerald-400';
-    }
-
-    if (value >= 70) {
-        return 'bg-yellow-300';
-    }
-
-    return 'bg-rose-400';
-}
-
 export default function PokedexShow({ pokemon }: Props) {
     const [shiny, setShiny] = useState(false);
-    const image = shiny && pokemon.shinyImage ? pokemon.shinyImage : pokemon.image;
 
     return (
         <AppLayout active="/pokedex">
-            <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                <Link href="/pokedex" className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">
-                    ← Voltar para a Pokédex
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <Link href="/pokedex" className="link text-sm font-semibold">
+                    ← Voltar ao índice
                 </Link>
 
-                <div className="mt-6 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-                    <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-emerald-400/[0.08] to-white/[0.02] p-6 sm:p-8">
-                        <div
-                            aria-hidden
-                            className="absolute inset-x-10 top-12 h-56 rounded-full bg-emerald-300/10 blur-3xl"
-                        />
-                        <div className="relative flex items-center justify-between text-sm text-slate-400">
-                            <span className="font-mono">{pokemonNumber(pokemon.id)}</span>
-                            {pokemon.shinyImage ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setShiny((current) => !current)}
-                                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[24rem_minmax(0,1fr)]">
+                    <div>
+                        <figure className="specimen relative p-4 pb-3">
+                            <span aria-hidden className="tape -top-3 left-1/2 -translate-x-1/2 rotate-[-2deg]" />
+                            <div className="flex items-start justify-between gap-3">
+                                <p className="t-label text-[0.6rem]">{pokemonNumber(pokemon.id)}</p>
+                                {pokemon.shinyImage ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShiny((current) => !current)}
+                                        aria-pressed={shiny}
+                                        className={`stamp cursor-pointer ${shiny ? 'bg-torchic-soft/50' : 'opacity-70'}`}
+                                    >
                                         shiny
-                                            ? 'border-yellow-200/40 bg-yellow-200/10 text-yellow-100'
-                                            : 'border-white/10 text-slate-300 hover:text-white'
-                                    }`}
-                                >
-                                    ✦ shiny
-                                </button>
-                            ) : null}
-                        </div>
-                        <div className="relative mt-4 grid h-72 place-items-center sm:h-96">
-                            <img
-                                src={image}
-                                alt={pokemon.name}
-                                className="h-full w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.55)]"
-                            />
-                        </div>
-                    </section>
+                                    </button>
+                                ) : null}
+                            </div>
 
-                    <section>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+                            <div className="mt-3 grid min-h-[15rem] place-items-center bg-paper-light">
+                                <PokemonSprite
+                                    id={pokemon.id}
+                                    name={pokemon.name}
+                                    shiny={shiny}
+                                    decorative={false}
+                                    className="h-56 w-56"
+                                    imageClassName="h-52 w-52"
+                                />
+                            </div>
+                            <figcaption className="t-label mt-2 flex items-center justify-between text-[0.56rem]">
+                                <span>Espécime catalogado</span>
+                                <span>PokéAPI</span>
+                            </figcaption>
+                        </figure>
+
+                        <div className="mt-3 flex items-center gap-3 border-t border-rule pt-3">
+                            <img
+                                src="/brand/257-pixel.png"
+                                alt=""
+                                aria-hidden
+                                className="sprite-pixel h-10 w-10 object-contain"
+                            />
+                            <p className="text-xs leading-5 text-ink-soft">
+                                Ficha do arquivo Blaziken. Dados de altura, peso, habilidades e stats vêm da PokéAPI.
+                            </p>
+                        </div>
+                    </div>
+
+                    <article>
+                        <div className="flex flex-wrap items-end gap-3">
+                            <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">
                                 {titleCase(pokemon.name)}
                             </h1>
-                            <div className="flex flex-wrap gap-2">
+                            <div className="mb-1 flex flex-wrap gap-1.5">
                                 {pokemon.types.map((type) => (
                                     <TypeBadge key={type} type={type} />
                                 ))}
                             </div>
                         </div>
 
-                        {pokemon.genus ? <p className="mt-2 text-sm text-emerald-300">{pokemon.genus}</p> : null}
-
-                        {pokemon.flavorText ? (
-                            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-slate-300">
-                                {pokemon.flavorText}
-                            </p>
+                        {pokemon.genus ? (
+                            <p className="font-display mt-2 text-xl italic text-ink-soft">{pokemon.genus}</p>
                         ) : null}
 
-                        <dl className="mt-7 grid grid-cols-3 gap-3">
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Altura</dt>
-                                <dd className="mt-1 text-lg font-semibold text-white">
-                                    {pokemon.heightM.toLocaleString('pt-BR')} m
-                                </dd>
-                            </div>
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Peso</dt>
-                                <dd className="mt-1 text-lg font-semibold text-white">
-                                    {pokemon.weightKg.toLocaleString('pt-BR')} kg
-                                </dd>
-                            </div>
-                            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                                <dt className="text-[0.65rem] tracking-[0.16em] text-slate-500 uppercase">Exp. base</dt>
-                                <dd className="mt-1 text-lg font-semibold text-white">
-                                    {pokemon.baseExperience ?? '—'}
-                                </dd>
-                            </div>
-                        </dl>
+                        {pokemon.flavorText ? (
+                            <p className="mt-4 max-w-2xl text-[0.95rem] leading-7 text-ink">{pokemon.flavorText}</p>
+                        ) : null}
 
-                        <div className="mt-8">
-                            <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                Habilidades
-                            </h2>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {pokemon.abilities.map((ability) => (
-                                    <span
-                                        key={ability.name}
-                                        className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm text-slate-200"
+                        <table className="mt-6 w-full max-w-xl border-collapse text-sm">
+                            <caption className="sr-only">Medidas e experiência base de {pokemon.name}</caption>
+                            <tbody>
+                                <tr className="border-b border-rule">
+                                    <th
+                                        scope="row"
+                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
                                     >
-                                        {titleCase(ability.name)}
-                                        {ability.isHidden ? (
-                                            <span className="ml-2 text-[0.65rem] font-semibold tracking-wide text-yellow-200 uppercase">
-                                                oculta
-                                            </span>
-                                        ) : null}
+                                        Altura
+                                    </th>
+                                    <td className="py-2 text-right font-mono tabular-nums">
+                                        {pokemon.heightM.toLocaleString('pt-BR')} m
+                                    </td>
+                                </tr>
+                                <tr className="border-b border-rule">
+                                    <th
+                                        scope="row"
+                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
+                                    >
+                                        Peso
+                                    </th>
+                                    <td className="py-2 text-right font-mono tabular-nums">
+                                        {pokemon.weightKg.toLocaleString('pt-BR')} kg
+                                    </td>
+                                </tr>
+                                <tr className="border-b border-rule">
+                                    <th
+                                        scope="row"
+                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
+                                    >
+                                        Experiência base
+                                    </th>
+                                    <td className="py-2 text-right font-mono tabular-nums">
+                                        {pokemon.baseExperience ?? '—'}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h2 className="font-display mt-7 text-3xl leading-none">Habilidades</h2>
+                        <ul className="mt-2 max-w-xl border-t border-rule">
+                            {pokemon.abilities.map((ability) => (
+                                <li
+                                    key={ability.name}
+                                    className="flex items-baseline justify-between gap-3 border-b border-rule py-1.5 text-sm"
+                                >
+                                    <span>{titleCase(ability.name)}</span>
+                                    {ability.isHidden ? <span className="t-label text-[0.55rem]">oculta</span> : null}
+                                </li>
+                            ))}
+                        </ul>
+
+                        <h2 className="font-display mt-7 text-3xl leading-none">Estatísticas base</h2>
+                        <div className="mt-2 max-w-xl border-t border-rule">
+                            {pokemon.stats.map((stat) => (
+                                <div
+                                    key={stat.name}
+                                    className="grid grid-cols-[7.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 border-b border-rule py-1.5"
+                                >
+                                    <span className="text-sm text-ink-soft">{statLabel(stat.name)}</span>
+                                    <span className="h-[7px] bg-rule/50" aria-hidden>
+                                        <span
+                                            className="ink-bar block"
+                                            style={{ width: `${statPercent(stat.value)}%` }}
+                                        />
                                     </span>
-                                ))}
-                            </div>
+                                    <span className="font-mono text-right text-sm font-semibold tabular-nums">
+                                        {stat.value}
+                                    </span>
+                                </div>
+                            ))}
                         </div>
-
-                        <div className="mt-8">
-                            <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                                Estatísticas base
-                            </h2>
-                            <div className="mt-4 space-y-3">
-                                {pokemon.stats.map((stat) => (
-                                    <div
-                                        key={stat.name}
-                                        className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3"
-                                    >
-                                        <span className="text-sm text-slate-400">{statLabel(stat.name)}</span>
-                                        <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                                            <div
-                                                className={`h-full rounded-full ${statTone(stat.value)}`}
-                                                style={{ width: `${statPercent(stat.value)}%` }}
-                                            />
-                                        </div>
-                                        <span className="text-right text-sm font-semibold text-white">
-                                            {stat.value}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </section>
+                    </article>
                 </div>
             </main>
         </AppLayout>

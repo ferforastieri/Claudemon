@@ -8,16 +8,19 @@ interface Props {
 
 export default function ErrorState({ status, title, description }: Props) {
     return (
-        <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-            {status ? <p className="font-mono text-sm text-emerald-300">{status}</p> : null}
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{title}</h1>
-            {description ? <p className="mt-3 text-sm text-slate-400">{description}</p> : null}
-            <Link
-                href="/"
-                className="mt-6 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-300/40 hover:text-emerald-100"
-            >
-                Voltar para o início
-            </Link>
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
+            <div className="grid gap-6 sm:grid-cols-[7rem_1fr] sm:items-start">
+                <div className="stamp w-fit px-4 py-3 text-xl">{status ?? 404}</div>
+                <div>
+                    <h1 className="font-display text-4xl leading-none sm:text-6xl">{title}</h1>
+                    {description ? (
+                        <p className="mt-4 max-w-xl text-sm leading-6 text-ink-soft">{description}</p>
+                    ) : null}
+                    <Link href="/" className="btn btn-primary mt-6">
+                        Voltar ao caderno
+                    </Link>
+                </div>
+            </div>
         </main>
     );
 }

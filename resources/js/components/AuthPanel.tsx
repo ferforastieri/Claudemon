@@ -1,23 +1,23 @@
 import type { ReactNode } from 'react';
 
 interface Props {
-    eyebrow?: string;
     title: string;
     subtitle?: string;
     children: ReactNode;
     footer?: ReactNode;
 }
 
-export default function AuthPanel({ eyebrow = 'Conta', title, subtitle, children, footer }: Props) {
+export default function AuthPanel({ title, subtitle, children, footer }: Props) {
     return (
-        <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6 sm:py-20">
-            <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-8">
-                <p className="text-xs font-semibold tracking-[0.18em] text-emerald-300 uppercase">{eyebrow}</p>
-                <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h1>
-                {subtitle ? <p className="mt-2 text-sm leading-relaxed text-slate-400">{subtitle}</p> : null}
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6 sm:py-12">
+            <div className="paper-sheet relative px-5 py-7 pr-24 sm:px-8 sm:py-9 sm:pr-32">
+                <span className="tape -top-3 left-1/2 -translate-x-1/2 rotate-[-2deg]" />
+                <span className="stamp absolute top-4 right-4">ficha do treinador</span>
+                <h1 className="font-display mt-1 text-4xl leading-[0.95] sm:text-5xl">{title}</h1>
+                {subtitle ? <p className="mt-3 max-w-xl text-sm leading-6 text-ink-soft">{subtitle}</p> : null}
                 <div className="mt-6">{children}</div>
-            </section>
-            {footer ? <div className="mt-5 text-center text-sm text-slate-400">{footer}</div> : null}
+            </div>
+            {footer ? <div className="mt-4 text-center text-sm text-ink-soft">{footer}</div> : null}
         </main>
     );
 }

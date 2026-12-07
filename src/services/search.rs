@@ -2,9 +2,10 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::models::{CompetitiveSnapshot, CompetitiveUsage, NewsArticle, NewsSource};
+use crate::models::{CompetitiveSnapshot, CompetitiveUsage, NewsArticle, NewsSource, Pokemon};
 use crate::services::cards::{self, Domain};
 use crate::services::pokedex;
+use crate::services::species_key;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +14,7 @@ pub struct SearchItem {
     pub subtitle: String,
     pub url: String,
     pub image: Option<String>,
+    pub pokemon_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -39,6 +41,7 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
             subtitle: pokemon.types.join(" · "),
             url: format!("/pokedex/{}", pokemon.name),
             image: Some(pokemon.image),
+            pokemon_id: Some(i64::from(pokemon.id)),
         })
         .collect();
     let cards = cards::listing(Domain::Tcg, query, 1, 5)
@@ -50,6 +53,7 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
             subtitle: card.set_name,
             url: format!("/cartas/{}", card.id),
             image: card.image,
+            pokemon_id: None,
         })
         .collect();
 
@@ -75,6 +79,7 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
                 .unwrap_or_else(|| "Notícia".to_string()),
             url: format!("/noticias/{}", article.slug),
             image: article.image_url,
+            pokemon_id: None,
         })
         .collect();
 
@@ -97,6 +102,12 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
         .into_iter()
         .map(|snapshot| (snapshot.id, snapshot))
         .collect();
+    let pokemon_ids: HashMap<String, i64> = Pokemon::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|pokemon| (species_key(&pokemon.name), pokemon.id))
+        .collect();
     let mut seen = HashSet::new();
     let competitive = usage
         .into_iter()
@@ -104,11 +115,14 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
         .take(5)
         .filter_map(|usage| {
             let snapshot = snapshots.get(&usage.snapshot_id)?;
+            let pokemon_name = usage.pokemon_name;
+            let pokemon_id = pokemon_ids.get(&species_key(&pokemon_name)).copied();
             Some(SearchItem {
-                title: usage.pokemon_name,
+                title: pokemon_name,
                 subtitle: format!("{} · {} · {}", snapshot.format, snapshot.month, snapshot.rating),
                 url: format!("/competitivo/{}", usage.id),
                 image: None,
+                pokemon_id,
             })
         })
         .collect();

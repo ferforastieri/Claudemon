@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 
 import AppLayout from '../../../components/AppLayout';
 import StatusBanner from '../../../components/StatusBanner';
-import { formatDate } from '../../../lib/pokemon';
+import { formatDate, plainText } from '../../../lib/pokemon';
 import { useStatus } from '../../../lib/inertia';
 
 interface Article {
@@ -64,142 +64,138 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
 
     return (
         <AppLayout>
-            <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-                <Link href="/admin/noticias" className="text-sm font-semibold text-emerald-300 hover:text-emerald-200">
-                    ← Voltar para a moderação
+            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+                <Link href="/admin/noticias" className="link text-sm font-semibold">
+                    ← Voltar ao livro de registro
                 </Link>
 
-                <div className="mt-6">
+                <div className="mt-4">
                     <StatusBanner message={status} />
                 </div>
 
-                <article className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="rounded-full border border-white/10 px-2 py-0.5 font-semibold uppercase">
-                            {article.status}
-                        </span>
-                        <span>{source.name}</span>
-                        <span>· {formatDate(article.published_at)}</span>
-                        {article.author ? <span>· {article.author}</span> : null}
-                    </div>
-
-                    <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">{article.title}</h1>
-
-                    <a
-                        href={article.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 inline-block text-sm text-emerald-300 hover:text-emerald-200"
-                    >
-                        Abrir matéria original
-                    </a>
-
-                    {article.image_url ? (
-                        <img
-                            src={article.image_url}
-                            alt=""
-                            className="mt-6 max-h-80 w-full rounded-2xl border border-white/10 object-cover"
-                        />
-                    ) : null}
-
-                    {article.summary ? (
-                        <p className="mt-5 border-l-2 border-emerald-300/40 pl-4 text-sm leading-relaxed text-slate-300">
-                            {article.summary}
+                <div className="mt-5 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <article className="paper-sheet p-5 sm:p-7">
+                        <p className="t-label text-[0.58rem]">
+                            {article.status} · {source.name} · {formatDate(article.published_at)}
+                            {article.author ? ` · ${article.author}` : ''}
                         </p>
-                    ) : null}
-
-                    <div
-                        className="prose prose-invert mt-6 max-w-none text-sm leading-relaxed text-slate-300"
-                        dangerouslySetInnerHTML={{ __html: article.content ?? article.summary ?? 'Sem conteúdo.' }}
-                    />
-
-                    <p className="mt-4 text-xs text-slate-500">
-                        Conteúdo sanitizado na ingestão. A fonte original é sempre linkada acima.
-                    </p>
-                </article>
-
-                {article.status === 'draft' ? (
-                    <section className="mt-8 grid gap-4 lg:grid-cols-2">
-                        <form
-                            onSubmit={submitPublish}
-                            className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.04] p-5"
+                        <h1 className="font-display mt-2 text-4xl leading-[0.95] sm:text-5xl">{article.title}</h1>
+                        <a
+                            href={article.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="link mt-2 inline-block text-sm font-semibold"
                         >
-                            <h2 className="text-sm font-semibold text-emerald-200">Publicar</h2>
-                            <p className="mt-1 text-xs text-slate-400">A matéria passa a aparecer no portal público.</p>
-                            <textarea
-                                value={publish.data.note}
-                                onChange={(event) => publish.setData('note', event.target.value)}
-                                placeholder="Nota de revisão (opcional)"
-                                rows={2}
-                                className="mt-3 w-full rounded-xl border border-white/10 bg-[#070b12]/70 px-3 py-2 text-sm text-white outline-none focus:border-emerald-300/40"
+                            Abrir matéria original
+                        </a>
+
+                        {article.image_url ? (
+                            <img
+                                src={article.image_url}
+                                alt=""
+                                className="mt-5 max-h-80 w-full border border-ink/20 object-cover grayscale-[15%]"
                             />
-                            {publish.errors.note ? (
-                                <p className="mt-1 text-xs text-rose-300">{publish.errors.note}</p>
-                            ) : null}
-                            <button
-                                type="submit"
-                                disabled={publish.processing}
-                                className="mt-3 w-full rounded-xl bg-emerald-400 px-4 py-2 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:opacity-60"
-                            >
-                                Publicar notícia
-                            </button>
-                        </form>
+                        ) : null}
 
-                        <form
-                            onSubmit={submitReject}
-                            className="rounded-2xl border border-rose-300/20 bg-rose-400/[0.04] p-5"
-                        >
-                            <h2 className="text-sm font-semibold text-rose-200">Rejeitar</h2>
-                            <p className="mt-1 text-xs text-slate-400">
-                                A matéria não será publicada. Explique o motivo.
+                        {plainText(article.summary) ? (
+                            <p className="mt-5 font-display text-xl leading-8 text-ink-soft">
+                                {plainText(article.summary)}
                             </p>
-                            <textarea
-                                value={reject.data.note}
-                                onChange={(event) => reject.setData('note', event.target.value)}
-                                placeholder="Motivo da rejeição"
-                                rows={2}
-                                required
-                                className="mt-3 w-full rounded-xl border border-white/10 bg-[#070b12]/70 px-3 py-2 text-sm text-white outline-none focus:border-rose-300/40"
-                            />
-                            {reject.errors.note ? (
-                                <p className="mt-1 text-xs text-rose-300">{reject.errors.note}</p>
-                            ) : null}
-                            <button
-                                type="submit"
-                                disabled={reject.processing}
-                                className="mt-3 w-full rounded-xl border border-rose-300/30 px-4 py-2 text-sm font-semibold text-rose-100 transition hover:bg-rose-400/10 disabled:opacity-60"
-                            >
-                                Rejeitar notícia
-                            </button>
-                        </form>
-                    </section>
-                ) : null}
+                        ) : null}
 
-                <section className="mt-8">
-                    <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
-                        Histórico de revisão
-                    </h2>
+                        <div
+                            className="article-body mt-5"
+                            dangerouslySetInnerHTML={{ __html: article.content ?? article.summary ?? 'Sem conteúdo.' }}
+                        />
 
-                    {reviews.length > 0 ? (
-                        <div className="mt-3 space-y-2">
-                            {reviews.map((review, index) => (
-                                <div
-                                    key={`${review.createdAt}-${index}`}
-                                    className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm"
-                                >
-                                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                                        <span className="font-semibold text-slate-300">{review.decision}</span>
-                                        <span>· {review.reviewerName}</span>
-                                        <span>· {formatDate(review.createdAt)}</span>
-                                    </div>
-                                    {review.note ? <p className="mt-1 text-slate-300">{review.note}</p> : null}
+                        <p className="note mt-4 text-xs">
+                            Conteúdo sanitizado na ingestão. A fonte original é sempre linkada acima.
+                        </p>
+                    </article>
+
+                    <aside>
+                        {article.status === 'draft' ? (
+                            <div className="space-y-4">
+                                <form onSubmit={submitPublish} className="paper-sheet p-4">
+                                    <h2 className="font-display text-2xl leading-none">Publicar</h2>
+                                    <p className="mt-1 text-xs text-ink-soft">
+                                        A matéria passa a aparecer no portal público.
+                                    </p>
+                                    <label htmlFor="publish-note" className="t-label mt-3 block text-[0.55rem]">
+                                        Nota de revisão (opcional)
+                                    </label>
+                                    <textarea
+                                        id="publish-note"
+                                        value={publish.data.note}
+                                        onChange={(event) => publish.setData('note', event.target.value)}
+                                        rows={2}
+                                        className="field mt-1 text-sm"
+                                    />
+                                    {publish.errors.note ? (
+                                        <p className="mt-1 text-xs text-margin">{publish.errors.note}</p>
+                                    ) : null}
+                                    <button
+                                        type="submit"
+                                        disabled={publish.processing}
+                                        className="btn btn-primary mt-2 w-full"
+                                    >
+                                        Publicar notícia
+                                    </button>
+                                </form>
+
+                                <form onSubmit={submitReject} className="paper-sheet p-4">
+                                    <h2 className="font-display text-2xl leading-none text-margin">Rejeitar</h2>
+                                    <p className="mt-1 text-xs text-ink-soft">
+                                        A matéria não será publicada. Explique o motivo.
+                                    </p>
+                                    <label htmlFor="reject-note" className="t-label mt-3 block text-[0.55rem]">
+                                        Motivo da rejeição
+                                    </label>
+                                    <textarea
+                                        id="reject-note"
+                                        value={reject.data.note}
+                                        onChange={(event) => reject.setData('note', event.target.value)}
+                                        rows={2}
+                                        required
+                                        className="field mt-1 text-sm"
+                                    />
+                                    {reject.errors.note ? (
+                                        <p className="mt-1 text-xs text-margin">{reject.errors.note}</p>
+                                    ) : null}
+                                    <button
+                                        type="submit"
+                                        disabled={reject.processing}
+                                        className="btn btn-danger mt-2 w-full"
+                                    >
+                                        Rejeitar notícia
+                                    </button>
+                                </form>
+                            </div>
+                        ) : null}
+
+                        <section className="mt-6">
+                            <h2 className="font-display text-2xl leading-none">Histórico de revisão</h2>
+                            {reviews.length > 0 ? (
+                                <div className="mt-2 border-t border-rule">
+                                    {reviews.map((review, index) => (
+                                        <div
+                                            key={`${review.createdAt}-${index}`}
+                                            className="border-b border-rule py-2 text-sm"
+                                        >
+                                            <p className="t-label text-[0.52rem]">
+                                                {review.decision} · {review.reviewerName} ·{' '}
+                                                {formatDate(review.createdAt)}
+                                            </p>
+                                            {review.note ? <p className="mt-1 text-ink-soft">{review.note}</p> : null}
+                                        </div>
+                                    ))}
                                 </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="mt-3 text-sm text-slate-500">Nenhuma revisão registrada.</p>
-                    )}
-                </section>
+                            ) : (
+                                <p className="mt-2 text-sm text-ink-faint">Nenhuma revisão registrada.</p>
+                            )}
+                        </section>
+                    </aside>
+                </div>
             </main>
         </AppLayout>
     );

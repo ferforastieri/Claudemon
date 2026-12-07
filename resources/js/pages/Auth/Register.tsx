@@ -23,19 +23,18 @@ export default function Register() {
     return (
         <AppLayout>
             <AuthPanel
-                eyebrow="Cadastro"
-                title="Crie sua conta"
-                subtitle="Depois do cadastro, enviamos um link para confirmar seu e-mail."
+                title="Abra sua ficha"
+                subtitle="Depois do cadastro, enviamos um link para confirmar seu e-mail. A conta guarda o chat, os times e o histórico."
                 footer={
                     <>
                         Já tem conta?{' '}
-                        <Link href="/login" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/login" className="link font-semibold">
                             Entrar
                         </Link>
                     </>
                 }
             >
-                {status ? <p className="mb-5 text-sm text-emerald-200">{status}</p> : null}
+                {status ? <p className="note mb-5 text-sm">{status}</p> : null}
 
                 <form onSubmit={submit} className="space-y-4">
                     <FormField
@@ -79,23 +78,19 @@ export default function Register() {
                         required
                     />
 
-                    <p className="text-xs leading-relaxed text-slate-500">
+                    <p className="text-xs leading-5 text-ink-soft">
                         Ao criar a conta, você concorda com os{' '}
-                        <Link href="/termos" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/termos" className="link font-semibold">
                             Termos de uso
                         </Link>{' '}
                         e a{' '}
-                        <Link href="/privacidade" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                        <Link href="/privacidade" className="link font-semibold">
                             Política de privacidade
                         </Link>
                         .
                     </p>
 
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#04110c] transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={processing} className="btn btn-primary w-full">
                         {processing ? 'Criando conta...' : 'Criar conta'}
                     </button>
                 </form>
