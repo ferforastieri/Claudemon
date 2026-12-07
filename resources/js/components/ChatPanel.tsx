@@ -6,6 +6,7 @@ interface Message {
     content: string;
     model?: string | null;
     totalTokens?: number | null;
+    citations?: { source: string; url: string | null; label: string; retrievedAt: string }[];
     createdAt?: string;
 }
 
@@ -78,6 +79,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                         role={message.role}
                         text={message.content}
                         tokens={message.totalTokens}
+                        citations={message.citations}
                     />
                 ))}
 
@@ -178,7 +180,17 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
     );
 }
 
-function Bubble({ role, text, tokens }: { role: string; text: string; tokens?: number | null }) {
+function Bubble({
+    role,
+    text,
+    tokens,
+    citations,
+}: {
+    role: string;
+    text: string;
+    tokens?: number | null;
+    citations?: { source: string; url: string | null; label: string }[];
+}) {
     const isAssistant = role === 'assistant';
 
     return (
@@ -204,6 +216,27 @@ function Bubble({ role, text, tokens }: { role: string; text: string; tokens?: n
                 </p>
                 {isAssistant && tokens ? (
                     <p className="mt-1 text-right text-[0.6rem] text-slate-600">{tokens} tokens</p>
+                ) : null}
+                {isAssistant && citations && citations.length > 0 ? (
+                    <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[0.65rem] text-slate-400">
+                        <p className="font-semibold tracking-wide text-slate-500 uppercase">Fontes</p>
+                        <ul className="mt-1 space-y-0.5">
+                            {citations.map((citation, index) =>
+                                citation.url ? (
+                                    <li key={`${citation.url}-${index}`}>
+                                        <a href={citation.url} className="text-emerald-300 hover:text-emerald-200">
+                                            {citation.label}
+                                        </a>{' '}
+                                        · {citation.source}
+                                    </li>
+                                ) : (
+                                    <li key={`${citation.source}-${index}`}>
+                                        {citation.label} · {citation.source}
+                                    </li>
+                                ),
+                            )}
+                        </ul>
+                    </div>
                 ) : null}
             </div>
         </div>

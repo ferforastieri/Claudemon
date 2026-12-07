@@ -104,6 +104,16 @@ rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaul
 seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
 e limites ajustáveis estão em [`security.md`](security.md).
 
+## Ferramentas do chat
+
+`src/services/tools.rs` registra apenas ferramentas tipadas: buscar/detalhar
+Pokémon, buscar carta, preço de carta, notícias publicadas e stats competitivos.
+Cada chamada valida argumentos por `serde`, retorna dados + `source`, `url`,
+`retrievedAt` e rótulo, e é limitada a três execuções por mensagem. O chat envia
+as definições ao provedor, executa somente nomes registrados e persiste as
+citações junto da resposta. Falha de ferramenta vira resultado de erro no
+contexto, sem derrubar o chat. Catálogo e extensão em [`chat-tools.md`](chat-tools.md).
+
 ## Chat
 
 O chat autenticado usa Workers AI através do AI Gateway (`src/services/ai_chat.rs`),
@@ -168,6 +178,16 @@ variantes e snapshots de preço por variante/moeda/dia), separadas por domínio
 `tcg` e `pocket`. O Postgres também guarda sessões e cache quando configurado.
 pgvector está aprovado apenas para a fase de busca/RAG; não introduza
 embeddings antes da Issue correspondente.
+
+## Ferramentas do chat
+
+`src/services/tools.rs` registra apenas ferramentas tipadas: buscar/detalhar
+Pokémon, buscar carta, preço de carta, notícias publicadas e stats competitivos.
+Cada chamada valida argumentos por `serde`, retorna dados + `source`, `url`,
+`retrievedAt` e rótulo, e é limitada a três execuções por mensagem. O chat envia
+as definições ao provedor, executa somente nomes registrados e persiste as
+citações junto da resposta. Falha de ferramenta vira resultado de erro no
+contexto, sem derrubar o chat. Catálogo e extensão em [`chat-tools.md`](chat-tools.md).
 
 ## Chat
 
