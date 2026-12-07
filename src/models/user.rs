@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
@@ -11,12 +11,23 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    #[default]
+    pub is_admin: bool,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+pub struct AdminPolicy;
+
+#[policy]
+impl AdminPolicy {
+    pub fn access(user: &User) -> bool {
+        user.is_admin
+    }
 }
 
 #[factory(User)]

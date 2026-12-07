@@ -52,6 +52,8 @@ async fn the_pokedex_lists_persisted_pokemon(app: Application) {
 - Contas usam `acting_as`, `with_cookies_from`, `assert_guest` e
   `assert_authenticated_as`; e-mails de verificação/reset são testados com
   `mail::fake` e os links/tokens lidos do mailable.
+- Notícias usam um feed RSS inline no `client::fake`, `queue::fake` para o retry
+  e asserções em `news_articles`, `news_reviews` e `news_ingestion_runs`.
 - Não teste detalhes internos do service; teste o contrato que a página recebe.
 
 Arquivos atuais:
@@ -65,6 +67,7 @@ Arquivos atuais:
 | `tests/passwords.rs` | recuperação sem enumeração, token válido/expirado e nova senha |
 | `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |
 | `tests/profile.rs` | guard, dados do perfil, e-mail único, senha atual e troca de senha |
+| `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
 
 ## O que testar ao mudar
 

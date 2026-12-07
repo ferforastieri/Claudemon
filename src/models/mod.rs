@@ -1,7 +1,9 @@
+mod news;
 mod pokemon;
 mod user;
 
+pub use news::{NewsArticle, NewsIngestionRun, NewsReview, NewsSource};
 pub use pokemon::{
     Ability, ElementType, Pokemon, PokemonAbility, PokemonSpecies, PokemonStat, PokemonSyncRun, PokemonType, Stat,
 };
-pub use user::{User, UserFactory};
+pub use user::{AdminPolicy, User, UserFactory};

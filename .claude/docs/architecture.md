@@ -21,11 +21,11 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `auth`, `profile`, `passwords`, `verification`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `auth`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Auth/*`, `Account/Profile`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
 | `resources/js/components/` | componentes compartilhados |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -51,6 +51,15 @@ As rotas de convidado passam por `RedirectIfAuthenticated`; as de conta, por
 para alterar nome, e-mail ou senha. E-mails de verificação e reset são
 enfileirados; o reset guarda tokens no cache compartilhado. As mensagens de
 validação e os estados das páginas estão em pt-BR.
+
+## Notícias
+
+Fontes RSS/Atom ficam em `news_sources`; a ingestão (`news:sync` e o job
+`IngestNewsSource`) deduplica por URL canônica, normaliza a data de publicação e
+sanitiza o conteúdo com `feed-rs`. Todo artigo entra como `draft`; publicar ou
+rejeitar exige `AdminPolicy` e registra revisor, data e nota em `news_reviews`.
+O primeiro admin é criado por `user:admin <email>`. O painel
+`/admin/noticias` lista rascunhos, histórico e a saúde das execuções.
 
 ## Dados externos e cache
 
