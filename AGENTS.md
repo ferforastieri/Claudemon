@@ -2,6 +2,14 @@
 
 This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
 
+## Workflow
+
+- Every change starts with a GitHub Issue classified as `tipo: correção`, `tipo: melhoria` or `tipo: nova função`, plus the applicable `área:*` labels. Use the templates in `.github/ISSUE_TEMPLATE/` and create one issue at a time.
+- Work on a branch from `main`: `<type>/<short-description>` (for example `feat/pokedex-filtros`). Never push to `main`.
+- One PR delivers one complete feature, including API, frontend and tests, and closes its Issue. Use `.github/pull_request_template.md`.
+- Before opening a PR, run the full gate locally: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm run types:check`, `npm run check`, `npm run build` and, when touching `native/`, `npm run native:test`.
+- The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
+
 ## Project Layout
 
 - `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
@@ -25,6 +33,8 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Test the native shell configuration: `npm run native:test`
+- CI: `.github/workflows/ci.yml` runs Rust, frontend and native jobs on the self-hosted runner (`self-hosted`, `linux`, `x64`, `claudemon`). Fork PRs are skipped; docs-only changes do not trigger it.
 
 ## Conventions
 

@@ -1,0 +1,82 @@
+# Testes
+
+Teste comportamento do produto, não o framework. O alvo é confiança para
+refatorar e para mudar a UI sem quebrar contrato.
+
+## Comandos
+
+```sh
+cargo test                    # toda a suíte Rust
+cargo test pokedex            # filtra por nome
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+npm run types:check
+npm run check
+npm run build
+npm run native:test
+```
+
+`cargo test` precisa de `DATABASE_URL` apontando para um Postgres real. O harness
+em `src/testing.rs` usa `CACHE_STORE=memory`, `SESSION_DRIVER=memory`,
+`QUEUE_CONNECTION=sync` e `refresh_database()`, que recria os bancos
+descartáveis a cada teste. O CI sobe Postgres em service container.
+
+## Feature tests HTTP
+
+Use `#[laravel::test]`, receba `app: Application` e exercite a rota de verdade:
+
+```rust
+#[laravel::test]
+async fn the_pokedex_lists_pokemon(app: Application) {
+    let _http = client::fake()
+        .with("pokeapi.co/api/v2/pokemon?*", |_| json!({ "count": 0, "results": [] }));
+
+    app.get("/pokedex")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Pokedex/Index")
+        .has_count("listing.items", 0);
+}
+```
+
+- `assert_inertia()`, `component()`, `satisfies()`, `has_count()` e `first()`
+  validam props sem montar React.
+- `client::fake()` substitui a API externa; **nenhum teste toca a rede**.
+- 404 de API externa vira 404 do handler quando o recurso não existe.
+- Não teste detalhes internos do service; teste o contrato que a página recebe.
+
+Arquivos atuais:
+
+| Arquivo | Cobre |
+|---|---|
+| `tests/home.rs` | home e destaques |
+| `tests/pokedex.rs` | listagem, busca, detalhe e 404 |
+| `tests/cards.rs` | coleção mais recente, busca e preços |
+
+## O que testar ao mudar
+
+- Rota nova ou alterada: status, componente Inertia e props essenciais.
+- Regra em service: entrada/saída e fallback (ex.: preço USD ausente, EUR
+  presente).
+- Erro externo: fake com 500/404 e resposta esperada da página.
+- Página React: `npm run types:check`, `npm run check` e `npm run build`; se a
+  mudança for visual, confira no navegador e anexe na PR.
+- Shell nativo: `npm run native:test` quando `native/` ou o script de configuração
+  mudar.
+
+## O que não testar
+
+- Comportamento do Laravel for Rust (sessão, middleware, cache do framework).
+- Cliente HTTP do framework.
+- Snapshot de HTML inteiro: quebra por mudança visual legítima e não prova
+  contrato.
+
+## Banco e fakes
+
+- `refresh_database()` cria bancos por teste; não compartilhe estado entre testes.
+- `queue::fake`, `mail::fake` e equivalentes entram quando o fluxo usar fila ou
+  e-mail.
+- Fake de HTTP deve casar com a URL real (incluindo query string) e devolver
+  JSON no formato da API externa. Se o service mudar de endpoint, o teste deve
+  falhar.

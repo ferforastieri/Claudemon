@@ -1,0 +1,93 @@
+# Arquitetura
+
+## Visão geral
+
+```
+navegador / Tauri WebView
+        │
+        ▼
+Laravel for Rust (rotas → handlers → services)
+        │                 │
+        ▼                 ▼
+Inertia + React      PokeAPI / TCGdex
+```
+
+O backend renderiza páginas Inertia; o React recebe props prontas e não chama
+APIs externas. O shell Tauri em `native/` abre o portal remoto, sem duplicar
+telas e sem embarcar o servidor.
+
+## Layout
+
+| Caminho | Papel |
+|---|---|
+| `src/routes/` | rotas web, API e canais |
+| `src/http/handlers/` | handlers finos, um módulo por recurso (`home`, `pokedex`, `cards`) |
+| `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
+| `src/models/` | models, factories e policies |
+| `database/migrations/` | migrations forward-only |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`) |
+| `resources/js/components/` | componentes compartilhados |
+| `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
+| `native/` | shell Tauri 2; nenhuma regra de negócio |
+
+## Fluxo de uma página
+
+1. Rota em `src/routes/web.rs` aponta para o handler.
+2. Handler lê `Query<T>`/parâmetros, chama um service e devolve `Inertia::render`
+   com props em `camelCase`.
+3. Service consulta o cache; se faltar, chama a API externa, converte o payload
+   para os DTOs do domínio e grava no cache.
+4. A página React renderiza; não há fetch externo no cliente.
+
+Erros de rede viram resposta de erro do Laravel, não página meio renderizada. A
+UI mostra estado vazio ou mensagem em português quando a API não tem dados.
+
+## Dados externos e cache
+
+- **PokéAPI** (`src/services/pokeapi.rs`): lista paginada, busca por nome,
+  detalhe e destaques. Cache de 1h para páginas/busca, 6h para destaques e 24h
+  para resumos/detalhes. A busca usa o índice de nomes em cache, não uma tabela
+  local.
+- **TCGdex** (`src/services/tcgdex.rs`): coleção mais recente, busca por nome e
+  destaques. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
+  (EUR); quando um não existe, a UI mostra o outro. Imagens usam a base do
+  TCGdex com `/high.webp`. Cache de 1h para busca/coleção, 6h para cartas e
+  destaques.
+
+Regras:
+
+- Toda chamada externa nova passa por um service com cache e tratamento de 404.
+- Timeout, status inesperado e payload inválido são erro do service, não do
+  handler.
+- Não grave dados externos em tabela sem uma Issue de sincronização com origem,
+  data e idempotência.
+- Formatos e valores de preço são exibidos como vêm da fonte; converta moeda só
+  quando houver regra explícita.
+
+## Banco e estado
+
+O produto ainda não persiste Pokédex nem cartas. O Postgres guarda sessões,
+cache quando configurado e, futuramente, dados sincronizados. pgvector está
+aprovado apenas para a fase de busca/RAG; não introduza embeddings antes da
+Issue correspondente.
+
+## Chat
+
+A home tem um chat **demonstrativo**: responde localmente e deixa claro que a IA
+ainda não está conectada. Não simule uma resposta de provedor nem exponha chave
+de IA no frontend. A integração real (Workers AI/AI Gateway, limites e citações)
+tem Issue própria.
+
+## Native
+
+`native/` contém só o shell Tauri. O portal continua sendo o React/Inertia
+servido pelo Laravel. Configuração de release exige URL HTTPS e identificador
+explícitos; os testes de configuração rodam com `npm run native:test`.
+
+## Diretrizes
+
+- Handlers lean e resource-oriented; regra de domínio fica no service.
+- DTOs com `serde(rename_all = "camelCase")` para o frontend.
+- Sem segredo, token ou chave Cloudflare em `resources/js/`.
+- Toda chamada externa tem teste com fake; nenhum teste depende de rede.
+- Novas páginas seguem os componentes e o visual slate/emerald existentes.

@@ -1,0 +1,52 @@
+name: Correção
+description: Algo que já existe está se comportando errado.
+title: '[Correção] '
+labels: ['tipo: correção']
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Descreva o comportamento errado, como reproduzir e o que deveria acontecer. Use uma Issue por problema.
+    - type: textarea
+      id: contexto
+      attributes:
+          label: Contexto
+          description: O que está errado, onde e desde quando. Inclua ambiente (web, Tauri, versão) e passos para reproduzir.
+          placeholder: |
+              1. Abra /cartas
+              2. Busque "charizard"
+              3. O preço em EUR aparece vazio mesmo com cardmarket.trend preenchido
+      validations:
+          required: true
+    - type: textarea
+      id: esperado
+      attributes:
+          label: Comportamento esperado
+          description: O que deveria acontecer, com detalhe suficiente para validar a correção.
+      validations:
+          required: true
+    - type: textarea
+      id: aceite
+      attributes:
+          label: Critérios de aceite
+          description: Liste condições verificáveis. A correção só fecha quando todas estiverem atendidas.
+          placeholder: |
+              - [ ] O preço em EUR aparece quando o TCGplayer não tem preço
+              - [ ] A página continua funcionando quando as duas fontes estão vazias
+              - [ ] Teste de feature cobre o caso
+      validations:
+          required: true
+    - type: textarea
+      id: evidencias
+      attributes:
+          label: Evidências
+          description: Log, screenshot, resposta de API ou Issue relacionada. Remova dados sensíveis.
+      validations:
+          required: false
+    - type: textarea
+      id: fora-de-escopo
+      attributes:
+          label: Fora de escopo
+          description: O que não deve ser alterado nesta correção.
+      validations:
+          required: false

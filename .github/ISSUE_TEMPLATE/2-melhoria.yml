@@ -1,0 +1,48 @@
+name: Melhoria
+description: 'Evolução de algo que já existe: UX, desempenho, qualidade ou processo.'
+title: '[Melhoria] '
+labels: ['tipo: melhoria']
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Use para melhorar o que já existe sem criar uma capacidade nova. Se o produto passa a fazer algo que ainda não faz, use "Nova função".
+    - type: textarea
+      id: contexto
+      attributes:
+          label: Contexto
+          description: Como está hoje, por que isso incomoda e quem é afetado.
+      validations:
+          required: true
+    - type: textarea
+      id: objetivo
+      attributes:
+          label: Objetivo
+          description: O resultado que a melhoria deve produzir, sem prescrever a implementação.
+      validations:
+          required: true
+    - type: textarea
+      id: aceite
+      attributes:
+          label: Critérios de aceite
+          description: Condições verificáveis para considerar a melhoria concluída.
+          placeholder: |
+              - [ ] A página lista 24 Pokémon por página
+              - [ ] A busca preserva o termo na URL
+              - [ ] Testes de feature e checks do frontend passam
+      validations:
+          required: true
+    - type: textarea
+      id: alternativas
+      attributes:
+          label: Alternativas consideradas
+          description: O que já foi tentado ou descartado e por quê.
+      validations:
+          required: false
+    - type: textarea
+      id: fora-de-escopo
+      attributes:
+          label: Fora de escopo
+          description: O que não deve entrar nesta melhoria.
+      validations:
+          required: false
