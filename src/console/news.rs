@@ -1,6 +1,7 @@
 use laravel::console::{Console, command};
 use laravel::model::create;
 
+use crate::jobs::IndexDocuments;
 use crate::models::NewsSource;
 use crate::services::news_ingest;
 
@@ -27,14 +28,23 @@ pub async fn sync(
         return Ok(());
     }
 
+    let mut created = 0;
+
     for source in sources {
         match news_ingest::run_source(source.id).await {
-            Ok(summary) => console.success(format!(
-                "{}: {} encontrados, {} criados, {} ignorados, {} falhas.",
-                source.name, summary.found, summary.created, summary.skipped, summary.failed
-            )),
+            Ok(summary) => {
+                created += summary.created;
+                console.success(format!(
+                    "{}: {} encontrados, {} criados, {} ignorados, {} falhas.",
+                    source.name, summary.found, summary.created, summary.skipped, summary.failed
+                ));
+            }
             Err(error) => console.error(format!("{}: {error}", source.name)),
         }
+    }
+
+    if created > 0 {
+        IndexDocuments.dispatch().await?;
     }
 
     Ok(())
