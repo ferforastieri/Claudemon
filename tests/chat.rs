@@ -1,5 +1,7 @@
-use app::models::{ChatConversation, ChatMessage, User};
+use app::models::{ChatConversation, ChatMessage, Pokemon, User};
+use app::services::tools;
 use laravel::http::client;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -9,6 +11,107 @@ fn reply(content: &str) -> Value {
         "choices": [{ "message": { "content": content } }],
         "usage": { "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15 }
     })
+}
+
+async fn seed_pokemon() -> laravel::Result<()> {
+    create!(Pokemon {
+        id: 25,
+        name: "pikachu",
+        image: "https://images.test/pikachu.png",
+        shiny_image: None,
+        height_m: 0.4,
+        weight_kg: 6.0,
+        base_experience: Some(112),
+        source: "test",
+        source_updated_at: laravel::now(),
+        content_hash: "seed",
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tools_are_registered_and_validate_arguments(_app: Application) -> laravel::Result<()> {
+    seed_pokemon().await?;
+
+    let definitions = tools::definitions();
+    let names = definitions
+        .as_array()
+        .expect("definitions")
+        .iter()
+        .filter_map(|tool| tool.pointer("/function/name").and_then(Value::as_str))
+        .collect::<Vec<_>>();
+    assert_eq!(names.len(), 6);
+    assert!(names.contains(&"search_pokemon"));
+    assert!(names.contains(&"card_price"));
+    assert!(names.contains(&"published_news"));
+    assert!(names.contains(&"competitive_stats"));
+
+    let result = tools::execute("search_pokemon", json!({ "query": "pika" })).await?;
+    assert_eq!(result.name, "search_pokemon");
+    assert_eq!(result.citations.len(), 1);
+    assert!(result.citations[0].url.as_deref() == Some("/pokedex/pikachu"));
+
+    assert!(tools::execute("drop_table", json!({})).await.is_err());
+    assert!(tools::execute("search_pokemon", json!({})).await.is_err());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_chat_executes_registered_tools_and_exposes_citations(app: Application) -> laravel::Result<()> {
+    seed_pokemon().await?;
+    let _http = client::fake().with(
+        "gateway.ai.cloudflare.com/*",
+        client::sequence()
+            .push(json!({
+                "model": "@cf/test",
+                "choices": [{
+                    "message": {
+                        "content": null,
+                        "tool_calls": [{
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {
+                                "name": "search_pokemon",
+                                "arguments": "{\"query\":\"pika\"}"
+                            }
+                        }]
+                    }
+                }]
+            }))
+            .push(reply("Encontrei o Pikachu na Pokédex.")),
+    );
+    let user = User::factory().create().await?;
+
+    app.post("/chat")
+        .acting_as(&user)
+        .json(json!({ "message": "Me fale do Pikachu" }))
+        .await
+        .assert_redirect_to("/");
+
+    let conversation = ChatConversation::query().first().await?.expect("conversation");
+    let messages = ChatMessage::query()
+        .filter(ChatMessage::conversation_id.eq(conversation.id))
+        .order_by(ChatMessage::id)
+        .get()
+        .await?;
+    assert_eq!(messages.len(), 2);
+    let citations = messages[1].citations.as_ref().expect("citations");
+    assert_eq!(citations.as_array().map(Vec::len), Some(1));
+
+    app.get("/")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("Home")
+        .has_count("chat.messages", 2)
+        .satisfies("chat.messages.1.citations", |citations: Vec<Value>| {
+            citations.len() == 1
+        });
+
+    Ok(())
 }
 
 #[laravel::test]

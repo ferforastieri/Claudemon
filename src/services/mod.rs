@@ -11,3 +11,4 @@ pub mod pokedex;
 pub mod pokemon_sync;
 pub mod tcgdex;
 pub mod teams;
+pub mod tools;
