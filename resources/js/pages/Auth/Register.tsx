@@ -79,6 +79,18 @@ export default function Register() {
                         required
                     />
 
+                    <p className="text-xs leading-relaxed text-slate-500">
+                        Ao criar a conta, você concorda com os{' '}
+                        <Link href="/termos" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                            Termos de uso
+                        </Link>{' '}
+                        e a{' '}
+                        <Link href="/privacidade" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                            Política de privacidade
+                        </Link>
+                        .
+                    </p>
+
                     <button
                         type="submit"
                         disabled={processing}
