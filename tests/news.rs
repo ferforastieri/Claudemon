@@ -151,6 +151,7 @@ async fn admins_can_publish_and_reject_articles(app: Application) -> laravel::Re
     let source = create_source("Fonte Teste").await;
     let publish = create_article(source.id, "Publicar", "publicar", "https://news.test/publicar").await;
     let reject = create_article(source.id, "Rejeitar", "rejeitar", "https://news.test/rejeitar").await;
+    let queue = queue::fake();
 
     app.post(format!("/admin/noticias/{}/publicar", publish.id))
         .from(&format!("/admin/noticias/{}", publish.id))
@@ -175,6 +176,7 @@ async fn admins_can_publish_and_reject_articles(app: Application) -> laravel::Re
     assert_eq!(rejected.review_note.as_deref(), Some("Fora do escopo"));
 
     app.assert_database_count("news_reviews", 2).await;
+    queue.assert_pushed_where::<app::jobs::IndexDocuments>(|_| true);
 
     Ok(())
 }

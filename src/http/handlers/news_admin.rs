@@ -6,7 +6,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::jobs::IngestNewsSource;
+use crate::jobs::{IndexDocuments, IngestNewsSource};
 use crate::models::{AdminPolicy, NewsArticle, NewsIngestionRun, NewsReview, NewsSource, User};
 use crate::services::news_ingest::slugify;
 
@@ -176,6 +176,8 @@ pub async fn publish(
         Ok(())
     })
     .await?;
+
+    IndexDocuments.dispatch().await?;
 
     Ok(Redirect::back().with("status", "Notícia publicada."))
 }
