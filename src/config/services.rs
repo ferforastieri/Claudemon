@@ -15,7 +15,7 @@ pub struct Ai {
     pub api_token: Option<String>,
     #[env("CLOUDFLARE_AI_GATEWAY_ID")]
     pub gateway_id: Option<String>,
-    #[env("CLOUDFLARE_AI_MODEL", default = "@cf/qwen/qwen3-30b-a3b-fp8")]
+    #[env("CLOUDFLARE_AI_MODEL", default = "@cf/meta/llama-3.3-70b-instruct-fp8-fast")]
     pub model: String,
     #[env("CLOUDFLARE_AI_EMBEDDING_MODEL", default = "@cf/baai/bge-base-en-v1.5")]
     pub embedding_model: String,

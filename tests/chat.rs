@@ -63,7 +63,7 @@ async fn tools_are_registered_and_validate_arguments(_app: Application) -> larav
 async fn the_chat_executes_registered_tools_and_exposes_citations(app: Application) -> laravel::Result<()> {
     seed_pokemon().await?;
     let _http = client::fake().with(
-        "gateway.ai.cloudflare.com/*",
+        "api.cloudflare.com/*",
         client::sequence()
             .push(json!({
                 "model": "@cf/test",
@@ -116,7 +116,7 @@ async fn the_chat_executes_registered_tools_and_exposes_citations(app: Applicati
 
 #[laravel::test]
 async fn authenticated_users_can_chat_and_history_is_persisted(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("gateway.ai.cloudflare.com/*", reply("Olá, treinador!"));
+    let _http = client::fake().with("api.cloudflare.com/*", reply("Olá, treinador!"));
     let user = User::factory().create().await?;
 
     app.post("/chat")
@@ -156,7 +156,7 @@ async fn authenticated_users_can_chat_and_history_is_persisted(app: Application)
 
 #[laravel::test]
 async fn provider_errors_are_shown_without_a_fake_assistant_message(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("gateway.ai.cloudflare.com/*", client::response().status(503));
+    let _http = client::fake().with("api.cloudflare.com/*", client::response().status(503));
     let user = User::factory().create().await?;
 
     app.post("/chat")
@@ -179,7 +179,7 @@ async fn provider_errors_are_shown_without_a_fake_assistant_message(app: Applica
 
 #[laravel::test]
 async fn provider_timeouts_are_reported_truthfully(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("gateway.ai.cloudflare.com/*", client::failed_connection());
+    let _http = client::fake().with("api.cloudflare.com/*", client::failed_connection());
     let user = User::factory().create().await?;
 
     app.post("/chat")
@@ -232,7 +232,7 @@ async fn oversized_messages_are_rejected(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn chat_has_a_per_user_rate_limit(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("gateway.ai.cloudflare.com/*", reply("ok"));
+    let _http = client::fake().with("api.cloudflare.com/*", reply("ok"));
     let user = User::factory().create().await?;
 
     for _ in 0..10 {
