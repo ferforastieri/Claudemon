@@ -5,6 +5,7 @@ const NAV_ITEMS = [
     { href: '/', label: 'Início' },
     { href: '/pokedex', label: 'Pokédex' },
     { href: '/cartas', label: 'Cartas & preços' },
+    { href: '/noticias', label: 'Notícias' },
     { href: '/competitivo', label: 'Competitivo' },
     { href: '/times', label: 'Times' },
 ];

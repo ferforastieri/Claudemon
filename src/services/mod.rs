@@ -4,6 +4,7 @@ pub mod cards_sync;
 pub mod competitive;
 pub mod competitive_sync;
 pub mod damage;
+pub mod news;
 pub mod news_ingest;
 pub mod pokeapi;
 pub mod pokedex;
