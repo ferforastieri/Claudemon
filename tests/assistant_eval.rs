@@ -165,7 +165,7 @@ async fn score_case(app: Application, case: &Case, fake: bool) -> laravel::Resul
     let user = User::factory().create().await?;
     let _http = if fake {
         Some(client::fake().with(
-            "gateway.ai.cloudflare.com/*",
+            "api.cloudflare.com/*",
             client::sequence().push(fake_tool(case)).push(fake_final(case)),
         ))
     } else {

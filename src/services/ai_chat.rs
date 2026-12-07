@@ -221,18 +221,43 @@ struct ProviderReply {
     total_tokens: Option<i32>,
 }
 
+fn usage_pointer(body: &Value, field: &str) -> Option<i32> {
+    body.pointer(&format!("/usage/{field}"))
+        .or_else(|| body.pointer(&format!("/result/usage/{field}")))
+        .and_then(Value::as_i64)
+        .map(|value| value as i32)
+}
+
 async fn provider(config: &Ai, messages: &[serde_json::Value]) -> laravel::Result<ProviderReply> {
     let account = config.account_id.as_deref().unwrap_or("test");
-    let gateway = config.gateway_id.as_deref().unwrap_or("default");
-    let url = format!("https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/workers-ai/v1/chat/completions");
-    let mut request = client::post(&url).timeout(config.timeout).json(json!({
-        "model": config.model,
-        "messages": messages,
-        "max_tokens": 800,
-        "temperature": 0.3,
-        "tools": tools::definitions(),
-        "tool_choice": "auto",
-    }));
+    let gateway = config.gateway_id.as_deref().filter(|gateway| !gateway.is_empty());
+    let (url, payload) = match gateway {
+        Some(gateway) => (
+            format!("https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/workers-ai/v1/chat/completions"),
+            json!({
+                "model": config.model,
+                "messages": messages,
+                "max_tokens": 800,
+                "temperature": 0.3,
+                "tools": tools::definitions(),
+                "tool_choice": "auto",
+            }),
+        ),
+        None => (
+            format!(
+                "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{}",
+                config.model
+            ),
+            json!({
+                "messages": messages,
+                "max_tokens": 800,
+                "temperature": 0.3,
+                "tools": tools::definitions(),
+                "tool_choice": "auto",
+            }),
+        ),
+    };
+    let mut request = client::post(&url).timeout(config.timeout).json(payload);
 
     if let Some(token) = config.api_token.as_deref() {
         request = request.token(token);
@@ -256,12 +281,17 @@ async fn provider(config: &Ai, messages: &[serde_json::Value]) -> laravel::Resul
     let body: Value = response.json()?;
     let content = body
         .pointer("/choices/0/message/content")
+        .or_else(|| body.pointer("/result/choices/0/message/content"))
         .and_then(Value::as_str)
         .or_else(|| body.pointer("/result/response").and_then(Value::as_str))
         .map(str::to_string);
-    let tool_calls = body.pointer("/choices/0/message/tool_calls").cloned();
+    let tool_calls = body
+        .pointer("/choices/0/message/tool_calls")
+        .or_else(|| body.pointer("/result/choices/0/message/tool_calls"))
+        .cloned();
     let model = body
         .get("model")
+        .or_else(|| body.pointer("/result/model"))
         .and_then(Value::as_str)
         .unwrap_or(&config.model)
         .to_string();
@@ -270,17 +300,8 @@ async fn provider(config: &Ai, messages: &[serde_json::Value]) -> laravel::Resul
         content,
         tool_calls,
         model,
-        prompt_tokens: body
-            .pointer("/usage/prompt_tokens")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        completion_tokens: body
-            .pointer("/usage/completion_tokens")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        total_tokens: body
-            .pointer("/usage/total_tokens")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
+        prompt_tokens: usage_pointer(&body, "prompt_tokens"),
+        completion_tokens: usage_pointer(&body, "completion_tokens"),
+        total_tokens: usage_pointer(&body, "total_tokens"),
     })
 }
