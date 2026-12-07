@@ -81,6 +81,16 @@ ficam disponíveis para conteúdo carregado depois. Metadados são definidos com
 `hidden_from_robots` nas áreas de conta/admin. `/robots.txt` e `/sitemap.xml`
 são gerados em `src/http/handlers/seo.rs`; páginas privadas ficam fora do índice.
 
+## Segurança
+
+Rate limits ficam nas rotas (`Throttle`) e no login, que conta apenas falhas por
+e-mail + IP. `security_headers` adiciona CSP, `X-Frame-Options: DENY`,
+`nosniff`, Referrer-Policy, Permissions-Policy e HSTS quando `APP_URL` é HTTPS.
+O body é limitado globalmente a 1 MB (2 MB em multipart) e a ingestão de notícias
+rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaults
+seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
+e limites ajustáveis estão em [`security.md`](security.md).
+
 ## Privacidade e dados
 
 `/privacidade`, `/termos`, `/cookies` e `/contato` são públicas e linkadas no

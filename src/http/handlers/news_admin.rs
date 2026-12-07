@@ -217,6 +217,12 @@ pub async fn reject(
 pub async fn store_source(user: Authenticated<User>, Valid(form): Valid<NewSource>) -> laravel::Result<Redirect> {
     user.authorize(AdminPolicy::access, ()).await?;
 
+    if !crate::services::news_ingest::is_safe_public_url(&form.feed_url) {
+        laravel::validation::invalid!(
+            feed_url => "Informe uma URL pública HTTP(S); endereços internos não são permitidos."
+        );
+    }
+
     let base = slugify(&form.name);
     let mut slug = base.clone();
     let mut attempt = 2;

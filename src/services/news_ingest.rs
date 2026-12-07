@@ -4,6 +4,8 @@ use feed_rs::parser;
 use laravel::http::client::{self, Backoff};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use std::net::IpAddr;
+
 use url::Url;
 
 use crate::models::{NewsArticle, NewsIngestionRun, NewsSource};
@@ -77,6 +79,13 @@ pub async fn run_source(source_id: i64) -> laravel::Result<IngestSummary> {
 }
 
 async fn ingest(source: &NewsSource) -> laravel::Result<IngestSummary> {
+    if !is_safe_public_url(&source.feed_url) {
+        return Err(laravel::abort_with(
+            422,
+            "A URL do feed não é pública ou não usa HTTP(S).",
+        ));
+    }
+
     let body = client::get(&source.feed_url)
         .header("user-agent", "Claudemon News Bot/1.0")
         .retry(RETRIES, Backoff::exponential(200.milliseconds()))
@@ -180,6 +189,51 @@ async fn ingest(source: &NewsSource) -> laravel::Result<IngestSummary> {
     }
 
     Ok(summary)
+}
+
+pub fn is_safe_public_url(raw: &str) -> bool {
+    let Ok(url) = Url::parse(raw.trim()) else {
+        return false;
+    };
+
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.to_ascii_lowercase();
+
+    if host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") || host.ends_with(".internal") {
+        return false;
+    }
+
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return public_ip(ip);
+    }
+
+    true
+}
+
+fn public_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => {
+            !(ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_broadcast()
+                || ip.is_unspecified()
+                || ip.is_multicast())
+        }
+        IpAddr::V6(ip) => {
+            !(ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_multicast()
+                || ip.is_unique_local()
+                || (ip.segments()[0] & 0xffc0) == 0xfe80)
+        }
+    }
 }
 
 fn canonical_url(raw: &str) -> Option<String> {
