@@ -60,9 +60,29 @@ export default function AppLayout({ children, active }: Props) {
             {children}
 
             <footer className="border-t border-white/5 bg-black/20">
-                <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-                    <p>Dados públicos de PokéAPI e TCGdex. Preços de referência, não são ofertas de venda.</p>
-                    <p className="text-slate-500">Claudemon · projeto independente de fã</p>
+                <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm text-slate-400 sm:px-6 lg:px-8">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <p className="max-w-2xl">
+                            Projeto de fã independente, sem vínculo com Nintendo, The Pokémon Company, Creatures Inc. ou
+                            Game Freak. Dados públicos de PokéAPI, TCGdex e Smogon. Preços são referências, não ofertas
+                            de venda.
+                        </p>
+                        <p className="shrink-0 text-slate-500">Claudemon</p>
+                    </div>
+                    <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                        <Link href="/privacidade" className="hover:text-emerald-200">
+                            Privacidade
+                        </Link>
+                        <Link href="/termos" className="hover:text-emerald-200">
+                            Termos de uso
+                        </Link>
+                        <Link href="/cookies" className="hover:text-emerald-200">
+                            Cookies
+                        </Link>
+                        <Link href="/contato" className="hover:text-emerald-200">
+                            Contato
+                        </Link>
+                    </nav>
                 </div>
             </footer>
         </div>

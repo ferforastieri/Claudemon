@@ -21,11 +21,11 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `auth`, `profile`, `passwords`, `verification`, `news_admin`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
 | `resources/js/components/` | componentes compartilhados |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -70,6 +70,15 @@ em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
 alterado substitui as linhas daquele período. `/competitivo` lista períodos e
 filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
 tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
+
+## Privacidade e dados
+
+`/privacidade`, `/termos`, `/cookies` e `/contato` são públicas e linkadas no
+rodapé e no cadastro. O rodapé declara o projeto de fã sem vínculo com Nintendo,
+The Pokémon Company, Creatures ou Game Freak. Usuários autenticados podem baixar
+um JSON com seus dados em `/conta/dados` e excluir a conta em `/conta/excluir`,
+confirmando a senha atual e a palavra `EXCLUIR`; a exclusão remove o usuário e
+encerra a sessão. Backups podem permanecer por até 30 dias, como documentado.
 
 ## Dados externos e cache
 

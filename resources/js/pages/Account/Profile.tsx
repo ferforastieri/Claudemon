@@ -31,6 +31,10 @@ export default function Profile({ user }: Props) {
         password: '',
         password_confirmation: '',
     });
+    const deletion = useForm({
+        password: '',
+        confirmation: '',
+    });
 
     function updateProfile(event: FormEvent) {
         event.preventDefault();
@@ -46,6 +50,11 @@ export default function Profile({ user }: Props) {
             preserveScroll: true,
             onSuccess: () => password.reset(),
         });
+    }
+
+    function deleteAccount(event: FormEvent) {
+        event.preventDefault();
+        deletion.post('/conta/excluir', { preserveScroll: false });
     }
 
     return (
@@ -178,6 +187,65 @@ export default function Profile({ user }: Props) {
                             className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-emerald-300/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {password.processing ? 'Salvando...' : 'Atualizar senha'}
+                        </button>
+                    </form>
+                </section>
+
+                <section className="mt-8 border-t border-white/10 pt-6">
+                    <h2 className="text-sm font-semibold tracking-[0.16em] text-slate-400 uppercase">
+                        Privacidade e dados
+                    </h2>
+                    <p className="mt-2 text-sm text-slate-400">
+                        Baixe uma cópia dos seus dados ou exclua a conta. A exclusão remove o acesso imediatamente e os
+                        backups podem permanecer por até 30 dias. Veja a{' '}
+                        <Link href="/privacidade" className="font-semibold text-emerald-300 hover:text-emerald-200">
+                            política de privacidade
+                        </Link>
+                        .
+                    </p>
+
+                    <a
+                        href="/conta/dados"
+                        className="mt-3 inline-block rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-emerald-300/40 hover:text-white"
+                    >
+                        Baixar meus dados (JSON)
+                    </a>
+
+                    <form
+                        onSubmit={deleteAccount}
+                        className="mt-5 rounded-2xl border border-rose-300/20 bg-rose-400/[0.04] p-4"
+                    >
+                        <p className="text-sm font-semibold text-rose-100">Excluir conta</p>
+                        <p className="mt-1 text-xs text-slate-400">
+                            Digite sua senha e a palavra EXCLUIR para confirmar. Esta ação não pode ser desfeita.
+                        </p>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            <FormField
+                                label="Senha atual"
+                                name="delete_password"
+                                type="password"
+                                autoComplete="current-password"
+                                value={deletion.data.password}
+                                onChange={(event) => deletion.setData('password', event.target.value)}
+                                error={deletion.errors.password}
+                                required
+                            />
+                            <FormField
+                                label="Confirmação"
+                                name="delete_confirmation"
+                                value={deletion.data.confirmation}
+                                onChange={(event) => deletion.setData('confirmation', event.target.value)}
+                                error={deletion.errors.confirmation}
+                                placeholder="EXCLUIR"
+                                required
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={deletion.processing}
+                            className="mt-3 rounded-xl border border-rose-300/30 px-4 py-2 text-sm font-semibold text-rose-100 transition hover:bg-rose-400/10 disabled:opacity-60"
+                        >
+                            {deletion.processing ? 'Excluindo...' : 'Excluir minha conta'}
                         </button>
                     </form>
                 </section>
