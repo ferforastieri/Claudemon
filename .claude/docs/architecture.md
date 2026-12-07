@@ -21,11 +21,11 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos, um módulo por recurso (`home`, `pokedex`, `cards`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `auth`, `profile`, `passwords`, `verification`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Auth/*`, `Account/Profile`) |
 | `resources/js/components/` | componentes compartilhados |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -41,6 +41,16 @@ telas e sem embarcar o servidor.
 
 Erros de rede viram resposta de erro do Laravel, não página meio renderizada. A
 UI mostra estado vazio ou mensagem em português quando a API não tem dados.
+
+## Autenticação
+
+Cadastro, login, logout, verificação de e-mail, recuperação de senha e perfil usam
+o guard de sessão registrado em `src/app.rs` e `Authenticated<User>` nos handlers.
+As rotas de convidado passam por `RedirectIfAuthenticated`; as de conta, por
+`Authenticate`. O login preserva a URL pretendida, e o perfil exige a senha atual
+para alterar nome, e-mail ou senha. E-mails de verificação e reset são
+enfileirados; o reset guarda tokens no cache compartilhado. As mensagens de
+validação e os estados das páginas estão em pt-BR.
 
 ## Dados externos e cache
 

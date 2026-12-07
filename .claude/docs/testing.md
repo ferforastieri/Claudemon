@@ -49,6 +49,9 @@ async fn the_pokedex_lists_persisted_pokemon(app: Application) {
 - `client::fake()` substitui a API externa; **nenhum teste toca a rede**.
 - A Pokédex lê do banco: o fake só é necessário durante `pokemon:sync`; página
   vazia e 404 saem do banco, sem chamada externa.
+- Contas usam `acting_as`, `with_cookies_from`, `assert_guest` e
+  `assert_authenticated_as`; e-mails de verificação/reset são testados com
+  `mail::fake` e os links/tokens lidos do mailable.
 - Não teste detalhes internos do service; teste o contrato que a página recebe.
 
 Arquivos atuais:
@@ -58,6 +61,10 @@ Arquivos atuais:
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
 | `tests/cards.rs` | coleção mais recente, busca e preços |
+| `tests/auth.rs` | cadastro, login, logout, URL pretendida, validação e mensagens pt-BR |
+| `tests/passwords.rs` | recuperação sem enumeração, token válido/expirado e nova senha |
+| `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |
+| `tests/profile.rs` | guard, dados do perfil, e-mail único, senha atual e troca de senha |
 
 ## O que testar ao mudar
 

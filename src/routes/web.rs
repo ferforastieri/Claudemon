@@ -1,12 +1,41 @@
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{cards, home, pokedex};
+use crate::http::handlers::{auth, cards, home, passwords, pokedex, profile, verification};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::index);
     route.get("/pokedex", pokedex::index);
     route.get("/pokedex/{pokemon}", pokedex::show);
     route.get("/cartas", cards::index);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", auth::show_login);
+        route.post("/login", auth::login);
+        route.get("/register", auth::show_register);
+        route.post("/register", auth::register);
+        route.get("/forgot-password", passwords::show_forgot_password);
+        route.post("/forgot-password", passwords::send_reset_link);
+        route.get("/reset-password/{token}", passwords::show_reset_password);
+        route.post("/reset-password", passwords::reset_password);
+    });
+
+    route.middleware(Authenticate).group(|route| {
+        route.post("/logout", auth::logout);
+
+        route.get("/verify-email", verification::notice);
+        route
+            .post("/verify-email", verification::resend)
+            .middleware(Throttle::per_minute(6).bucket("verification-resend"));
+        route
+            .get("/verify-email/{id}/{hash}", verification::verify)
+            .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        route.get("/perfil", profile::show);
+        route.post("/perfil", profile::update);
+        route.post("/perfil/senha", profile::update_password);
+    });
 
     route.fallback(async || laravel::abort(404));
 }
