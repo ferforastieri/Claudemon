@@ -1,4 +1,5 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::head::{Head, OgType, TwitterCard};
 use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::{Application, inertia, model};
 
@@ -14,6 +15,16 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
+        })
+        .with_head(|head, config| {
+            head.defaults(
+                Head::new()
+                    .description("Pokédex, cartas, preços e estatísticas competitivas de Pokémon.")
+                    .canonical()
+                    .og_type(OgType::Website)
+                    .og_site_name(&config.app.name)
+                    .twitter_card(TwitterCard::SummaryLargeImage),
+            );
         })
         .with_routing(|routing, _| {
             routing

@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import EmptyState from '../../components/EmptyState';
 import { formatDate } from '../../lib/pokemon';
 
 interface Period {
@@ -267,15 +268,15 @@ export default function CompetitiveIndex({ data, filters }: { data: Data; filter
                         </div>
                     </>
                 ) : (
-                    <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
-                        <p className="text-lg font-semibold text-white">Nenhum período competitivo disponível</p>
-                        <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-                            Importe um recorte mensal do Smogon para começar.
-                        </p>
-                        <code className="mt-4 inline-block rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-emerald-200">
-                            cargo run -- competitive:sync 2024-01 gen9ou 1825
-                        </code>
-                    </div>
+                    <EmptyState
+                        title="Nenhum período competitivo disponível"
+                        description="Importe um recorte mensal do Smogon para começar."
+                        action={
+                            <code className="inline-block rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-emerald-200">
+                                cargo run -- competitive:sync 2024-01 gen9ou 1825
+                            </code>
+                        }
+                    />
                 )}
             </main>
         </AppLayout>

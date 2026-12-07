@@ -19,6 +19,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar, rejeitar e acompanhar a saúde das sincronizações.
 - Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
 - Páginas legais em pt-BR (privacidade, termos, cookies e contato), aviso de projeto de fã e exportação/exclusão de conta pelo perfil.
+- Base de acessibilidade e SEO: skip link, foco visível, landmarks, metadados sociais, `robots.txt`, `sitemap.xml` e estados vazios/erro reutilizáveis.
 - Hardening de borda: rate limit por IP/usuário, CSP e headers de segurança, cookies de sessão seguros, limite de body e bloqueio de URLs internas em feeds.
 - Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.

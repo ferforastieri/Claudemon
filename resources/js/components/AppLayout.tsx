@@ -16,13 +16,22 @@ interface Props {
 export default function AppLayout({ children, active }: Props) {
     return (
         <div className="relative min-h-dvh overflow-x-hidden bg-[#070b12] text-slate-100">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-emerald-400 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#04110c]"
+            >
+                Pular para o conteúdo
+            </a>
             <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 top-0 h-[36rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_60%),radial-gradient(ellipse_at_80%_10%,rgba(250,204,21,0.09),transparent_45%)]"
             />
 
             <header className="sticky top-0 z-30 border-b border-white/5 bg-[#070b12]/80 backdrop-blur-xl">
-                <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+                <nav
+                    aria-label="Navegação principal"
+                    className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8"
+                >
                     <Link href="/" className="group flex items-center gap-3">
                         <PokeballMark />
                         <span className="flex flex-col leading-none">
@@ -43,6 +52,7 @@ export default function AppLayout({ children, active }: Props) {
                                 <Link
                                     key={item.href}
                                     href={item.href}
+                                    aria-current={isActive ? 'page' : undefined}
                                     className={`rounded-full px-3 py-2 text-sm font-medium transition sm:px-4 ${
                                         isActive
                                             ? 'bg-emerald-400/15 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]'
@@ -57,7 +67,7 @@ export default function AppLayout({ children, active }: Props) {
                 </nav>
             </header>
 
-            {children}
+            <div id="main-content">{children}</div>
 
             <footer className="border-t border-white/5 bg-black/20">
                 <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm text-slate-400 sm:px-6 lg:px-8">
@@ -69,7 +79,7 @@ export default function AppLayout({ children, active }: Props) {
                         </p>
                         <p className="shrink-0 text-slate-500">Claudemon</p>
                     </div>
-                    <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                    <nav aria-label="Links legais" className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
                         <Link href="/privacidade" className="hover:text-emerald-200">
                             Privacidade
                         </Link>
