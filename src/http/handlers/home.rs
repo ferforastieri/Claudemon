@@ -3,7 +3,7 @@ use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 
 use crate::models::User;
-use crate::services::{ai_chat, pokedex, tcgdex};
+use crate::services::{ai_chat, cards, pokedex};
 
 pub async fn index(auth: Auth<User>) -> laravel::Result<Page> {
     head::merge(
@@ -17,7 +17,7 @@ pub async fn index(auth: Auth<User>) -> laravel::Result<Page> {
 
         Vec::new()
     });
-    let featured_cards = tcgdex::featured().await.unwrap_or_else(|error| {
+    let featured_cards = cards::featured().await.unwrap_or_else(|error| {
         tracing::warn!(error = %error, "failed to load featured cards");
 
         Vec::new()

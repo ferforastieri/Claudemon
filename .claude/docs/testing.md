@@ -47,8 +47,12 @@ async fn the_pokedex_lists_persisted_pokemon(app: Application) {
 - `assert_inertia()`, `component()`, `satisfies()`, `has_count()` e `first()`
   validam props sem montar React.
 - `client::fake()` substitui a API externa; **nenhum teste toca a rede**.
-- A Pokédex lê do banco: o fake só é necessário durante `pokemon:sync`; página
-  vazia e 404 saem do banco, sem chamada externa.
+- A Pokédex e as cartas leem do banco: o fake só é necessário durante
+  `pokemon:sync`/`cards:sync`; página vazia e 404 saem do banco, sem chamada
+  externa.
+- Cartas seguem o mesmo padrão: asserções em `card_sets`, `cards`,
+  `card_variants` e `card_prices`, cobrindo separação `tcg`/`pocket`, carta sem
+  preço/imagem e idempotência dos snapshots.
 - Contas usam `acting_as`, `with_cookies_from`, `assert_guest` e
   `assert_authenticated_as`; e-mails de verificação/reset são testados com
   `mail::fake` e os links/tokens lidos do mailable.
@@ -63,7 +67,8 @@ Arquivos atuais:
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
 | `tests/competitive.rs` | sync/idempotência, checksum, período indisponível, filtros, tendência, detalhe e banco vazio |
-| `tests/cards.rs` | coleção mais recente, busca e preços |
+| `tests/cards.rs` | sync de sets/cartas/variantes/preços, TCG × Pocket, carta sem preço/imagem e banco vazio |
+| `tests/card_detail.rs` | detalhe com variantes, preços, histórico, relacionadas, sem preço e 404 |
 | `tests/auth.rs` | cadastro, login, logout, URL pretendida, validação e mensagens pt-BR |
 | `tests/passwords.rs` | recuperação sem enumeração, token válido/expirado e nova senha |
 | `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |

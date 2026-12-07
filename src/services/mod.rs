@@ -1,4 +1,6 @@
 pub mod ai_chat;
+pub mod cards;
+pub mod cards_sync;
 pub mod competitive;
 pub mod competitive_sync;
 pub mod damage;

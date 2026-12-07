@@ -14,9 +14,11 @@ pub fn routes(route: &mut Router) {
         .get("/pokedex", pokedex::index)
         .middleware(Throttle::per_minute(60).bucket("search"));
     route.get("/pokedex/{pokemon}", pokedex::show);
+
     route
         .get("/cartas", cards::index)
         .middleware(Throttle::per_minute(60).bucket("search"));
+    route.get("/cartas/{card}", cards::show);
     route.get("/noticias", news::index);
     route.get("/noticias/{slug}", news::show);
     route.get("/privacidade", legal::privacy);

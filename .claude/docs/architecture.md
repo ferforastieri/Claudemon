@@ -140,11 +140,15 @@ encerra a sessão. Backups podem permanecer por até 30 dias, como documentado.
   fazem upsert por id com retries/backoff e registram origem, data da fonte e
   contagens em `pokemon_sync_runs`. As páginas leem `src/services/pokedex.rs`
   diretamente do PostgreSQL; não há chamada externa no request.
-- **TCGdex** (`src/services/tcgdex.rs`): coleção mais recente, busca por nome e
-  destaques. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
-  (EUR); quando um não existe, a UI mostra o outro. Imagens usam a base do
-  TCGdex com `/high.webp`. Cache de 1h para busca/coleção, 6h para cartas e
-  destaques.
+- **TCGdex** (`src/services/tcgdex.rs`): usada apenas pela sincronização. O
+  comando `cards:sync` e o job `SyncCards` percorrem os sets por domínio (`tcg`
+  e `pocket`) em lotes, com retries/backoff e contagens em `card_sync_runs`.
+  Sets, cartas, variantes e snapshots de preço ficam no PostgreSQL; `/cartas`,
+  `/cartas/{id}` e os destaques da home leem `src/services/cards.rs`, sem
+  chamada externa no request. O detalhe monta o histórico por dia e variante a
+  partir dos snapshots. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
+  (EUR), mantendo variante e data da fonte; imagens usam a base do TCGdex com
+  `/high.webp`.
 
 Regras:
 
@@ -152,17 +156,18 @@ Regras:
 - Timeout, status inesperado e payload inválido são erro do service, não do
   handler.
 - Novos dados externos só entram em tabela por uma Issue de sincronização com
-  origem, data e idempotência; a Pokédex segue esse contrato.
+  origem, data e idempotência; a Pokédex e as cartas seguem esse contrato.
 - Formatos e valores de preço são exibidos como vêm da fonte; converta moeda só
   quando houver regra explícita.
 
 ## Banco e estado
 
 A Pokédex é persistida no Postgres (Pokémon, tipos, habilidades, stats,
-espécie e execuções de sync). Cartas ainda não são persistidas. O Postgres
-também guarda sessões e cache quando configurado. pgvector está aprovado apenas
-para a fase de busca/RAG; não introduza embeddings antes da Issue
-correspondente.
+espécie e execuções de sync). As cartas também são persistidas (sets, cartas,
+variantes e snapshots de preço por variante/moeda/dia), separadas por domínio
+`tcg` e `pocket`. O Postgres também guarda sessões e cache quando configurado.
+pgvector está aprovado apenas para a fase de busca/RAG; não introduza
+embeddings antes da Issue correspondente.
 
 ## Chat
 

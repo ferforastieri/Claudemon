@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+
 import { formatDate, formatMoney, titleCase } from '../lib/pokemon';
 import type { Card } from '../types/pokemon';
 
@@ -7,7 +9,10 @@ export default function TradingCardTile({ card }: { card: Card }) {
     const updated = formatDate(card.priceUpdated);
 
     return (
-        <article className="group overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-3 transition duration-300 hover:-translate-y-1 hover:border-yellow-200/30 hover:bg-yellow-200/[0.04]">
+        <Link
+            href={`/cartas/${encodeURIComponent(card.id)}`}
+            className="group block overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-3 transition duration-300 hover:-translate-y-1 hover:border-yellow-200/30 hover:bg-yellow-200/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-200"
+        >
             <div className="relative overflow-hidden rounded-2xl bg-slate-950/60">
                 {card.image ? (
                     <img
@@ -54,6 +59,6 @@ export default function TradingCardTile({ card }: { card: Card }) {
                     {updated ? ` · atualizado em ${updated}` : ''}
                 </p>
             </div>
-        </article>
+        </Link>
     );
 }
