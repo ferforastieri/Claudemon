@@ -9,9 +9,13 @@ use crate::http::handlers::{
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::index);
-    route.get("/pokedex", pokedex::index);
+    route
+        .get("/pokedex", pokedex::index)
+        .middleware(Throttle::per_minute(60).bucket("search"));
     route.get("/pokedex/{pokemon}", pokedex::show);
-    route.get("/cartas", cards::index);
+    route
+        .get("/cartas", cards::index)
+        .middleware(Throttle::per_minute(60).bucket("search"));
     route.get("/privacidade", legal::privacy);
     route.get("/termos", legal::terms);
     route.get("/cookies", legal::cookies);
@@ -65,17 +69,33 @@ pub fn routes(route: &mut Router) {
                 .middleware(Throttle::per_minute(10).bucket("teams"));
 
             route.get("/perfil", profile::show);
-            route.post("/perfil", profile::update);
-            route.post("/perfil/senha", profile::update_password);
-            route.get("/conta/dados", account::export);
-            route.post("/conta/excluir", account::destroy);
+            route
+                .post("/perfil", profile::update)
+                .middleware(Throttle::per_minute(10).bucket("profile"));
+            route
+                .post("/perfil/senha", profile::update_password)
+                .middleware(Throttle::per_minute(5).bucket("password"));
+            route
+                .get("/conta/dados", account::export)
+                .middleware(Throttle::per_minute(5).bucket("export"));
+            route
+                .post("/conta/excluir", account::destroy)
+                .middleware(Throttle::per_minute(3).bucket("delete-account"));
 
             route.get("/admin/noticias", news_admin::index);
             route.get("/admin/noticias/{article}", news_admin::show);
-            route.post("/admin/noticias/{article}/publicar", news_admin::publish);
-            route.post("/admin/noticias/{article}/rejeitar", news_admin::reject);
-            route.post("/admin/fontes", news_admin::store_source);
-            route.post("/admin/fontes/{source}/retry", news_admin::retry_source);
+            route
+                .post("/admin/noticias/{article}/publicar", news_admin::publish)
+                .middleware(Throttle::per_minute(30).bucket("admin-writes"));
+            route
+                .post("/admin/noticias/{article}/rejeitar", news_admin::reject)
+                .middleware(Throttle::per_minute(30).bucket("admin-writes"));
+            route
+                .post("/admin/fontes", news_admin::store_source)
+                .middleware(Throttle::per_minute(10).bucket("admin-sources"));
+            route
+                .post("/admin/fontes/{source}/retry", news_admin::retry_source)
+                .middleware(Throttle::per_minute(10).bucket("admin-retry"));
         });
 
     route.fallback(async || laravel::abort(404));
