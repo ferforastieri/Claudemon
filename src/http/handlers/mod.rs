@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod cards;
 pub mod home;
+pub mod news;
 pub mod news_admin;
 pub mod passwords;
 pub mod pokedex;

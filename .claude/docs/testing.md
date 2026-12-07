@@ -68,6 +68,7 @@ Arquivos atuais:
 | `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |
 | `tests/profile.rs` | guard, dados do perfil, e-mail único, senha atual e troca de senha |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
+| `tests/news_public.rs` | listagem publicada, filtros, paginação, artigo, rascunho/rejeitado e 404 |
 
 ## O que testar ao mudar
 
