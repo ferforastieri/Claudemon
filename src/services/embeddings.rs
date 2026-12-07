@@ -64,8 +64,8 @@ pub async fn embed(texts: &[String]) -> laravel::Result<Vec<Vec<f32>>> {
         .iter()
         .map(|entry| -> laravel::Result<Vec<f32>> {
             let embedding = entry
-                .get("embedding")
-                .and_then(serde_json::Value::as_array)
+                .as_array()
+                .or_else(|| entry.get("embedding").and_then(serde_json::Value::as_array))
                 .ok_or_else(|| laravel::abort_with(502, "Embedding ausente na resposta."))?
                 .iter()
                 .map(|value| value.as_f64().unwrap_or(0.0) as f32)
