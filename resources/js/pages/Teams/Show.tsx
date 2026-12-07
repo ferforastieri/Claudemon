@@ -35,6 +35,12 @@ export default function TeamsShow({ team }: { team: Team }) {
                     </div>
                     <div className="flex gap-2">
                         <Link
+                            href={`/times/${team.id}/analise`}
+                            className="rounded-full bg-emerald-400 px-4 py-2 text-sm font-semibold text-[#04110c] hover:bg-emerald-300"
+                        >
+                            Analisar
+                        </Link>
+                        <Link
                             href={`/times/${team.id}/editar`}
                             className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-emerald-300/40 hover:text-white"
                         >

@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::models::{CompetitiveSnapshot, Pokemon, StatSpread, Team, TeamPolicy};
+use crate::services::damage::{self as damage_engine, DamageResult, TeamAnalysis};
 use crate::services::teams::{self, SlotDraft, TeamDraft};
 
 #[laravel::input]
@@ -130,6 +131,73 @@ pub async fn destroy(user: Authenticated<crate::models::User>, team: Team) -> la
     Ok(Redirect::to("/times").with("status", "Time excluído."))
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct DamageInput {
+    #[validate(required, min_value(0), max_value(5))]
+    slot: i32,
+    #[validate(required, max_length(60))]
+    move_name: String,
+    #[validate(required, exists(Pokemon::name))]
+    defender: String,
+    #[serde(default)]
+    weather: String,
+    #[serde(default)]
+    terrain: String,
+    #[serde(default)]
+    critical: bool,
+}
+
+pub async fn analysis(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::view, &team).await?;
+    analysis_page(&team, None).await
+}
+
+pub async fn damage(
+    user: Authenticated<crate::models::User>,
+    team: Team,
+    Valid(form): Valid<DamageInput>,
+) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::view, &team).await?;
+    let view = teams::view(&team).await?;
+    let Some(slot) = view.slots.iter().find(|slot| slot.slot == form.slot) else {
+        laravel::validation::invalid!(slot => "Escolha um slot válido do time.");
+    };
+
+    if !slot
+        .moves
+        .iter()
+        .any(|move_name| move_name.eq_ignore_ascii_case(&form.move_name))
+    {
+        laravel::validation::invalid!(move_name => "Escolha um move que esteja no slot selecionado.");
+    }
+
+    let weather = form.weather.trim().to_lowercase();
+    let terrain = form.terrain.trim().to_lowercase();
+
+    if !matches!(weather.as_str(), "" | "none" | "sun" | "rain" | "sand" | "snow") {
+        laravel::validation::invalid!(weather => "Clima inválido.");
+    }
+    if !matches!(
+        terrain.as_str(),
+        "" | "none" | "electric" | "grassy" | "psychic" | "misty"
+    ) {
+        laravel::validation::invalid!(terrain => "Terreno inválido.");
+    }
+
+    let result = damage_engine::calculate(
+        slot,
+        &form.defender,
+        &form.move_name,
+        if weather.is_empty() { "none" } else { &weather },
+        if terrain.is_empty() { "none" } else { &terrain },
+        form.critical,
+    )
+    .await?;
+
+    analysis_page(&team, Some(result)).await
+}
+
 pub async fn public_show(Params(token): Params<String>) -> laravel::Result<Page> {
     let team = teams::public_view(&token).await?.ok_or_else(|| laravel::abort(404))?;
 
@@ -225,4 +293,20 @@ async fn validate_draft(draft: &TeamDraft) -> laravel::Result<()> {
     }
 
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+}
+
+async fn analysis_page(team: &Team, result: Option<DamageResult>) -> laravel::Result<Page> {
+    let view = teams::view(team).await?;
+    let analysis: TeamAnalysis = damage_engine::analyze(&view).await?;
+    let options = teams::options().await?;
+
+    Ok(inertia::render(
+        "Teams/Analysis",
+        props! {
+            team => view,
+            analysis,
+            pokemon => options.pokemon,
+            result,
+        },
+    ))
 }

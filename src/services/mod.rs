@@ -1,5 +1,6 @@
 pub mod competitive;
 pub mod competitive_sync;
+pub mod damage;
 pub mod news_ingest;
 pub mod pokeapi;
 pub mod pokedex;
