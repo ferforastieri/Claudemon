@@ -10,6 +10,7 @@ interface Props {
     className?: string;
     imageClassName?: string;
     decorative?: boolean;
+    loading?: 'eager' | 'lazy';
 }
 
 export default function PokemonSprite({
@@ -19,6 +20,7 @@ export default function PokemonSprite({
     className = 'h-12 w-12',
     imageClassName = '',
     decorative = true,
+    loading = 'lazy',
 }: Props) {
     const [failed, setFailed] = useState(false);
     const source = id && !failed ? spriteUrl(id, shiny) : SPRITE_FALLBACK;
@@ -28,7 +30,8 @@ export default function PokemonSprite({
             <img
                 src={source}
                 alt={decorative ? '' : `Sprite de ${titleCase(name)}`}
-                loading="eager"
+                loading={loading}
+                decoding="async"
                 onError={() => setFailed(true)}
                 className={`sprite-pixel object-contain ${imageClassName}`}
             />

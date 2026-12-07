@@ -160,7 +160,7 @@ export default function AppLayout({ children, active, fit = false }: Props) {
                 {children}
             </div>
 
-            <footer className="border-t-2 border-ink bg-paper-deep">
+            <footer className="border-t-2 border-ink bg-paper-deep pb-16 lg:pb-0">
                 <div className="mx-auto max-w-[78rem] px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <p className="max-w-2xl text-[0.72rem] leading-relaxed text-ink-soft">

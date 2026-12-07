@@ -219,6 +219,7 @@ export default function ChatPanel({ chat, authenticated }: { chat: Chat | null; 
                             name="combusken"
                             className="h-9 w-9"
                             imageClassName="sprite-bob h-8 w-8"
+                            loading="eager"
                         />
                         <div>
                             <p className="t-label">Combusken · consultando o arquivo</p>
@@ -325,7 +326,7 @@ function ChatEntry({ message }: { message: Message }) {
 
     return (
         <article className="chat-bubble flex items-start gap-3">
-            <PokemonSprite id={257} name="blaziken" className="h-9 w-9" imageClassName="h-8 w-8" />
+            <PokemonSprite id={257} name="blaziken" className="h-9 w-9" imageClassName="h-8 w-8" loading="eager" />
             <div className="min-w-0 max-w-[92%]">
                 <p className="t-label text-[0.6rem]">Claudemon · assistente</p>
                 <MessageText text={message.content} />
