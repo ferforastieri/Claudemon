@@ -16,11 +16,12 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
 - Cartas com coleção mais recente, busca e preços TCGplayer/Cardmarket via TCGdex.
 - Contas com cadastro, login/logout, verificação de e-mail, recuperação de senha e perfil, usando sessão do framework e mensagens em pt-BR.
+- Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar, rejeitar e acompanhar a saúde das sincronizações.
 - Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
 - Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Notícias, builders, sincronização de cartas, chat real e pgvector ainda não implementados.
+- Portal público de notícias, builders, sincronização de cartas, chat real e pgvector ainda não implementados.
 
 ## Documentação e fluxo
 
@@ -53,6 +54,28 @@ npm run dev
 Cadastro, verificação e recuperação de senha enfileiram e-mail; o `npm run dev`
 já sobe o worker, ou rode `cargo run -- queue:work` em outro terminal.
 
+Administração:
+
+```sh
+# Promova o primeiro admin (o usuário precisa existir).
+cargo run -- user:admin voce@exemplo.com
+
+# Cadastre uma fonte e importe os feeds como rascunhos.
+cargo run -- news:source:add "Fonte" https://exemplo.com/feed.xml --site-url https://exemplo.com
+cargo run -- news:sync
+```
+
+Depois, acesse `/admin/noticias` com o usuário admin para revisar e publicar.
+
+Competitivo:
+
+```sh
+cargo run -- competitive:sync 2024-01 gen9ou 1825
+```
+
+O comando baixa o recorte mensal do Smogon, valida o checksum e importa uso e
+breakdowns de forma idempotente. A página fica em `/competitivo`.
+
 ```sh
 npm run verify
 ```
@@ -78,8 +101,8 @@ Veja [native/README.md](native/README.md). O modo remoto depende de conexão e d
 2. Sincronizar TCGdex em jobs idempotentes com cache, retries e origem/data, separando TCG tradicional de Pocket.
 3. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
 4. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
-5. Notícias com fontes autorizadas, deduplicação e datas; nenhuma publicação automática inicial.
-6. Smogon Stats por geração, formato, mês e rating; validar times e calcular dano usando Showdown/Smogon via serviço interno TypeScript quando necessário.
+5. Portal público de notícias a partir dos artigos aprovados, com deduplicação, datas e fontes; nenhuma publicação automática.
+6. Team builder e cálculo de dano usando os dados competitivos e Showdown/Smogon via serviço interno TypeScript quando necessário.
 7. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
 
 ## Operação e pendências

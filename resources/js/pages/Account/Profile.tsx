@@ -12,6 +12,7 @@ interface User {
     name: string;
     email: string;
     email_verified_at: string | null;
+    is_admin: boolean;
 }
 
 interface Props {
@@ -68,6 +69,15 @@ export default function Profile({ user }: Props) {
                 }
             >
                 <StatusBanner message={status} />
+
+                {user.is_admin ? (
+                    <p className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+                        Você é administrador.{' '}
+                        <Link href="/admin/noticias" className="font-semibold text-emerald-200 hover:text-emerald-100">
+                            Abrir moderação de notícias
+                        </Link>
+                    </p>
+                ) : null}
 
                 {user.email_verified_at ? (
                     <p className="mb-5 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
