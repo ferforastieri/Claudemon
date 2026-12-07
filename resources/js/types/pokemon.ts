@@ -66,4 +66,5 @@ export interface CardListing {
     setName: string | null;
     setReleaseDate: string | null;
     query: string | null;
+    domain: string;
 }

@@ -47,8 +47,12 @@ async fn the_pokedex_lists_persisted_pokemon(app: Application) {
 - `assert_inertia()`, `component()`, `satisfies()`, `has_count()` e `first()`
   validam props sem montar React.
 - `client::fake()` substitui a API externa; **nenhum teste toca a rede**.
-- A Pokédex lê do banco: o fake só é necessário durante `pokemon:sync`; página
-  vazia e 404 saem do banco, sem chamada externa.
+- A Pokédex e as cartas leem do banco: o fake só é necessário durante
+  `pokemon:sync`/`cards:sync`; página vazia e 404 saem do banco, sem chamada
+  externa.
+- Cartas seguem o mesmo padrão: asserções em `card_sets`, `cards`,
+  `card_variants` e `card_prices`, cobrindo separação `tcg`/`pocket`, carta sem
+  preço/imagem e idempotência dos snapshots.
 - Não teste detalhes internos do service; teste o contrato que a página recebe.
 
 Arquivos atuais:
@@ -57,7 +61,7 @@ Arquivos atuais:
 |---|---|
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
-| `tests/cards.rs` | coleção mais recente, busca e preços |
+| `tests/cards.rs` | sync de sets/cartas/variantes/preços, TCG × Pocket, carta sem preço/imagem e banco vazio |
 
 ## O que testar ao mudar
 

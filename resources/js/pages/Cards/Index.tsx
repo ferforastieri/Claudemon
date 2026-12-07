@@ -14,16 +14,44 @@ interface Props {
 
 export default function CardsIndex({ listing, q }: Props) {
     const [value, setValue] = useState(q);
+    const domain = listing.domain === 'pocket' ? 'pocket' : 'tcg';
     const releaseDate = formatDate(listing.setReleaseDate);
+
+    function domainHref(next: 'tcg' | 'pocket'): string {
+        const params = new URLSearchParams();
+
+        if (next === 'pocket') {
+            params.set('domain', 'pocket');
+        }
+
+        if (q) {
+            params.set('q', q);
+        }
+
+        const search = params.toString();
+
+        return search ? `/cartas?${search}` : '/cartas';
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        router.get('/cartas', value.trim() ? { q: value.trim() } : {}, { preserveScroll: true });
+
+        const params: Record<string, string> = {};
+
+        if (value.trim()) {
+            params.q = value.trim();
+        }
+
+        if (domain === 'pocket') {
+            params.domain = 'pocket';
+        }
+
+        router.get('/cartas', params, { preserveScroll: true });
     }
 
     function clear() {
         setValue('');
-        router.get('/cartas', {}, { preserveScroll: true });
+        router.get('/cartas', domain === 'pocket' ? { domain: 'pocket' } : {}, { preserveScroll: true });
     }
 
     return (
@@ -32,10 +60,12 @@ export default function CardsIndex({ listing, q }: Props) {
                 <div className="flex flex-wrap items-end justify-between gap-6">
                     <div>
                         <p className="text-xs font-semibold tracking-[0.18em] text-yellow-200 uppercase">
-                            Cartas & preços
+                            Cartas & preços{domain === 'pocket' ? ' · Pocket' : ''}
                         </p>
                         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                            {q ? `Cartas para “${q}”` : (listing.setName ?? 'Cartas Pokémon')}
+                            {q
+                                ? `Cartas para “${q}”`
+                                : (listing.setName ?? (domain === 'pocket' ? 'Pokémon TCG Pocket' : 'Cartas Pokémon'))}
                         </h1>
                         <p className="mt-2 text-sm text-slate-400">
                             {q
@@ -44,6 +74,31 @@ export default function CardsIndex({ listing, q }: Props) {
                                       listing.totalPages ? ` de ${listing.totalPages}` : ''
                                   }`}
                         </p>
+
+                        <div className="mt-4 inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
+                            <Link
+                                href={domainHref('tcg')}
+                                preserveScroll
+                                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                                    domain === 'tcg'
+                                        ? 'bg-yellow-300 text-[#141005]'
+                                        : 'text-slate-300 hover:text-white'
+                                }`}
+                            >
+                                TCG tradicional
+                            </Link>
+                            <Link
+                                href={domainHref('pocket')}
+                                preserveScroll
+                                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                                    domain === 'pocket'
+                                        ? 'bg-yellow-300 text-[#141005]'
+                                        : 'text-slate-300 hover:text-white'
+                                }`}
+                            >
+                                Pocket
+                            </Link>
+                        </div>
                     </div>
 
                     <form onSubmit={submit} className="flex w-full max-w-md gap-2">
@@ -71,8 +126,9 @@ export default function CardsIndex({ listing, q }: Props) {
                     </div>
                 ) : (
                     <p className="mt-6 rounded-2xl border border-yellow-200/15 bg-yellow-200/[0.04] px-4 py-3 text-xs text-yellow-100/80">
-                        Preços de referência do mercado internacional. Valores em USD (TCGplayer) e EUR (Cardmarket) não
-                        incluem frete nem impostos.
+                        {domain === 'pocket'
+                            ? 'Pokémon TCG Pocket é o jogo digital; preços de mercado podem não existir para estas cartas.'
+                            : 'Preços de referência do mercado internacional. Valores em USD (TCGplayer) e EUR (Cardmarket) não incluem frete nem impostos.'}
                     </p>
                 )}
 
@@ -89,7 +145,7 @@ export default function CardsIndex({ listing, q }: Props) {
                             Tente o nome em inglês, como aparece na carta original.
                         </p>
                         <Link
-                            href="/cartas"
+                            href={domainHref('tcg')}
                             className="mt-5 inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-yellow-200/40"
                         >
                             Ver lançamentos
@@ -103,6 +159,7 @@ export default function CardsIndex({ listing, q }: Props) {
                     hasPrevious={listing.hasPrevious}
                     hasNext={listing.hasNext}
                     query={q || undefined}
+                    domain={domain === 'pocket' ? 'pocket' : undefined}
                 />
             </main>
         </AppLayout>
