@@ -1,0 +1,49 @@
+name: Nova função
+description: Capacidade que o produto ainda não tem.
+title: '[Nova função] '
+labels: ['tipo: nova função']
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Descreva o problema e o resultado esperado. Uma Issue por capacidade. Se der para entregar em um PR revisável, o escopo está bom; se não, divida em Issues menores.
+    - type: textarea
+      id: contexto
+      attributes:
+          label: Contexto
+          description: O problema real, quem precisa e o que acontece hoje sem essa função.
+      validations:
+          required: true
+    - type: textarea
+      id: objetivo
+      attributes:
+          label: Objetivo
+          description: O que passa a ser possível, em termos de comportamento do produto.
+      validations:
+          required: true
+    - type: textarea
+      id: aceite
+      attributes:
+          label: Critérios de aceite
+          description: Condições verificáveis, incluindo estados vazio, erro e carregamento quando fizer sentido.
+          placeholder: |
+              - [ ] A rota /pokedex filtra por tipo
+              - [ ] O filtro aparece na URL e sobrevive ao recarregar
+              - [ ] Sem resultados, a página mostra estado vazio em pt-BR
+              - [ ] Teste de feature cobre lista vazia e com resultados
+      validations:
+          required: true
+    - type: textarea
+      id: referencias
+      attributes:
+          label: Referências
+          description: Links, telas, APIs ou Issues relacionadas. Deixe claro o que é inspiração e o que é requisito.
+      validations:
+          required: false
+    - type: textarea
+      id: fora-de-escopo
+      attributes:
+          label: Fora de escopo
+          description: O que fica para uma Issue futura, para o PR não crescer sem limite.
+      validations:
+          required: false

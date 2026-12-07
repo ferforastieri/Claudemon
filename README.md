@@ -12,11 +12,29 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 
 ## Estado atual
 
-- Portal inicial responsivo React/Inertia.
+- Portal responsivo React/Inertia com home, Pokédex e cartas.
+- Pokédex com listagem, busca e detalhe via PokéAPI, com cache no backend.
+- Cartas com coleção mais recente, busca e preços TCGplayer/Cardmarket via TCGdex.
+- Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Configuração de release exige URL HTTPS e identificador explícitos.
-- Chat, contas, notícias, dados Pokémon/TCG e builders ainda não implementados.
+- Contas, notícias, builders, sincronização, chat real e pgvector ainda não implementados.
+
+## Documentação e fluxo
+
+Toda mudança começa com uma Issue (`tipo: correção`, `tipo: melhoria` ou
+`tipo: nova função`) e entra por PR, nunca por push direto no `main`.
+
+| Documento | Conteúdo |
+|---|---|
+| [Fluxo de trabalho](.claude/docs/workflow.md) | Issue → branch → PR, critérios e merge |
+| [Convenções de git](.claude/docs/git-conventions.md) | Conventional Commits, branches e PR |
+| [Pipeline de qualidade](.claude/docs/quality-pipeline.md) | CI, runner self-hosted e portão local |
+| [Arquitetura](.claude/docs/architecture.md) | Backend, frontend, services, cache e limites |
+| [Testes](.claude/docs/testing.md) | Feature tests, fakes e banco de teste |
+
+Os templates estão em `.github/ISSUE_TEMPLATE/` e
+`.github/pull_request_template.md`.
 
 ## Desenvolvimento web
 
@@ -42,6 +60,11 @@ npm run native:test
 
 Nunca exponha chaves Cloudflare no frontend. As variáveis Cloudflare em `.env.example` são reservas para integração futura.
 
+A CI roda em um runner self-hosted no servidor pessoal, com as labels
+`self-hosted`, `linux`, `x64` e `claudemon`. PR de fork é bloqueado por
+segurança. Instalação e pré-requisitos estão em
+[Pipeline de qualidade](.claude/docs/quality-pipeline.md).
+
 ## Aplicativo Tauri
 
 Veja [native/README.md](native/README.md). O modo remoto depende de conexão e de um servidor Laravel acessível. O build Vite do Inertia não é um site estático independente para empacotar.
@@ -61,4 +84,4 @@ Veja [native/README.md](native/README.md). O modo remoto depende de conexão e d
 
 Hospedar Laravel Rust e PostgreSQL com backups; Cloudflare fornece borda, IA e futuramente R2. Custos não são garantidos gratuitos. Definir domínio, identificador do aplicativo, fontes editoriais e orçamento antes do lançamento.
 
-Publicação mobile exige SDKs, assinatura, contas de loja e testes em aparelhos. Ícones Tauri ainda são placeholders. Nenhum binário foi publicado. Os testes HTTP do backend precisam de PostgreSQL local, ausente nesta máquina na validação inicial.
+Publicação mobile exige SDKs, assinatura, contas de loja e testes em aparelhos. Ícones Tauri ainda são placeholders. Nenhum binário foi publicado. Os testes HTTP do backend precisam de PostgreSQL; a CI sobe o banco em service container e o ambiente local usa `DATABASE_URL`.
