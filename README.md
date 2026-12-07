@@ -29,6 +29,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Busca global no cabeçalho e em `/buscar`, agrupando Pokémon, cartas, notícias publicadas e competitivo com índices trigram.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
+- Workflow Android gera APK de debug como artefato do GitHub Actions; publicação em lojas não faz parte do escopo atual.
 - Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
 
 ## Documentação e fluxo
