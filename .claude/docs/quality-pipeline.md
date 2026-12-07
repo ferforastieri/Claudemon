@@ -3,12 +3,15 @@
 A esteira roda em **runner self-hosted no servidor pessoal**, não em
 `ubuntu-latest`. O workflow é `.github/workflows/ci.yml`.
 
+O mesmo portão local é `npm run verify`; o hook `pre-push` executa esse comando
+antes de cada push. A CI repete o gate e acrescenta o `cargo audit`.
+
 ## O que roda
 
 | Job | Comandos |
 |---|---|
-| Rust | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` |
-| Frontend | `npm ci` · `npm run types:check` · `npm run check` · `npm run build` |
+| Rust | `cargo audit` (raiz e native) · `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` |
+| Frontend | `npm ci` · `npm audit --audit-level=high --omit=dev` · `npm run types:check` · `npm run check` · `npm run build` |
 | Native | `npm run native:test` · `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` · `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` |
 
 Os testes Rust usam um Postgres real. O workflow sobe `postgres:18-alpine` como
@@ -18,6 +21,51 @@ Postgres de teste permanente.
 
 Mudança que só toca `*.md` ou `.claude/**` não dispara a esteira. Qualquer
 alteração em `.github/` dispara.
+
+## Portão local
+
+```sh
+npm run verify
+```
+
+O comando roda, em sequência:
+
+1. `npm audit --audit-level=high --omit=dev`;
+2. `cargo fmt --check`;
+3. `cargo clippy --all-targets -- -D warnings`;
+4. `cargo test`;
+5. `npm run types:check`;
+6. `npm run check`;
+7. `npm run build`;
+8. `npm run native:test`.
+
+Ele exige o Postgres de desenvolvimento e as dependências nativas do Tauri. O
+`cargo audit` fica na CI para não obrigar `cargo-audit` na máquina de todo mundo;
+quem quiser rodar antes instala com `cargo install cargo-audit --locked` e
+executa `cargo audit`.
+
+## Hooks locais
+
+O script `prepare` do `package.json` liga `.githooks` via `core.hooksPath` após
+`npm install`/`npm ci`:
+
+- `commit-msg` valida Conventional Commits e o header de 72 caracteres;
+- `pre-push` roda `npm run verify` quando o push tem código; push só de `*.md`
+  ou `.claude/**` é liberado como no CI.
+
+Emergência: `git push --no-verify` pula o hook, mas a CI continua rodando o gate
+completo. Não use como rotina.
+
+## Supply chain
+
+- `cargo audit` no job Rust, instalado com `taiki-e/install-action`, cobre o
+  `Cargo.lock` da raiz e o do `native/src-tauri`; advisory falha o PR.
+- `npm audit --audit-level=high --omit=dev` no job Frontend e no `verify`;
+  vulnerabilidade alta/crítica em dependência de produção falha.
+- Dependabot semanal para Cargo raiz, Cargo do `native/src-tauri`, npm e GitHub
+  Actions em `.github/dependabot.yml`; atualizações minor/patch chegam agrupadas.
+- Confirme `Secret scanning` e `Push protection` em **Settings → Code security**
+  (repositório público). Nunca comite `.env`, token ou chave Cloudflare.
 
 ## Runner: pré-requisitos do servidor
 
@@ -51,8 +99,10 @@ sudo ./svc.sh start
 ```
 
 O token de registro é de curta duração: não versione, não cole em Issue e não
-reuse o de outra máquina. Para atualizar o runner, baixe a versão nova, rode
-`./config.sh remove --token <NOVO_TOKEN>` e configure de novo.
+reuse o de outra máquina. Para remover ou atualizar o runner, gere um **token de
+remoção** na mesma tela de Runners e rode
+`./config.sh remove --token <TOKEN_DE_REMOCAO>`; o token de registro não serve
+para remover. Depois baixe a versão nova e configure de novo.
 
 ## Segurança em repositório público
 
@@ -70,20 +120,24 @@ isolado ou volte para runner hospedado pelo GitHub — nunca o servidor pessoal.
 
 ## Antes de abrir o PR
 
-Rode localmente o mesmo portão, com o Postgres de desenvolvimento disponível:
+Rode o portão com o Postgres de desenvolvimento disponível:
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-npm run types:check
-npm run check
-npm run build
-npm run native:test
+npm run verify
 ```
 
-O servidor também precisa alcançar `pokeapi.co`, `api.tcgdex.net`, crates.io e
-o registro npm durante o build.
+O hook `pre-push` repete esse comando. A CI precisa de crates.io, npm e GitHub
+para baixar dependências, mas **não** chama PokéAPI nem TCGdex: os testes usam
+fake e o build não busca dados externos. Rede para essas APIs só é necessária ao
+rodar a aplicação em desenvolvimento.
+
+Se o PR tocar `native/`, rode também o que o job Native executa:
+
+```sh
+npm run native:test
+cargo fmt --manifest-path native/src-tauri/Cargo.toml --check
+cargo check --manifest-path native/src-tauri/Cargo.toml --locked
+```
 
 ## Deploy
 

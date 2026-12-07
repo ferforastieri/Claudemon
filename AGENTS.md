@@ -7,7 +7,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Every change starts with a GitHub Issue classified as `tipo: correção`, `tipo: melhoria` or `tipo: nova função`, plus the applicable `área:*` labels. Use the templates in `.github/ISSUE_TEMPLATE/` and create one issue at a time.
 - Work on a branch from `main`: `<type>/<short-description>` (for example `feat/pokedex-filtros`). Never push to `main`.
 - One PR delivers one complete feature, including API, frontend and tests, and closes its Issue. Use `.github/pull_request_template.md`.
-- Before opening a PR, run the full gate locally: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm run types:check`, `npm run check`, `npm run build` and, when touching `native/`, `npm run native:test`.
+- Before opening a PR, run the full gate locally: `npm run verify` (npm audit, Rust fmt/clippy/test, frontend types/lint/build and native test). The `pre-push` hook runs it automatically. Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed.
 - The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
 
 ## Project Layout
@@ -26,7 +26,9 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 
 ## Commands
 
+- Run the full local gate: `npm run verify`
 - Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
+- Audit Rust dependencies: `cargo audit` (when `cargo-audit` is installed)
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`

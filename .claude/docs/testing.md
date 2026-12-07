@@ -53,6 +53,11 @@ async fn the_pokedex_lists_persisted_pokemon(app: Application) {
 - Cartas seguem o mesmo padrão: asserções em `card_sets`, `cards`,
   `card_variants` e `card_prices`, cobrindo separação `tcg`/`pocket`, carta sem
   preço/imagem e idempotência dos snapshots.
+- Contas usam `acting_as`, `with_cookies_from`, `assert_guest` e
+  `assert_authenticated_as`; e-mails de verificação/reset são testados com
+  `mail::fake` e os links/tokens lidos do mailable.
+- Notícias usam um feed RSS inline no `client::fake`, `queue::fake` para o retry
+  e asserções em `news_articles`, `news_reviews` e `news_ingestion_runs`.
 - Não teste detalhes internos do service; teste o contrato que a página recebe.
 
 Arquivos atuais:
@@ -61,8 +66,20 @@ Arquivos atuais:
 |---|---|
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
+| `tests/competitive.rs` | sync/idempotência, checksum, período indisponível, filtros, tendência, detalhe e banco vazio |
 | `tests/cards.rs` | sync de sets/cartas/variantes/preços, TCG × Pocket, carta sem preço/imagem e banco vazio |
 | `tests/card_detail.rs` | detalhe com variantes, preços, histórico, relacionadas, sem preço e 404 |
+| `tests/auth.rs` | cadastro, login, logout, URL pretendida, validação e mensagens pt-BR |
+| `tests/passwords.rs` | recuperação sem enumeração, token válido/expirado e nova senha |
+| `tests/verification.rs` | aviso, reenvio, link válido, expirado/adulterado e convidado |
+| `tests/profile.rs` | guard, dados do perfil, e-mail único, senha atual e troca de senha |
+| `tests/legal.rs` | páginas legais, cadastro, exportação JSON, exclusão com senha/confirmação e guard |
+| `tests/teams.rs` | CRUD, EVs, cláusulas de espécie/item, banlist, autorização, link público e exclusão |
+| `tests/damage_analysis.rs` | análise, calculadora, entradas inválidas e autorização |
+| `tests/chat.rs` | histórico, sucesso, erro/timeout do provedor, convidado, limite de tamanho e rate limit |
+| `tests/seo.rs` | robots, sitemap, canonical/OG/Twitter e noindex em páginas privadas |
+| `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
+| `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
 
 ## O que testar ao mudar
 

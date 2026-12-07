@@ -1,3 +1,4 @@
+use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
@@ -20,6 +21,16 @@ pub async fn index(Query(filters): Query<CardFilters>) -> laravel::Result<Page> 
     let query = filters.q.trim();
     let domain = Domain::from_param(&filters.domain);
     let listing = cards::listing(domain, query, filters.page, PER_PAGE).await?;
+
+    head::merge(
+        Head::new()
+            .title(if query.is_empty() {
+                "Cartas e preços".to_string()
+            } else {
+                format!("Cartas: {query}")
+            })
+            .description("Coleção de cartas Pokémon com preços de referência em USD e EUR."),
+    );
 
     Ok(inertia::render(
         "Cards/Index",

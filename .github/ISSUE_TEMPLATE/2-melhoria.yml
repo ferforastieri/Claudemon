@@ -40,6 +40,13 @@ body:
       validations:
           required: false
     - type: textarea
+      id: dependencias
+      attributes:
+          label: Dependências
+          description: Issues ou bloqueios que precisam existir antes desta melhoria. Use #N.
+      validations:
+          required: false
+    - type: textarea
       id: fora-de-escopo
       attributes:
           label: Fora de escopo
