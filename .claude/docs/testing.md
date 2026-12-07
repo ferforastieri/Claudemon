@@ -62,6 +62,7 @@ Arquivos atuais:
 | `tests/home.rs` | home e destaques |
 | `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
 | `tests/cards.rs` | sync de sets/cartas/variantes/preços, TCG × Pocket, carta sem preço/imagem e banco vazio |
+| `tests/card_detail.rs` | detalhe com variantes, preços, histórico, relacionadas, sem preço e 404 |
 
 ## O que testar ao mudar
 

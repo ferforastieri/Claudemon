@@ -29,3 +29,9 @@ pub async fn index(Query(filters): Query<CardFilters>) -> laravel::Result<Page> 
         },
     ))
 }
+
+pub async fn show(Params(card): Params<String>) -> laravel::Result<Page> {
+    let card = cards::detail(&card).await?.ok_or_else(|| laravel::abort(404))?;
+
+    Ok(inertia::render("Cards/Show", props! { card }))
+}

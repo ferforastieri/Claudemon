@@ -1,8 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
-use crate::models::{Card as CardRow, CardPrice, CardSet};
+use crate::models::{Card as CardRow, CardPrice, CardSet, CardVariant};
 
 pub use crate::services::tcgdex::Domain;
 
@@ -23,6 +23,56 @@ pub struct Card {
     pub price_usd: Option<f64>,
     pub price_eur: Option<f64>,
     pub price_updated: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardPricePoint {
+    pub observed_on: String,
+    pub amount: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardVariantPrice {
+    pub source: String,
+    pub currency: String,
+    pub amount: f64,
+    pub observed_on: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardVariantDetail {
+    pub key: String,
+    pub kind: Option<String>,
+    pub subtype: Option<String>,
+    pub size: Option<String>,
+    pub stamp: Option<String>,
+    pub prices: Vec<CardVariantPrice>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardDetail {
+    pub id: String,
+    pub name: String,
+    pub image: Option<String>,
+    pub set_name: String,
+    pub set_id: String,
+    pub set_release_date: Option<String>,
+    pub local_id: Option<String>,
+    pub rarity: Option<String>,
+    pub category: Option<String>,
+    pub hp: Option<u32>,
+    pub types: Vec<String>,
+    pub price_usd: Option<f64>,
+    pub price_eur: Option<f64>,
+    pub price_updated: Option<String>,
+    pub variants: Vec<CardVariantDetail>,
+    pub usd_history: Vec<CardPricePoint>,
+    pub eur_history: Vec<CardPricePoint>,
+    pub related: Vec<Card>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,6 +160,154 @@ pub async fn listing(domain: Domain, query: &str, page: u32, per_page: u32) -> l
         query: Some(query.to_string()),
         domain: domain.as_str().to_string(),
     })
+}
+
+pub async fn detail(id: &str) -> laravel::Result<Option<CardDetail>> {
+    let card = CardRow::query().filter(CardRow::id.eq(id)).first().await?;
+
+    let Some(card) = card else {
+        return Ok(None);
+    };
+
+    let variant_rows = CardVariant::query()
+        .filter(CardVariant::card_id.eq(id))
+        .filter(CardVariant::active.eq(true))
+        .order_by(CardVariant::id)
+        .get()
+        .await?;
+    let prices = CardPrice::query().filter(CardPrice::card_id.eq(id)).get().await?;
+
+    let mut latest: HashMap<(i64, String), &CardPrice> = HashMap::new();
+    for price in &prices {
+        let key = (price.variant_id, price.currency.clone());
+        let better = match latest.get(&key) {
+            None => true,
+            Some(current) => {
+                price.observed_on > current.observed_on
+                    || (price.observed_on == current.observed_on && price.amount > current.amount)
+            }
+        };
+
+        if better {
+            latest.insert(key, price);
+        }
+    }
+
+    let variants = variant_rows
+        .into_iter()
+        .map(|variant| {
+            let prices = ["USD", "EUR"]
+                .iter()
+                .filter_map(|currency| {
+                    latest
+                        .get(&(variant.id, (*currency).to_string()))
+                        .map(|price| CardVariantPrice {
+                            source: price.source.clone(),
+                            currency: price.currency.clone(),
+                            amount: price.amount,
+                            observed_on: price.observed_on.clone(),
+                        })
+                })
+                .collect();
+
+            CardVariantDetail {
+                key: variant.variant_key,
+                kind: variant.kind,
+                subtype: variant.subtype,
+                size: variant.size,
+                stamp: variant.stamp,
+                prices,
+            }
+        })
+        .collect();
+
+    let mut by_day: BTreeMap<String, (Option<f64>, Option<f64>)> = BTreeMap::new();
+    for price in &prices {
+        let entry = by_day.entry(price.observed_on.clone()).or_default();
+
+        match price.currency.as_str() {
+            "USD" => entry.0 = Some(entry.0.map_or(price.amount, |amount| amount.max(price.amount))),
+            "EUR" => entry.1 = Some(entry.1.map_or(price.amount, |amount| amount.max(price.amount))),
+            _ => {}
+        }
+    }
+
+    let usd_history = by_day
+        .iter()
+        .filter_map(|(observed_on, (usd, _))| {
+            usd.map(|amount| CardPricePoint {
+                observed_on: observed_on.clone(),
+                amount,
+            })
+        })
+        .collect();
+    let eur_history = by_day
+        .iter()
+        .filter_map(|(observed_on, (_, eur))| {
+            eur.map(|amount| CardPricePoint {
+                observed_on: observed_on.clone(),
+                amount,
+            })
+        })
+        .collect();
+
+    let related_rows = CardRow::query()
+        .filter(CardRow::set_id.eq(&card.set_id))
+        .filter(CardRow::id.ne(card.id.clone()))
+        .order_by(CardRow::number)
+        .limit(4)
+        .get()
+        .await?;
+    let related = cards_from(related_rows).await?;
+
+    let usd = best_price(&prices, "USD");
+    let eur = best_price(&prices, "EUR");
+    let price_updated = [usd, eur]
+        .into_iter()
+        .flatten()
+        .map(|price| price.observed_on.clone())
+        .max();
+
+    Ok(Some(CardDetail {
+        id: card.id,
+        name: card.name,
+        image: card.image,
+        set_name: card.set_name,
+        set_id: card.set_id,
+        set_release_date: card.set_release_date,
+        local_id: card.local_id,
+        rarity: card.rarity,
+        category: card.category,
+        hp: card.hp.map(|hp| hp as u32),
+        types: card
+            .types
+            .as_array()
+            .map(|types| {
+                types
+                    .iter()
+                    .filter_map(|value| value.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        price_usd: usd.map(|price| price.amount),
+        price_eur: eur.map(|price| price.amount),
+        price_updated,
+        variants,
+        usd_history,
+        eur_history,
+        related,
+    }))
+}
+
+fn best_price<'a>(prices: &'a [CardPrice], currency: &str) -> Option<&'a CardPrice> {
+    prices
+        .iter()
+        .filter(|price| price.currency == currency)
+        .max_by(|left, right| {
+            left.observed_on
+                .cmp(&right.observed_on)
+                .then(left.amount.total_cmp(&right.amount))
+        })
 }
 
 pub async fn featured() -> laravel::Result<Vec<Card>> {
