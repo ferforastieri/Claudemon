@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 const NAV_ITEMS = [
     { href: '/', label: 'Início' },
@@ -16,6 +16,16 @@ interface Props {
 }
 
 export default function AppLayout({ children, active }: Props) {
+    const { url } = usePage();
+    const initialQuery = new URLSearchParams(url.split('?')[1] ?? '').get('q') ?? '';
+    const [query, setQuery] = useState(initialQuery);
+
+    function submitSearch(event: FormEvent) {
+        event.preventDefault();
+        const search = query.trim();
+        router.get('/buscar', search ? { q: search } : {}, { preserveScroll: true });
+    }
+
     return (
         <div className="relative min-h-dvh overflow-x-hidden bg-[#070b12] text-slate-100">
             <a
@@ -45,6 +55,28 @@ export default function AppLayout({ children, active }: Props) {
                             </span>
                         </span>
                     </Link>
+
+                    <form
+                        onSubmit={submitSearch}
+                        className="order-3 flex w-full min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] p-1 sm:order-none sm:w-auto sm:max-w-xs sm:flex-1"
+                    >
+                        <label htmlFor="global-search" className="sr-only">
+                            Buscar Pokémon, cartas, notícias ou competitivo
+                        </label>
+                        <input
+                            id="global-search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Buscar no site..."
+                            className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-white outline-none placeholder:text-slate-500"
+                        />
+                        <button
+                            type="submit"
+                            className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-400/25"
+                        >
+                            Buscar
+                        </button>
+                    </form>
 
                     <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
                         {NAV_ITEMS.map((item) => {

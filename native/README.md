@@ -56,3 +56,11 @@ cargo check --manifest-path native/src-tauri/Cargo.toml --locked
 ```
 
 A compilação nativa depende de bibliotecas WebKit/GTK no Linux, SDK/NDK e Java no Android e Xcode no iOS. Testes de configuração não substituem essas compilações.
+
+## Android na CI
+
+O workflow `.github/workflows/android.yml` gera um APK de debug como artefato do
+GitHub Actions em `workflow_dispatch` ou tags `v*`. Ele não publica em lojas.
+Configure as variáveis de repositório `CLAUDEMON_PORTAL_URL` (HTTPS) e
+`CLAUDEMON_APP_IDENTIFIER` (reverse-DNS) antes de rodar. O APK usa a URL remota do
+portal e não embarca o backend.

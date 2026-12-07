@@ -79,6 +79,7 @@ Arquivos atuais:
 | `tests/chat.rs` | histórico, sucesso, erro/timeout do provedor, convidado, limites, registro de ferramentas e citações |
 | `tests/rag.rs` | indexação idempotente, filtro publish, busca, citação e injection |
 | `tests/assistant_eval.rs` | dataset dourado, métricas e baseline; avaliação real via `--ignored` |
+| `tests/search.rs` | grupos Pokémon/cartas/notícias/competitivo, draft excluído, vazio e sem resultado |
 | `tests/seo.rs` | robots, sitemap, canonical/OG/Twitter e noindex em páginas privadas |
 | `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
