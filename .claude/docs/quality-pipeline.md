@@ -1,7 +1,7 @@
 # Pipeline de qualidade
 
-A esteira roda em **runner self-hosted no servidor pessoal**, não em
-`ubuntu-latest`. O workflow é `.github/workflows/ci.yml`.
+A esteira roda no **runner hospedado pelo GitHub** (`ubuntu-latest`), de graça
+porque o repositório é público. O workflow é `.github/workflows/ci.yml`.
 
 O mesmo portão local é `npm run verify`; o hook `pre-push` executa esse comando
 antes de cada push. A CI repete o gate e acrescenta o `cargo audit`.
@@ -14,13 +14,14 @@ antes de cada push. A CI repete o gate e acrescenta o `cargo audit`.
 | Frontend | `npm ci` · `npm audit --audit-level=high --omit=dev` · `npm run types:check` · `npm run check` · `npm run build` |
 | Native | `npm run native:test` · `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` · `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` |
 
-Os testes Rust usam um Postgres real. O workflow sobe `postgres:18-alpine` como
-service container na porta `55432` e aponta `DATABASE_URL` para ele; o harness de
-teste cria e recria os bancos descartáveis, então o servidor não precisa de um
-Postgres de teste permanente.
+Os testes Rust usam um Postgres real. O workflow sobe `pgvector/pgvector:pg18`
+como service container na porta `55432` e aponta `DATABASE_URL` para ele; o
+harness de teste cria e recria os bancos descartáveis, então o servidor não
+precisa de um Postgres de teste permanente.
 
-Mudança que só toca `*.md` ou `.claude/**` não dispara a esteira. Qualquer
-alteração em `.github/` dispara.
+Todo PR roda o gate completo, inclusive PR que só mexe em `*.md` ou
+`.claude/**`: o check é obrigatório no merge e um PR de documentação que pula o
+job ficaria travado. No push para `main`, mudança de docs não dispara.
 
 ## Portão local
 
@@ -67,56 +68,18 @@ completo. Não use como rotina.
 - Confirme `Secret scanning` e `Push protection` em **Settings → Code security**
   (repositório público). Nunca comite `.env`, token ou chave Cloudflare.
 
-## Runner: pré-requisitos do servidor
+## Runner
 
-Instale, na máquina que vai rodar os jobs:
+A esteira usa o runner hospedado pelo GitHub (`ubuntu-latest`). Repositório
+público não consome minutos pagos e não há runner para instalar, atualizar ou
+remover.
 
-- git e Docker (o service container do Postgres depende dele; o usuário do runner
-  precisa estar no grupo `docker`);
-- Rust stable via `rustup`, com `rustfmt` e `clippy`;
-- Node 24 e npm (o `package.json` aceita `^22.18`, `^24.11` ou `>=26`);
-- dependências Linux do Tauri:
-  `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev`.
+O job não recebe segredo: `permissions: contents: read` e nenhum `secrets.*` no
+workflow. Por isso PR de fork roda igual, sem risco para o servidor pessoal.
+Não troque para `pull_request_target`: isso daria segredos a código de terceiro.
 
-O runner precisa das labels `self-hosted`, `linux`, `x64` (automáticas) e
-`claudemon` (customizada). O workflow usa as quatro.
-
-## Registrar o runner
-
-Em **Settings → Actions → Runners → New self-hosted runner** no GitHub, escolha
-Linux x64 e siga o comando exibido. Na máquina, os passos são:
-
-```sh
-mkdir -p ~/actions-runner-claudemon && cd ~/actions-runner-claudemon
-# baixe e extraia o pacote Linux x64 indicado pela tela do GitHub
-./config.sh \
-  --url https://github.com/ferforastieri/Claudemon \
-  --token <TOKEN_DE_REGISTRO> \
-  --labels claudemon \
-  --unattended
-sudo ./svc.sh install "$USER"
-sudo ./svc.sh start
-```
-
-O token de registro é de curta duração: não versione, não cole em Issue e não
-reuse o de outra máquina. Para remover ou atualizar o runner, gere um **token de
-remoção** na mesma tela de Runners e rode
-`./config.sh remove --token <TOKEN_DE_REMOCAO>`; o token de registro não serve
-para remover. Depois baixe a versão nova e configure de novo.
-
-## Segurança em repositório público
-
-Runner self-hosted executa código arbitrário na sua máquina. Por isso o workflow
-só roda `pull_request` quando o HEAD é de uma branch **do próprio repositório**:
-
-```yaml
-if: github.event_name != 'pull_request' ||
-    github.event.pull_request.head.repo.full_name == github.repository
-```
-
-PR de fork aparece como job pulado. Não troque para `pull_request_target` nem
-remova essa guarda. Se um dia for preciso validar forks, use runner efêmero
-isolado ou volte para runner hospedado pelo GitHub — nunca o servidor pessoal.
+As dependências de sistema entram por `apt-get` nos jobs Rust (OpenSSL) e Native
+(Tauri); Cargo e npm usam cache das actions.
 
 ## Antes de abrir o PR
 
@@ -141,7 +104,7 @@ cargo check --manifest-path native/src-tauri/Cargo.toml --locked
 
 ## Deploy
 
-Ainda não há deploy automático. A CI valida; publicação do Laravel Rust e do
-Postgres no servidor será uma Issue de `área: ci` quando domínio, processo
-(systemd ou container) e backups forem definidos. Segredos de produção não
-entram no workflow nem no repositório.
+O deploy de produção roda no Gitea Actions (`.gitea/workflows/deploy.yml`) a
+cada push em `main`, num runner self-hosted da máquina `claudemon`. O GitHub
+Actions só valida o código; não publica. Segredos de produção ficam no Gitea e
+nunca entram no workflow do GitHub nem no repositório.
