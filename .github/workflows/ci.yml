@@ -48,16 +48,16 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  cache-on-failure: false
+
             - uses: dtolnay/rust-toolchain@stable
               with:
                   components: rustfmt, clippy
 
             - name: Check formatting
               run: cargo fmt --check
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  cache-on-failure: true
 
             - name: Install cargo-audit
               uses: taiki-e/install-action@v2
@@ -117,14 +117,14 @@ jobs:
                   node-version: 24
                   cache: npm
 
-            - uses: dtolnay/rust-toolchain@stable
-              with:
-                  components: rustfmt
-
             - uses: Swatinem/rust-cache@v2
               with:
                   workspaces: native/src-tauri -> target
-                  cache-on-failure: true
+                  cache-on-failure: false
+
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt
 
             - run: npm ci
             - run: npm run native:test
