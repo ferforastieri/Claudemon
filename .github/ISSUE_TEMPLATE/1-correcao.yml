@@ -26,6 +26,13 @@ body:
       validations:
           required: true
     - type: textarea
+      id: impacto
+      attributes:
+          label: Impacto
+          description: Quem é afetado, com que frequência e se existe contorno.
+      validations:
+          required: false
+    - type: textarea
       id: aceite
       attributes:
           label: Critérios de aceite
@@ -41,6 +48,13 @@ body:
       attributes:
           label: Evidências
           description: Log, screenshot, resposta de API ou Issue relacionada. Remova dados sensíveis.
+      validations:
+          required: false
+    - type: textarea
+      id: dependencias
+      attributes:
+          label: Dependências
+          description: Issues ou bloqueios que precisam existir antes desta correção. Use #N.
       validations:
           required: false
     - type: textarea

@@ -1,0 +1,33 @@
+#!/bin/sh
+#
+# Valida Conventional Commits no header do commit.
+#
+# Ligado por `core.hooksPath` no script `prepare` do package.json.
+# Regras em .claude/docs/git-conventions.md.
+
+header=$(head -n 1 "$1")
+
+case "$header" in
+  "Merge "* | "Revert "* | fixup!* | squash!* | amend!*) exit 0 ;;
+esac
+
+TYPES='feat|fix|refactor|docs|test|chore|perf|ci|build|revert'
+PATTERN="^($TYPES)(\([a-z0-9.,/-]+\))?!?: .+"
+
+if ! printf '%s' "$header" | grep -Eq "$PATTERN"; then
+  echo "commit-msg: header fora do Conventional Commits." >&2
+  echo >&2
+  echo "  recebido: $header" >&2
+  echo "  esperado: <tipo>(<escopo opcional>): <descricao>" >&2
+  echo "  tipos:    $TYPES" >&2
+  echo >&2
+  echo "  ex.: feat(pokedex): filtro por tipo na listagem" >&2
+  echo "       fix(cards): preco em EUR quando falta TCGplayer" >&2
+  exit 1
+fi
+
+if [ "${#header}" -gt 72 ]; then
+  echo "commit-msg: header com ${#header} caracteres, maximo 72." >&2
+  echo "  Mova o detalhe para o corpo do commit." >&2
+  exit 1
+fi
