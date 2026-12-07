@@ -21,7 +21,7 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `teams`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `chat`, `pokedex`, `cards`, `competitive`, `teams`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
@@ -101,6 +101,16 @@ O body é limitado globalmente a 1 MB (2 MB em multipart) e a ingestão de notí
 rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaults
 seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
 e limites ajustáveis estão em [`security.md`](security.md).
+
+## Chat
+
+O chat autenticado usa Workers AI através do AI Gateway (`src/services/ai_chat.rs`),
+com histórico em `chat_conversations`/`chat_messages` e autorização por dono.
+Mensagens são limitadas a 2.000 caracteres, 10 envios/min por usuário e 40
+mensagens por conversa; tokens/modelo são registrados quando o provedor informa.
+O backend usa prompt de sistema em pt-BR e retorna erro honesto quando o provedor
+falha, sem resposta simulada. Ferramentas/citações e RAG ficam para #16/#17.
+Configuração e falhas esperadas estão em [`ai-chat.md`](ai-chat.md).
 
 ## Dano e análise
 

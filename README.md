@@ -23,10 +23,10 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Páginas legais em pt-BR (privacidade, termos, cookies e contato), aviso de projeto de fã e exportação/exclusão de conta pelo perfil.
 - Base de acessibilidade e SEO: skip link, foco visível, landmarks, metadados sociais, `robots.txt`, `sitemap.xml` e estados vazios/erro reutilizáveis.
 - Hardening de borda: rate limit por IP/usuário, CSP e headers de segurança, cookies de sessão seguros, limite de body e bloqueio de URLs internas em feeds.
-- Home com destaques e chat demonstrativo; a IA ainda não está conectada.
+- Home com destaques e chat real via Workers AI/AI Gateway, histórico por conta, limite de uso e estado de erro honesto.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Portal público de notícias, sincronização de cartas, chat real e pgvector ainda não implementados.
+- Portal público de notícias, sincronização de cartas, ferramentas/RAG do chat e pgvector ainda não implementados.
 
 ## Documentação e fluxo
 
