@@ -19,13 +19,14 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar, rejeitar e acompanhar a saúde das sincronizações.
 - Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
 - Team builder autenticado com até seis Pokémon, validação de EVs/IVs, cláusulas de espécie/item, banlist por formato e link público somente leitura.
+- Análise de time com fraquezas/resistências, cobertura ofensiva, tiers de velocidade e calculadora de dano determinística em Rust.
 - Páginas legais em pt-BR (privacidade, termos, cookies e contato), aviso de projeto de fã e exportação/exclusão de conta pelo perfil.
 - Base de acessibilidade e SEO: skip link, foco visível, landmarks, metadados sociais, `robots.txt`, `sitemap.xml` e estados vazios/erro reutilizáveis.
 - Hardening de borda: rate limit por IP/usuário, CSP e headers de segurança, cookies de sessão seguros, limite de body e bloqueio de URLs internas em feeds.
 - Home com destaques e chat demonstrativo; a IA ainda não está conectada.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Portal público de notícias, cálculo de dano, sincronização de cartas, chat real e pgvector ainda não implementados.
+- Portal público de notícias, sincronização de cartas, chat real e pgvector ainda não implementados.
 
 ## Documentação e fluxo
 

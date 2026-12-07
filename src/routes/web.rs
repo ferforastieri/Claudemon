@@ -61,6 +61,10 @@ pub fn routes(route: &mut Router) {
                 .middleware(Throttle::per_minute(10).bucket("teams"));
             route.get("/times/{team}", teams::show);
             route.get("/times/{team}/editar", teams::edit);
+            route.get("/times/{team}/analise", teams::analysis);
+            route
+                .post("/times/{team}/analise", teams::damage)
+                .middleware(Throttle::per_minute(30).bucket("team-analysis"));
             route
                 .put("/times/{team}", teams::update)
                 .middleware(Throttle::per_minute(10).bucket("teams"));

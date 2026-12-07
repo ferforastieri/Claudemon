@@ -102,6 +102,16 @@ rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaul
 seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
 e limites ajustáveis estão em [`security.md`](security.md).
 
+## Dano e análise
+
+O motor roda em Rust (`src/services/damage.rs`), sem chamada externa por
+request. Ele usa stats base da Pokédex, EVs/IVs, natureza, item, habilidade,
+STAB, efetividade, clima/terreno e crítico. A análise deriva fraquezas,
+resistências, imunidades, cobertura e velocidade. O cálculo é determinístico:
+nível 100, rolagem de 85%–100% do dano máximo, sem RNG. O catálogo de moves é
+estático e cobre os principais moves competitivos; moves fora dele retornam erro
+claro. Fórmula e limites estão em [`damage-formula.md`](damage-formula.md).
+
 ## Privacidade e dados
 
 `/privacidade`, `/termos`, `/cookies` e `/contato` são públicas e linkadas no
