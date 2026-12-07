@@ -27,23 +27,28 @@ Use `#[laravel::test]`, receba `app: Application` e exercite a rota de verdade:
 
 ```rust
 #[laravel::test]
-async fn the_pokedex_lists_pokemon(app: Application) {
+async fn the_pokedex_lists_persisted_pokemon(app: Application) {
     let _http = client::fake()
-        .with("pokeapi.co/api/v2/pokemon?*", |_| json!({ "count": 0, "results": [] }));
+        .with("pokeapi.co/api/v2/pokemon?*", |_| json!({ "results": [{ "name": "pikachu" }] }))
+        .with("pokeapi.co/api/v2/pokemon/*", |_| json!({ /* detail */ }))
+        .with("pokeapi.co/api/v2/pokemon-species/*", |_| json!({ /* species */ }));
+
+    app.command("pokemon:sync").await.assert_successful();
 
     app.get("/pokedex")
         .await
         .assert_ok()
         .assert_inertia()
         .component("Pokedex/Index")
-        .has_count("listing.items", 0);
+        .has_count("listing.items", 1);
 }
 ```
 
 - `assert_inertia()`, `component()`, `satisfies()`, `has_count()` e `first()`
   validam props sem montar React.
 - `client::fake()` substitui a API externa; **nenhum teste toca a rede**.
-- 404 de API externa vira 404 do handler quando o recurso não existe.
+- A Pokédex lê do banco: o fake só é necessário durante `pokemon:sync`; página
+  vazia e 404 saem do banco, sem chamada externa.
 - Não teste detalhes internos do service; teste o contrato que a página recebe.
 
 Arquivos atuais:
@@ -51,7 +56,7 @@ Arquivos atuais:
 | Arquivo | Cobre |
 |---|---|
 | `tests/home.rs` | home e destaques |
-| `tests/pokedex.rs` | listagem, busca, detalhe e 404 |
+| `tests/pokedex.rs` | sync idempotente, banco vazio, listagem, busca, detalhe e 404 |
 | `tests/cards.rs` | coleção mais recente, busca e preços |
 
 ## O que testar ao mudar
