@@ -60,7 +60,9 @@ async fn seed() -> laravel::Result<i64> {
 
 #[laravel::test]
 async fn rag_indexes_published_news_idempotently_and_skips_drafts(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("workers-ai/v1/embeddings", embedding());
+    let _http = client::fake()
+        .with("workers-ai/v1/embeddings", embedding())
+        .with("api.cloudflare.com/*", embedding());
     let article_id = seed().await?;
 
     app.command("rag:index").await.assert_successful();
@@ -81,7 +83,9 @@ async fn rag_indexes_published_news_idempotently_and_skips_drafts(app: Applicati
 
 #[laravel::test]
 async fn rag_search_returns_published_chunks_with_injection_marked_as_data(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("workers-ai/v1/embeddings", embedding());
+    let _http = client::fake()
+        .with("workers-ai/v1/embeddings", embedding())
+        .with("api.cloudflare.com/*", embedding());
     seed().await?;
     app.command("rag:index").await.assert_successful();
 
@@ -106,7 +110,9 @@ async fn rag_search_returns_published_chunks_with_injection_marked_as_data(app: 
 
 #[laravel::test]
 async fn rag_reindex_replaces_chunks_without_duplicates(app: Application) -> laravel::Result<()> {
-    let _http = client::fake().with("workers-ai/v1/embeddings", embedding());
+    let _http = client::fake()
+        .with("workers-ai/v1/embeddings", embedding())
+        .with("api.cloudflare.com/*", embedding());
     let article_id = seed().await?;
     app.command("rag:index").await.assert_successful();
 

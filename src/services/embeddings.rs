@@ -14,13 +14,25 @@ pub async fn embed(texts: &[String]) -> laravel::Result<Vec<Vec<f32>>> {
     let app_config = laravel::config();
     let config = Arc::new(app_config.section::<Ai>());
     let account = config.account_id.as_deref().unwrap_or("test");
-    let gateway = config.gateway_id.as_deref().unwrap_or("default");
-    let url = format!("https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/workers-ai/v1/embeddings");
 
-    let mut request = client::post(&url).timeout(config.timeout).json(serde_json::json!({
-        "model": config.embedding_model,
-        "input": texts,
-    }));
+    let (url, payload) = match config.gateway_id.as_deref().filter(|gateway| !gateway.is_empty()) {
+        Some(gateway) => (
+            format!("https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/workers-ai/v1/embeddings"),
+            serde_json::json!({
+                "model": config.embedding_model,
+                "input": texts,
+            }),
+        ),
+        None => (
+            format!(
+                "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{}",
+                config.embedding_model
+            ),
+            serde_json::json!({ "text": texts }),
+        ),
+    };
+
+    let mut request = client::post(&url).timeout(config.timeout).json(payload);
 
     if let Some(token) = config.api_token.as_deref() {
         request = request.token(token);
