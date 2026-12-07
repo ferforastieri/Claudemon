@@ -26,7 +26,7 @@ telas e sem embarcar o servidor.
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
 | `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
-| `resources/js/components/` | componentes compartilhados |
+| `resources/js/components/` | componentes compartilhados, incluindo `EmptyState`, `ErrorState`, `Skeleton`, `LegalPage` e `Pagination` |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
 
@@ -70,6 +70,16 @@ em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
 alterado substitui as linhas daquele período. `/competitivo` lista períodos e
 filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
 tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
+
+## Acessibilidade e SEO
+
+Todas as páginas usam `AppLayout`, que oferece skip link para `#main-content`,
+landmarks e foco visível. Formulários usam `FormField` (label + erro associados);
+estados vazios/erro usam `EmptyState`/`ErrorState`, e `Skeleton`/`PageSkeleton`
+ficam disponíveis para conteúdo carregado depois. Metadados são definidos com
+`head::merge`: defaults em `src/app.rs`, títulos/descrições nos handlers e
+`hidden_from_robots` nas áreas de conta/admin. `/robots.txt` e `/sitemap.xml`
+são gerados em `src/http/handlers/seo.rs`; páginas privadas ficam fora do índice.
 
 ## Privacidade e dados
 

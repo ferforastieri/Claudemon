@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import TradingCardTile from '../../components/TradingCardTile';
 import { formatDate } from '../../lib/pokemon';
@@ -50,6 +51,7 @@ export default function CardsIndex({ listing, q }: Props) {
                         <input
                             value={value}
                             onChange={(event) => setValue(event.target.value)}
+                            aria-label="Buscar carta por nome"
                             placeholder="Buscar carta por nome (ex.: charizard)"
                             className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-yellow-200/40"
                         />
@@ -83,18 +85,18 @@ export default function CardsIndex({ listing, q }: Props) {
                         ))}
                     </div>
                 ) : (
-                    <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
-                        <p className="text-lg font-semibold text-white">Nenhuma carta encontrada</p>
-                        <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-                            Tente o nome em inglês, como aparece na carta original.
-                        </p>
-                        <Link
-                            href="/cartas"
-                            className="mt-5 inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-yellow-200/40"
-                        >
-                            Ver lançamentos
-                        </Link>
-                    </div>
+                    <EmptyState
+                        title="Nenhuma carta encontrada"
+                        description="Tente o nome em inglês, como aparece na carta original."
+                        action={
+                            <Link
+                                href="/cartas"
+                                className="inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-yellow-200/40"
+                            >
+                                Ver lançamentos
+                            </Link>
+                        }
+                    />
                 )}
 
                 <Pagination

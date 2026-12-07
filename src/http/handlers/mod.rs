@@ -8,4 +8,5 @@ pub mod news_admin;
 pub mod passwords;
 pub mod pokedex;
 pub mod profile;
+pub mod seo;
 pub mod verification;
