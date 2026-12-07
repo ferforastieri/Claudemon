@@ -81,7 +81,7 @@ install -m 0644 "$APP_DIR/deploy/systemd/claudemon-worker.service" /etc/systemd/
 install -m 0644 "$APP_DIR/deploy/systemd/claudemon-backup.service" /etc/systemd/system/
 install -m 0644 "$APP_DIR/deploy/systemd/claudemon-backup.timer" /etc/systemd/system/
 install -m 0644 "$APP_DIR/deploy/systemd/cloudflared-claudemon.service" /etc/systemd/system/
-install -m 0755 "$APP_DIR/scripts/backup-postgres.sh" "$APP_DIR/scripts/restore-postgres.sh" /opt/claudemon/scripts/
+chmod 0755 "$APP_DIR/scripts/backup-postgres.sh" "$APP_DIR/scripts/restore-postgres.sh"
 
 cat > /etc/cron.d/claudemon <<'CRON'
 * * * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon schedule:run >/dev/null 2>&1
