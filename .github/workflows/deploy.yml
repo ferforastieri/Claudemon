@@ -1,0 +1,65 @@
+name: Deploy
+
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        name: Deploy production
+        runs-on: [self-hosted, linux, x64, claudemon]
+        timeout-minutes: 45
+        steps:
+            - name: Update deployment checkout
+              run: |
+                  git -C /opt/claudemon fetch --depth 1 origin main
+                  git -C /opt/claudemon reset --hard origin/main
+
+            - name: Install frontend dependencies
+              run: |
+                  cd /opt/claudemon
+                  npm ci
+
+            - name: Build assets
+              run: |
+                  cd /opt/claudemon
+                  npm run build
+
+            - name: Build application
+              run: |
+                  source /opt/cargo/env
+                  cd /opt/claudemon
+                  cargo build --release --locked
+
+            - name: Install binary and migrate
+              run: |
+                  install -o claudemon -g claudemon -m 0755 /opt/claudemon/target/release/claudemon /opt/claudemon/claudemon
+                  set -a
+                  . /etc/claudemon/claudemon.env
+                  set +a
+                  cd /opt/claudemon
+                  ./claudemon migrate --force
+
+            - name: Restart services
+              run: |
+                  sudo systemctl restart claudemon-app.service
+                  sudo systemctl restart claudemon-worker.service
+
+            - name: Verify health
+              run: |
+                  for attempt in 1 2 3 4 5; do
+                    if curl -fsS --max-time 5 -H 'Host: claudemon.vira.ia.br' http://127.0.0.1:8000/up >/dev/null; then
+                      exit 0
+                    fi
+                    sleep 3
+                  done
+                  echo "health check failed" >&2
+                  exit 1
