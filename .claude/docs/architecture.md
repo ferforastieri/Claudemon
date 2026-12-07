@@ -21,11 +21,11 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `teams`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Teams/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
 | `resources/js/components/` | componentes compartilhados, incluindo `EmptyState`, `ErrorState`, `Skeleton`, `LegalPage` e `Pagination` |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -80,6 +80,17 @@ ficam disponíveis para conteúdo carregado depois. Metadados são definidos com
 `head::merge`: defaults em `src/app.rs`, títulos/descrições nos handlers e
 `hidden_from_robots` nas áreas de conta/admin. `/robots.txt` e `/sitemap.xml`
 são gerados em `src/http/handlers/seo.rs`; páginas privadas ficam fora do índice.
+
+## Times
+
+Usuários autenticados criam até seis slots em `/times`, com espécie existente na
+Pokédex, quatro moves, item, habilidade, natureza, EVs (0–252 por stat e até 508
+no total) e IVs (0–31). O formato precisa existir nos snapshots competitivos.
+`TeamPolicy` limita leitura/edição/exclusão ao dono. A validação aplica cláusula
+de espécie, cláusula de item em formatos `vgc`/`doubles` e bans cadastrados em
+`team_format_bans` para o formato. Cada time recebe um token público usado em
+`/times/publico/{token}`, que expõe apenas nome, formato e slots — nunca dados da
+conta.
 
 ## Segurança
 

@@ -4,7 +4,7 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, auth, cards, competitive, home, legal, news_admin, passwords, pokedex, profile, seo, verification,
+    account, auth, cards, competitive, home, legal, news_admin, passwords, pokedex, profile, seo, teams, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -24,6 +24,7 @@ pub fn routes(route: &mut Router) {
     route.get("/sitemap.xml", seo::sitemap);
     route.get("/competitivo", competitive::index);
     route.get("/competitivo/{usage}", competitive::show);
+    route.get("/times/publico/{token}", teams::public_show);
 
     route
         .middleware(RedirectIfAuthenticated)
@@ -52,6 +53,20 @@ pub fn routes(route: &mut Router) {
             route
                 .get("/verify-email/{id}/{hash}", verification::verify)
                 .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+            route.get("/times", teams::index);
+            route.get("/times/novo", teams::create_form);
+            route
+                .post("/times", teams::store)
+                .middleware(Throttle::per_minute(10).bucket("teams"));
+            route.get("/times/{team}", teams::show);
+            route.get("/times/{team}/editar", teams::edit);
+            route
+                .put("/times/{team}", teams::update)
+                .middleware(Throttle::per_minute(10).bucket("teams"));
+            route
+                .delete("/times/{team}", teams::destroy)
+                .middleware(Throttle::per_minute(10).bucket("teams"));
 
             route.get("/perfil", profile::show);
             route

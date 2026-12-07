@@ -1,6 +1,7 @@
 mod competitive;
 mod news;
 mod pokemon;
+mod team;
 mod user;
 
 pub use competitive::{CompetitiveEntry, CompetitiveSnapshot, CompetitiveUsage};
@@ -8,4 +9,5 @@ pub use news::{NewsArticle, NewsIngestionRun, NewsReview, NewsSource};
 pub use pokemon::{
     Ability, ElementType, Pokemon, PokemonAbility, PokemonSpecies, PokemonStat, PokemonSyncRun, PokemonType, Stat,
 };
+pub use team::{StatSpread, Team, TeamFormatBan, TeamPokemon, TeamPolicy, new_public_token};
 pub use user::{AdminPolicy, User, UserFactory};

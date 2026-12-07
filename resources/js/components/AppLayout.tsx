@@ -6,6 +6,7 @@ const NAV_ITEMS = [
     { href: '/pokedex', label: 'Pokédex' },
     { href: '/cartas', label: 'Cartas & preços' },
     { href: '/competitivo', label: 'Competitivo' },
+    { href: '/times', label: 'Times' },
 ];
 
 interface Props {

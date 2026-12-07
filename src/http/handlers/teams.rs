@@ -1,0 +1,228 @@
+use std::collections::HashSet;
+
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+
+use crate::models::{CompetitiveSnapshot, Pokemon, StatSpread, Team, TeamPolicy};
+use crate::services::teams::{self, SlotDraft, TeamDraft};
+
+#[laravel::input]
+pub struct EvInput {
+    #[validate(min_value(0), max_value(252))]
+    hp: i32,
+    #[validate(min_value(0), max_value(252))]
+    atk: i32,
+    #[validate(min_value(0), max_value(252))]
+    def: i32,
+    #[validate(min_value(0), max_value(252))]
+    spa: i32,
+    #[validate(min_value(0), max_value(252))]
+    spd: i32,
+    #[validate(min_value(0), max_value(252))]
+    spe: i32,
+}
+
+#[laravel::input]
+pub struct IvInput {
+    #[validate(min_value(0), max_value(31))]
+    hp: i32,
+    #[validate(min_value(0), max_value(31))]
+    atk: i32,
+    #[validate(min_value(0), max_value(31))]
+    def: i32,
+    #[validate(min_value(0), max_value(31))]
+    spa: i32,
+    #[validate(min_value(0), max_value(31))]
+    spd: i32,
+    #[validate(min_value(0), max_value(31))]
+    spe: i32,
+}
+
+#[laravel::input]
+pub struct TeamSlotInput {
+    #[validate(required, exists(Pokemon::name))]
+    species: String,
+    #[validate(required, max_length(80))]
+    ability: String,
+    #[validate(required, max_length(80))]
+    item: String,
+    #[validate(required, max_length(40))]
+    nature: String,
+    #[validate(required, min_items(1), max_items(4), each(required, max_length(60)))]
+    moves: Vec<String>,
+    evs: EvInput,
+    ivs: IvInput,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct TeamInput {
+    #[validate(required, max_length(80))]
+    name: String,
+    #[validate(required, exists(CompetitiveSnapshot::format))]
+    format: String,
+    #[validate(required, min_items(1), max_items(6))]
+    slots: Vec<TeamSlotInput>,
+}
+
+pub async fn index(user: Authenticated<crate::models::User>) -> laravel::Result<Page> {
+    let teams = teams::list(user.id).await?;
+
+    Ok(inertia::render("Teams/Index", props! { teams }))
+}
+
+pub async fn create_form() -> laravel::Result<Page> {
+    let options = teams::options().await?;
+
+    Ok(inertia::render(
+        "Teams/Form",
+        props! {
+            options,
+            team => Option::<serde_json::Value>::None,
+        },
+    ))
+}
+
+pub async fn store(
+    user: Authenticated<crate::models::User>,
+    Valid(form): Valid<TeamInput>,
+) -> laravel::Result<Redirect> {
+    let draft = draft(form);
+    validate_draft(&draft).await?;
+    let team = teams::create(user.id, &draft).await?;
+
+    Ok(Redirect::to(format!("/times/{}", team.id)).with("status", "Time criado."))
+}
+
+pub async fn show(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::view, &team).await?;
+    let team = teams::view(&team).await?;
+
+    Ok(inertia::render("Teams/Show", props! { team }))
+}
+
+pub async fn edit(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+    user.authorize(TeamPolicy::update, &team).await?;
+    let options = teams::options().await?;
+    let team = teams::view(&team).await?;
+
+    Ok(inertia::render("Teams/Form", props! { options, team }))
+}
+
+pub async fn update(
+    user: Authenticated<crate::models::User>,
+    mut team: Team,
+    Valid(form): Valid<TeamInput>,
+) -> laravel::Result<Redirect> {
+    user.authorize(TeamPolicy::update, &team).await?;
+    let draft = draft(form);
+    validate_draft(&draft).await?;
+    teams::update(&mut team, &draft).await?;
+
+    Ok(Redirect::to(format!("/times/{}", team.id)).with("status", "Time atualizado."))
+}
+
+pub async fn destroy(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Redirect> {
+    user.authorize(TeamPolicy::delete, &team).await?;
+    team.delete().await?;
+
+    Ok(Redirect::to("/times").with("status", "Time excluído."))
+}
+
+pub async fn public_show(Params(token): Params<String>) -> laravel::Result<Page> {
+    let team = teams::public_view(&token).await?.ok_or_else(|| laravel::abort(404))?;
+
+    Ok(inertia::render("Teams/Public", props! { team }))
+}
+
+fn draft(form: TeamInput) -> TeamDraft {
+    TeamDraft {
+        name: form.name,
+        format: form.format,
+        slots: form
+            .slots
+            .into_iter()
+            .map(|slot| SlotDraft {
+                species: slot.species,
+                ability: slot.ability,
+                item: slot.item,
+                nature: slot.nature,
+                moves: slot.moves,
+                evs: StatSpread {
+                    hp: slot.evs.hp,
+                    atk: slot.evs.atk,
+                    def: slot.evs.def,
+                    spa: slot.evs.spa,
+                    spd: slot.evs.spd,
+                    spe: slot.evs.spe,
+                },
+                ivs: StatSpread {
+                    hp: slot.ivs.hp,
+                    atk: slot.ivs.atk,
+                    def: slot.ivs.def,
+                    spa: slot.ivs.spa,
+                    spd: slot.ivs.spd,
+                    spe: slot.ivs.spe,
+                },
+            })
+            .collect(),
+    }
+}
+
+async fn validate_draft(draft: &TeamDraft) -> laravel::Result<()> {
+    let mut errors = InvalidInput::new();
+    let bans = teams::banned(&draft.format).await?;
+    let banned_species: HashSet<String> = bans
+        .iter()
+        .filter(|ban| ban.kind == "pokemon")
+        .map(|ban| ban.name.to_lowercase())
+        .collect();
+    let banned_items: HashSet<String> = bans
+        .iter()
+        .filter(|ban| ban.kind == "item")
+        .map(|ban| ban.name.to_lowercase())
+        .collect();
+    let item_clause = draft.format.to_lowercase().contains("vgc") || draft.format.to_lowercase().contains("doubles");
+    let mut species_seen = HashSet::new();
+    let mut items_seen = HashSet::new();
+
+    for (index, slot) in draft.slots.iter().enumerate() {
+        let species = slot.species.to_lowercase();
+        let item = slot.item.to_lowercase();
+
+        if !species_seen.insert(species.clone()) {
+            errors.add(
+                format!("slots.{index}.species"),
+                "Cláusula de espécie: use no máximo um Pokémon de cada espécie.",
+            );
+        }
+
+        if banned_species.contains(&species) {
+            errors.add(
+                format!("slots.{index}.species"),
+                format!("{} está banido neste formato.", slot.species),
+            );
+        }
+
+        if item_clause && !items_seen.insert(item.clone()) {
+            errors.add(
+                format!("slots.{index}.item"),
+                "Cláusula de item: cada item pode aparecer uma única vez.",
+            );
+        }
+
+        if banned_items.contains(&item) {
+            errors.add(
+                format!("slots.{index}.item"),
+                format!("{} está banido neste formato.", slot.item),
+            );
+        }
+
+        if slot.evs.total() > 508 {
+            errors.add(format!("slots.{index}.evs"), "A soma dos EVs deve ser no máximo 508.");
+        }
+    }
+
+    if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+}
