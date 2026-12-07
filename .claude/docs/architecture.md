@@ -21,11 +21,11 @@ telas e sem embarcar o servidor.
 | Caminho | Papel |
 |---|---|
 | `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `auth`, `profile`, `passwords`, `verification`, `news_admin`) |
+| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `competitive`, `auth`, `profile`, `passwords`, `verification`, `news_admin`) |
 | `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
 | `src/models/` | models, factories e policies |
 | `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
+| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `Competitivo/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
 | `resources/js/components/` | componentes compartilhados |
 | `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
 | `native/` | shell Tauri 2; nenhuma regra de negócio |
@@ -60,6 +60,16 @@ sanitiza o conteúdo com `feed-rs`. Todo artigo entra como `draft`; publicar ou
 rejeitar exige `AdminPolicy` e registra revisor, data e nota em `news_reviews`.
 O primeiro admin é criado por `user:admin <email>`. O painel
 `/admin/noticias` lista rascunhos, histórico e a saúde das execuções.
+
+## Competitivo
+
+`competitive:sync <mês> <formato> <rating>` baixa o JSON de caos do Smogon,
+valida mês/formato/rating, calcula SHA-256 do conteúdo e importa snapshots,
+uso por Pokémon e breakdowns (moves, itens, habilidades, parceiros e spreads)
+em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
+alterado substitui as linhas daquele período. `/competitivo` lista períodos e
+filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
+tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
 
 ## Dados externos e cache
 
