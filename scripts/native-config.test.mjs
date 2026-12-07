@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { releaseConfig } from './native-config.mjs';
 
@@ -25,4 +26,13 @@ test('release points to the hosted Inertia portal without granting IPC', () => {
             build: { frontendDist: 'https://example.com/' },
         },
     );
+});
+
+test('shell keeps a usable minimum window and no webview IPC', () => {
+    const config = JSON.parse(readFileSync(new URL('../native/src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+    const [window] = config.app.windows;
+    assert.equal(window.create, false);
+    assert.equal(window.minWidth, 360);
+    assert.equal(window.minHeight, 640);
+    assert.deepEqual(config.app.security.capabilities, []);
 });
