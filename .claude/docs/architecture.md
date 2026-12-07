@@ -124,6 +124,16 @@ O backend usa prompt de sistema em pt-BR e retorna erro honesto quando o provedo
 falha, sem resposta simulada. Ferramentas/citações e RAG ficam para #16/#17.
 Configuração e falhas esperadas estão em [`ai-chat.md`](ai-chat.md).
 
+## RAG
+
+`documents`/`document_chunks` guardam notícias publicadas chunkadas com embeddings
+de 768 dimensões e índice vetorial pgvector. `rag:index` e o job `IndexDocuments`
+são idempotentes por hash de conteúdo e substituem chunks ao reindexar; apenas
+artigos `published` entram. A busca combina similaridade vetorial e texto, com
+top-k, filtros de tipo/idioma e limite de custo. O resultado vira ferramenta do
+chat (`search_documents`) com trechos delimitados como dados não confiáveis e
+citações de documento/trecho. Detalhes em [`rag.md`](rag.md).
+
 ## Dano e análise
 
 O motor roda em Rust (`src/services/damage.rs`), sem chamada externa por

@@ -77,6 +77,7 @@ Arquivos atuais:
 | `tests/teams.rs` | CRUD, EVs, cláusulas de espécie/item, banlist, autorização, link público e exclusão |
 | `tests/damage_analysis.rs` | análise, calculadora, entradas inválidas e autorização |
 | `tests/chat.rs` | histórico, sucesso, erro/timeout do provedor, convidado, limites, registro de ferramentas e citações |
+| `tests/rag.rs` | indexação idempotente, filtro publish, busca, citação e injection |
 | `tests/seo.rs` | robots, sitemap, canonical/OG/Twitter e noindex em páginas privadas |
 | `tests/security.rs` | headers, rate limit de login, body acima do limite e SSRF em feed |
 | `tests/news.rs` | ingestão RSS, dedupe, sanitização, admin, publicação, rejeição e retry |
