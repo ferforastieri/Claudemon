@@ -4,7 +4,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, auth, cards, competitive, home, legal, news_admin, passwords, pokedex, profile, seo, teams, verification,
+    account, auth, cards, chat, competitive, home, legal, news_admin, passwords, pokedex, profile, seo, teams,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -53,6 +54,10 @@ pub fn routes(route: &mut Router) {
             route
                 .get("/verify-email/{id}/{hash}", verification::verify)
                 .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+            route
+                .post("/chat", chat::store)
+                .middleware(Throttle::per_minute(10).bucket("chat"));
 
             route.get("/times", teams::index);
             route.get("/times/novo", teams::create_form);

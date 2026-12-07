@@ -1,6 +1,7 @@
 pub mod account;
 pub mod auth;
 pub mod cards;
+pub mod chat;
 pub mod competitive;
 pub mod home;
 pub mod legal;
