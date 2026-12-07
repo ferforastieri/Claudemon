@@ -63,12 +63,15 @@ Título do PR = Conventional Commit, porque vira a mensagem no `main` com squash
 
 ## 4. Antes de pedir review
 
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` verdes
-- [ ] `npm run types:check`, `npm run check` e `npm run build` verdes
-- [ ] `npm run native:test` verde quando o shell nativo for tocado
+- [ ] `npm run verify` verde (audit npm, fmt, clippy, testes, tipos, lint, build e `native:test`)
+- [ ] `cargo audit` verde quando `Cargo.lock` mudar (a CI roda de qualquer forma)
+- [ ] `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` e `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` quando `native/` for tocado
 - [ ] nenhum segredo ou chave Cloudflare no frontend
 - [ ] chamada externa nova passa por um service com cache e teste com fake
 - [ ] docs normativas atualizadas se a regra ou o comando mudou
+
+O hook `pre-push` roda `npm run verify` automaticamente; docs-only passa direto.
+`git push --no-verify` só em emergência, e a CI ainda vai cobrar o gate.
 
 ## 5. Merge
 

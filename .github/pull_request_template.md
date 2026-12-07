@@ -10,13 +10,9 @@ Closes #
 
 <!-- Comandos, testes novos e passo a passo manual. Anexe screenshot/gravação quando mexer em UI. -->
 
-- [ ] `cargo fmt --check`
-- [ ] `cargo clippy --all-targets -- -D warnings`
-- [ ] `cargo test`
-- [ ] `npm run types:check`
-- [ ] `npm run check`
-- [ ] `npm run build`
-- [ ] `npm run native:test` (quando `native/` for tocado)
+- [ ] `npm run verify`
+- [ ] `cargo audit` (quando `Cargo.lock` mudar; a CI também roda)
+- [ ] `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` e `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` (quando `native/` for tocado)
 
 ## Riscos e limitações
 

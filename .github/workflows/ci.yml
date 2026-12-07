@@ -59,6 +59,17 @@ jobs:
               with:
                   cache-on-failure: true
 
+            - name: Install cargo-audit
+              uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-audit
+
+            - name: Audit Rust dependencies
+              run: cargo audit
+
+            - name: Audit native Rust dependencies
+              run: cargo audit --file native/src-tauri/Cargo.lock
+
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
@@ -80,6 +91,9 @@ jobs:
 
             - name: Install dependencies
               run: npm ci
+
+            - name: Audit npm dependencies
+              run: npm audit --audit-level=high --omit=dev
 
             - name: Typecheck
               run: npm run types:check
