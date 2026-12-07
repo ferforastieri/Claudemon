@@ -28,6 +28,7 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - Harness de avaliação do assistente com dataset dourado, métricas de fatos/ferramentas/citações/idioma/atualidade e baseline no CI.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
+- Deploy de produção com systemd/Caddy e backup diário do PostgreSQL com retenção e restauração testada; observabilidade fica fora do escopo atual.
 - Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
 
 ## Documentação e fluxo
