@@ -55,6 +55,36 @@ export interface Card {
     priceUpdated: string | null;
 }
 
+export interface CardPricePoint {
+    observedOn: string;
+    amount: number;
+}
+
+export interface CardVariantPrice {
+    source: string;
+    currency: string;
+    amount: number;
+    observedOn: string;
+}
+
+export interface CardVariantDetail {
+    key: string;
+    kind: string | null;
+    subtype: string | null;
+    size: string | null;
+    stamp: string | null;
+    prices: CardVariantPrice[];
+}
+
+export interface CardDetail extends Card {
+    setReleaseDate: string | null;
+    localId: string | null;
+    variants: CardVariantDetail[];
+    usdHistory: CardPricePoint[];
+    eurHistory: CardPricePoint[];
+    related: Card[];
+}
+
 export interface CardListing {
     items: Card[];
     page: number;
@@ -66,4 +96,5 @@ export interface CardListing {
     setName: string | null;
     setReleaseDate: string | null;
     query: string | null;
+    domain: string;
 }

@@ -28,8 +28,8 @@
     },
     "dependencies": {
         "@inertiajs/react": "^3.8.0",
-        "@inertiajs/vite": "^3.8.0",
-        "@tailwindcss/vite": "^4.3.3",
+        "@inertiajs/vite": "^3.11.0",
+        "@tailwindcss/vite": "^4.3.5",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",
@@ -42,10 +42,10 @@
     "devDependencies": {
         "@tauri-apps/cli": "^2.13.0",
         "@types/node": "^22.13.5",
-        "concurrently": "^10.0.6",
-        "laravel-vite-plugin": "^3.2.0",
-        "nodemon": "3.1.11",
-        "vite-plus": "1.8.0"
+        "concurrently": "^10.1.0",
+        "laravel-vite-plugin": "^3.2.1",
+        "nodemon": "3.1.14",
+        "vite-plus": "1.9.0"
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"

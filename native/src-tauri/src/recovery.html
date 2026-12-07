@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claudemon — sem conexão</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #020617; color: #e2e8f0; font-family: ui-sans-serif, system-ui, sans-serif; }
+  main { width: min(100%, 28rem); border: 1px solid #334155; border-radius: 16px; padding: 24px; background: #0f172a; }
+  h1 { margin: 0 0 12px; font-size: 1.35rem; }
+  p { margin: 0 0 16px; line-height: 1.55; color: #cbd5e1; }
+  #status { display: block; margin-bottom: 16px; font-size: .9rem; color: #fbbf24; }
+  button { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: #34d399; color: #022c22; font: inherit; font-weight: 700; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Não foi possível carregar o Claudemon</h1>
+  <p>Verifique sua conexão com a internet. Se estiver offline, o portal será aberto assim que a rede voltar.</p>
+  <span id="status" role="status">Conexão indisponível</span>
+  <button id="retry" type="button">Tentar novamente</button>
+</main>
+<script>
+  const portal = {{PORTAL}};
+  const status = document.getElementById('status');
+  const retry = document.getElementById('retry');
+  function refresh() {
+    status.textContent = navigator.onLine ? 'Conexão disponível. Tentando abrir o portal…' : 'Conexão indisponível';
+    if (navigator.onLine) {
+      window.location.replace(portal);
+    }
+  }
+  retry.addEventListener('click', () => {
+    status.textContent = 'Tentando abrir o portal…';
+    window.location.assign(portal);
+  });
+  window.addEventListener('online', refresh);
+  window.addEventListener('offline', () => { status.textContent = 'Conexão indisponível'; });
+  status.textContent = navigator.onLine ? 'Conexão disponível' : 'Conexão indisponível';
+</script>
+</body>
+</html>

@@ -14,11 +14,24 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 
 - Portal responsivo React/Inertia com home, Pokédex e cartas.
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
-- Cartas com coleção mais recente, busca e preços TCGplayer/Cardmarket via TCGdex.
-- Home com destaques e chat demonstrativo; a IA ainda não está conectada.
+- Cartas persistidas no PostgreSQL, com sincronização TCGdex (`cards:sync`) para TCG tradicional e Pocket, snapshots de preço por variante/moeda/dia, listagem e detalhe (`/cartas/{id}`) com histórico acessível.
+- Contas com cadastro, login/logout, verificação de e-mail, recuperação de senha e perfil, usando sessão do framework e mensagens em pt-BR.
+- Ingestão de notícias por fontes RSS/Atom, sempre como rascunho, com painel administrativo para publicar/rejeitar e portal público apenas com artigos aprovados.
+- Área competitiva com estatísticas mensais do Smogon por geração, formato, mês e rating, incluindo uso, tendência, moves, itens, habilidades, parceiros e spreads.
+- Team builder autenticado com até seis Pokémon, validação de EVs/IVs, cláusulas de espécie/item, banlist por formato e link público somente leitura.
+- Análise de time com fraquezas/resistências, cobertura ofensiva, tiers de velocidade e calculadora de dano determinística em Rust.
+- Páginas legais em pt-BR (privacidade, termos, cookies e contato), aviso de projeto de fã e exportação/exclusão de conta pelo perfil.
+- Base de acessibilidade e SEO: skip link, foco visível, landmarks, metadados sociais, `robots.txt`, `sitemap.xml` e estados vazios/erro reutilizáveis.
+- Hardening de borda: rate limit por IP/usuário, CSP e headers de segurança, cookies de sessão seguros, limite de body e bloqueio de URLs internas em feeds.
+- Home com destaques e chat real via Workers AI/AI Gateway, histórico por conta, limite de uso, ferramentas tipadas com fontes/citações e estado de erro honesto.
+- RAG com pgvector: notícias publicadas são chunkadas/embedadas de forma idempotente e recuperadas como dados citados, com proteção contra prompt injection.
+- Harness de avaliação do assistente com dataset dourado, métricas de fatos/ferramentas/citações/idioma/atualidade e baseline no CI.
+- Busca global no cabeçalho e em `/buscar`, agrupando Pokémon, cartas, notícias publicadas e competitivo com índices trigram.
 - Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
 - Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Contas, notícias, builders, sincronização de cartas, chat real e pgvector ainda não implementados.
+- Workflow Android gera APK de debug como artefato do GitHub Actions; publicação em lojas não faz parte do escopo atual.
+- Deploy de produção com systemd/Caddy e backup diário do PostgreSQL com retenção e restauração testada; observabilidade fica fora do escopo atual.
+- Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
 
 ## Documentação e fluxo
 
@@ -48,6 +61,31 @@ cargo run -- migrate
 npm run dev
 ```
 
+Cadastro, verificação e recuperação de senha enfileiram e-mail; o `npm run dev`
+já sobe o worker, ou rode `cargo run -- queue:work` em outro terminal.
+
+Administração:
+
+```sh
+# Promova o primeiro admin (o usuário precisa existir).
+cargo run -- user:admin voce@exemplo.com
+
+# Cadastre uma fonte e importe os feeds como rascunhos.
+cargo run -- news:source:add "Fonte" https://exemplo.com/feed.xml --site-url https://exemplo.com
+cargo run -- news:sync
+```
+
+Depois, acesse `/admin/noticias` com o usuário admin para revisar e publicar.
+
+Competitivo:
+
+```sh
+cargo run -- competitive:sync 2024-01 gen9ou 1825
+```
+
+O comando baixa o recorte mensal do Smogon, valida o checksum e importa uso e
+breakdowns de forma idempotente. A página fica em `/competitivo`.
+
 ```sh
 npm run verify
 ```
@@ -70,13 +108,9 @@ Veja [native/README.md](native/README.md). O modo remoto depende de conexão e d
 ## Plano
 
 1. Validar o shell em aparelhos: sessão, navegação/voltar, teclado, links externos e tratamento de falhas de conexão. Implementar uma tela local de recuperação antes da publicação.
-2. Autenticação e autorização usando sessões e políticas do Laravel Rust. Nenhum mecanismo separado de tokens mobile é necessário apenas por usar WebView.
-3. Sincronizar TCGdex em jobs idempotentes com cache, retries e origem/data, separando TCG tradicional de Pocket.
-4. Integrar Workers AI e AI Gateway no backend com ferramentas tipadas, limites de consumo e respostas com fontes. Não simular respostas quando o provedor falhar.
-5. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
-6. Notícias com fontes autorizadas, deduplicação e datas; nenhuma publicação automática inicial.
-7. Smogon Stats por geração, formato, mês e rating; validar times e calcular dano usando Showdown/Smogon via serviço interno TypeScript quando necessário.
-8. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
+2. Ferramentas tipadas e citações no chat, sem simular resultados quando o provedor falhar.
+3. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
+4. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
 
 ## Operação e pendências
 

@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import PokemonTile from '../../components/PokemonTile';
 import type { PokemonListing } from '../../types/pokemon';
@@ -43,6 +44,7 @@ export default function PokedexIndex({ listing, q }: Props) {
                         <input
                             value={value}
                             onChange={(event) => setValue(event.target.value)}
+                            aria-label="Buscar Pokémon por nome"
                             placeholder="Buscar por nome (ex.: pikachu)"
                             className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-emerald-300/40"
                         />
@@ -71,18 +73,18 @@ export default function PokedexIndex({ listing, q }: Props) {
                         ))}
                     </div>
                 ) : (
-                    <div className="mt-10 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
-                        <p className="text-lg font-semibold text-white">Nenhum Pokémon encontrado</p>
-                        <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-                            Tente outro nome ou volte para a Pokédex completa.
-                        </p>
-                        <Link
-                            href="/pokedex"
-                            className="mt-5 inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-300/40"
-                        >
-                            Ver todos os Pokémon
-                        </Link>
-                    </div>
+                    <EmptyState
+                        title="Nenhum Pokémon encontrado"
+                        description="Tente outro nome ou volte para a Pokédex completa."
+                        action={
+                            <Link
+                                href="/pokedex"
+                                className="inline-block rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-300/40"
+                            >
+                                Ver todos os Pokémon
+                            </Link>
+                        }
+                    />
                 )}
 
                 <Pagination

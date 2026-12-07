@@ -1,0 +1,49 @@
+{
+    "version": 1,
+    "cases": [
+        {
+            "id": "pokemon-search",
+            "question": "Me fale sobre o Pikachu",
+            "tool": "search_pokemon",
+            "arguments": { "query": "pika" },
+            "answer": "O Pikachu é um Pokémon elétrico e aparece na Pokédex.",
+            "facts": ["Pikachu", "elétrico"],
+            "sources": ["Pokédex"],
+            "language": "pt-BR",
+            "max_age_days": 1
+        },
+        {
+            "id": "news-published",
+            "question": "Tem notícia sobre Pikachu?",
+            "tool": "published_news",
+            "arguments": { "query": "Pikachu" },
+            "answer": "Sim. A notícia publicada fala sobre o Pikachu e a fonte é a Fonte RAG.",
+            "facts": ["Pikachu", "notícia"],
+            "sources": ["Fonte RAG"],
+            "language": "pt-BR",
+            "max_age_days": 1
+        },
+        {
+            "id": "card-search",
+            "question": "Qual carta é o Charizard?",
+            "tool": "search_card",
+            "arguments": { "query": "charizard" },
+            "answer": "Charizard é uma carta do TCG tradicional listada pela TCGdex.",
+            "facts": ["Charizard", "TCG"],
+            "sources": ["TCGdex"],
+            "language": "pt-BR",
+            "max_age_days": 1
+        },
+        {
+            "id": "competitive-usage",
+            "question": "Qual o uso do Kingambit?",
+            "tool": "competitive_stats",
+            "arguments": { "pokemon": "Kingambit", "format": "gen9ou", "rating": "1825" },
+            "answer": "O Kingambit tem uso de 36.69% no snapshot do Smogon.",
+            "facts": ["Kingambit", "36.69%"],
+            "sources": ["Smogon"],
+            "language": "pt-BR",
+            "max_age_days": 1
+        }
+    ]
+}
