@@ -124,6 +124,15 @@ O backend usa prompt de sistema em pt-BR e retorna erro honesto quando o provedo
 falha, sem resposta simulada. Ferramentas/citações e RAG ficam para #16/#17.
 Configuração e falhas esperadas estão em [`ai-chat.md`](ai-chat.md).
 
+## Busca global
+
+`/buscar?q=` consulta Pokémon, cartas, notícias publicadas e competitivo em
+quatro queries agrupadas, com limite de 5 por grupo e links diretos. O termo é
+preservado no cabeçalho; vazio mostra estado inicial e sem correspondência mostra
+sugestões. Índices GIN com `pg_trgm` aceleram os `contains` em `pokemon.name`,
+`cards.name`, `news_articles.title/summary` e `competitive_usage.pokemon_name`.
+Rascunhos/rejeitados nunca aparecem.
+
 ## RAG
 
 `documents`/`document_chunks` guardam notícias publicadas chunkadas com embeddings
