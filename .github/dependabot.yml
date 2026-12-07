@@ -1,0 +1,53 @@
+version: 2
+
+updates:
+    - package-ecosystem: cargo
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: America/Sao_Paulo
+      open-pull-requests-limit: 5
+      groups:
+          cargo-minor-patch:
+              patterns: ['*']
+              update-types: ['minor', 'patch']
+
+    - package-ecosystem: cargo
+      directory: /native/src-tauri
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: America/Sao_Paulo
+      open-pull-requests-limit: 5
+      groups:
+          native-cargo-minor-patch:
+              patterns: ['*']
+              update-types: ['minor', 'patch']
+
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: America/Sao_Paulo
+      open-pull-requests-limit: 5
+      groups:
+          npm-minor-patch:
+              patterns: ['*']
+              update-types: ['minor', 'patch']
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: America/Sao_Paulo
+      open-pull-requests-limit: 5
+      groups:
+          actions:
+              patterns: ['*']

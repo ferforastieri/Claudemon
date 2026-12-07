@@ -49,14 +49,12 @@ npm run dev
 ```
 
 ```sh
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
-npm run types:check
-npm run check
-npm run build
-npm run native:test
+npm run verify
 ```
+
+O `verify` roda audit npm, fmt, clippy, testes, tipos, lint, build e o teste do
+shell nativo. O hook `pre-push` executa o mesmo comando; `cargo audit` roda na
+CI e pode ser rodado localmente quando `cargo-audit` estiver instalado.
 
 Nunca exponha chaves Cloudflare no frontend. As variáveis Cloudflare em `.env.example` são reservas para integração futura.
 

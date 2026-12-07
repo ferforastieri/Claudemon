@@ -86,3 +86,10 @@ próximos passos) — ver [`workflow.md`](workflow.md).
 
 Antes de abrir, rode o portão local descrito em
 [`quality-pipeline.md`](quality-pipeline.md).
+
+## Hook de commit
+
+O script `prepare` liga `.githooks` após `npm install`/`npm ci`. O hook
+`commit-msg` rejeita header fora do padrão ou com mais de 72 caracteres; o
+`pre-push` roda `npm run verify`. Ver
+[`quality-pipeline.md`](quality-pipeline.md#hooks-locais).
