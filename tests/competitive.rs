@@ -196,13 +196,3 @@ async fn an_empty_competitive_database_renders_the_empty_state(app: Application)
 async fn sql_count(table: &str) -> laravel::Result<u64> {
     laravel::db::table(table).count().await
 }
-
-#[laravel::test]
-async fn the_preview_direction_renders_the_pokenav_shell(app: Application) {
-    app.get("/competitivo?direction=b2")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Competitivo/Index")
-        .satisfies("authenticated", |authenticated: bool| !authenticated);
-}

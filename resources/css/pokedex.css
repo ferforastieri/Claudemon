@@ -648,152 +648,6 @@
     margin-left: 4px;
 }
 
-/* Preview-only variation tag. */
-
-.dex-var-switch {
-    position: fixed;
-    right: 14px;
-    bottom: 12px;
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 6px 5px 10px;
-    border-radius: 11px;
-    background: rgba(255, 253, 241, 0.94);
-    border: 1px solid #7f6c56;
-    box-shadow:
-        0 3px 0 rgba(46, 32, 20, 0.35),
-        0 8px 18px rgba(26, 50, 46, 0.22);
-    font-family: 'Silkscreen', monospace;
-    font-size: 8px;
-}
-
-.dex-var-label {
-    color: #8a7258;
-    letter-spacing: 0.1em;
-}
-
-.dex-var-switch a {
-    padding: 4px 7px;
-    border-radius: 7px;
-    color: #5e4a36;
-    text-decoration: none;
-}
-
-.dex-var-switch a:hover,
-.dex-var-switch a:focus-visible {
-    background: #efe2cb;
-    color: #2a211a;
-}
-
-.dex-var-switch a.is-active {
-    background: var(--dex-navy);
-    color: #fff7e4;
-}
-
-/* ---------- V2 · the screen is the device ---------- */
-
-.dex-var-v2 .dex-stage {
-    padding: 0;
-    background: #4e0713;
-}
-
-.dex-var-v2 .dex-device {
-    width: 100%;
-    height: 100dvh;
-    max-width: none;
-}
-
-.dex-var-v2 .dex-chassis {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: linear-gradient(180deg, #d21a36 0%, #b40e28 60%, #8c091d 100%);
-    box-shadow: none;
-}
-
-.dex-var-v2 .dex-chassis::before,
-.dex-var-v2 .dex-chassis::after {
-    display: none;
-}
-
-.dex-var-v2 .dex-lid {
-    height: 58px;
-    padding: 0 clamp(12px, 2vw, 26px);
-}
-
-.dex-var-v2 .dex-lens {
-    width: 46px;
-    height: 46px;
-}
-
-.dex-var-v2 .dex-lens-rim {
-    width: 38px;
-    height: 38px;
-}
-
-.dex-var-v2 .dex-lens-ring {
-    width: 30px;
-    height: 30px;
-    border-width: 2px;
-}
-
-.dex-var-v2 .dex-lens-glass {
-    width: 23px;
-    height: 23px;
-}
-
-.dex-var-v2 .dex-lid-brand {
-    padding: 3px 14px;
-}
-
-.dex-var-v2 .dex-lid-name {
-    font-size: 13px;
-}
-
-.dex-var-v2 .dex-hinge-line {
-    height: 8px;
-    margin: 0;
-    border-radius: 0;
-}
-
-.dex-var-v2 .dex-hinge-barrel {
-    top: -4px;
-    height: 15px;
-    width: 58px;
-}
-
-.dex-var-v2 .dex-body {
-    padding: 0;
-}
-
-.dex-var-v2 .dex-bezel {
-    padding: 8px;
-    border-radius: 0;
-    box-shadow:
-        inset 0 4px 10px rgba(0, 0, 0, 0.9),
-        inset 0 -2px 3px rgba(255, 255, 255, 0.12);
-}
-
-.dex-var-v2 .dex-screen {
-    border-radius: 4px;
-}
-
-.dex-var-v2 .dex-deck {
-    height: 84px;
-    padding: 0 clamp(18px, 4vw, 54px);
-}
-
-.dex-var-v2 .dex-deck::before {
-    inset: 4px 10px;
-    border-radius: 16px;
-}
-
-.dex-var-v2 .dex-chassis-screw {
-    display: none;
-}
-
 /* ---------- Device responsive ---------- */
 
 @media (max-width: 1023px) {
@@ -1117,33 +971,6 @@
     .dex-deck-pill {
         font-size: 6px;
         padding: 2px 5px;
-    }
-
-    .dex-var-switch {
-        transform: scale(0.86);
-        transform-origin: bottom right;
-        right: 6px;
-        bottom: 4px;
-    }
-
-    .dex-var-v2 .dex-lid {
-        height: 38px;
-    }
-
-    .dex-var-v2 .dex-hinge-line {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-bezel {
-        padding: 3px;
-    }
-
-    .dex-var-v2 .dex-deck {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-screen {
-        border-radius: 2px;
     }
 }
 /* ---------- Screen layout ---------- */
@@ -1497,7 +1324,7 @@
     height: 6px;
     background: #63ff7d;
     border: 1px solid #053b0c;
-    animation: b2-led 2s steps(2, end) infinite;
+    animation: dex-led 2s steps(2, end) infinite;
 }
 
 .dex-chat-count {
@@ -1563,7 +1390,7 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    animation: b2-pop 160ms steps(3, end) both;
+    animation: dex-pop 160ms steps(3, end) both;
 }
 
 .dex-msg-user {
@@ -2091,7 +1918,7 @@
     width: 9px;
     height: 20px;
     background: var(--dex-ink);
-    animation: b2-blink 1s steps(2, end) infinite;
+    animation: dex-blink 1s steps(2, end) infinite;
 }
 
 .dex-submit {
@@ -2166,7 +1993,7 @@
     background: var(--dex-paper);
     border: 2px solid var(--dex-ink);
     box-shadow: 3px 3px 0 #0e5c1c;
-    animation: b2-pop 160ms steps(3, end) both;
+    animation: dex-pop 160ms steps(3, end) both;
 }
 
 .dex-guest-head {
@@ -2260,7 +2087,7 @@
     width: 5px;
     height: 5px;
     background: var(--dex-red);
-    animation: b2-blink 900ms steps(2, end) infinite;
+    animation: dex-blink 900ms steps(2, end) infinite;
 }
 
 .dex-typing-dots span:nth-child(2) {
@@ -3672,7 +3499,7 @@
     }
 }
 
-@keyframes b2-pop {
+@keyframes dex-pop {
     from {
         opacity: 0;
         transform: translateY(6px);
@@ -3683,7 +3510,7 @@
     }
 }
 
-@keyframes b2-blink {
+@keyframes dex-blink {
     0%,
     49% {
         opacity: 1;
@@ -3694,7 +3521,7 @@
     }
 }
 
-@keyframes b2-led {
+@keyframes dex-led {
     0%,
     70% {
         opacity: 1;
@@ -5890,24 +5717,11 @@
     .dex-menu-legal {
         border-radius: 0 0 14px 14px;
     }
-
-    /* V1 keeps its physical deck on tablets and phones. */
-    .dex-var-v1 .dex-deck {
-        display: flex;
-    }
-
-    .dex-var-v2 .dex-deck {
-        display: flex;
-    }
 }
 
 @media (max-width: 720px) {
     .dex-stage {
         padding: 4px;
-    }
-
-    .dex-var-v2 .dex-stage {
-        padding: 0;
     }
 
     .dex-menu {
@@ -6201,30 +6015,6 @@
 @media (max-width: 639px) {
     .dex-specimen {
         display: none;
-    }
-
-    .dex-var-v2 .dex-deck {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-lens {
-        width: 30px;
-        height: 30px;
-    }
-
-    .dex-var-v2 .dex-lens-rim {
-        width: 25px;
-        height: 25px;
-    }
-
-    .dex-var-v2 .dex-lens-ring {
-        width: 19px;
-        height: 19px;
-    }
-
-    .dex-var-v2 .dex-lens-glass {
-        width: 14px;
-        height: 14px;
     }
 }
 

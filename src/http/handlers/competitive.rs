@@ -1,10 +1,8 @@
-use laravel::auth::Auth;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::models::User;
-use crate::services::{ai_chat, competitive};
+use crate::services::competitive;
 
 #[laravel::query]
 pub struct CompetitiveFilters {
@@ -16,19 +14,9 @@ pub struct CompetitiveFilters {
     month: String,
     #[default]
     rating: String,
-    #[default]
-    direction: String,
 }
 
-pub async fn index(auth: Auth<User>, Query(filters): Query<CompetitiveFilters>) -> laravel::Result<Page> {
-    let (chat, authenticated) = if filters.direction == "b2" {
-        match auth.user().await? {
-            Some(user) => (ai_chat::load(user.id).await?, true),
-            None => (None, false),
-        }
-    } else {
-        (None, false)
-    };
+pub async fn index(Query(filters): Query<CompetitiveFilters>) -> laravel::Result<Page> {
     let data = competitive::index(&filters.generation, &filters.format, &filters.month, &filters.rating).await?;
 
     head::merge(
@@ -47,8 +35,6 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CompetitiveFilters>) 
                 month => filters.month,
                 rating => filters.rating,
             },
-            chat,
-            authenticated,
         },
     ))
 }

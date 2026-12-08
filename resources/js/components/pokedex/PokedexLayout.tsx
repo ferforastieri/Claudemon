@@ -7,6 +7,7 @@ import PokedexSidebar from './PokedexSidebar';
 
 interface LayoutContextValue {
     openSidebar: () => void;
+    menuExpanded: boolean;
 }
 
 const LayoutContext = createContext<LayoutContextValue | null>(null);
@@ -173,7 +174,7 @@ export default function PokedexLayout({ active, variant = 'dex', children }: Pro
     }, [open, closeSidebar]);
 
     return (
-        <LayoutContext.Provider value={{ openSidebar }}>
+        <LayoutContext.Provider value={{ openSidebar, menuExpanded: isDesktop ? !collapsed : open }}>
             <div
                 className={`dex-root dex-edge ${variant === 'nav' ? 'dex-nav' : ''} ${
                     collapsed ? 'is-menu-collapsed' : ''
