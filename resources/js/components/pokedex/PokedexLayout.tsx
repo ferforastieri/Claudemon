@@ -27,7 +27,62 @@ interface Props {
     children: ReactNode;
 }
 
-const SPEAKER_SLOTS = [0, 1, 2, 3, 4, 5, 6];
+function LensUnit({ small = false }: { small?: boolean }) {
+    return (
+        <span className={`dex-lens-unit ${small ? 'dex-lens-unit-small' : ''}`} aria-hidden>
+            <span className="dex-lens-unit-rim">
+                <span className="dex-lens-unit-glass">
+                    <span className="dex-lens-unit-glint" />
+                </span>
+            </span>
+        </span>
+    );
+}
+
+function SpeakerUnit({ slots, className = '' }: { slots: number; className?: string }) {
+    return (
+        <span className={`dex-speaker-unit ${className}`} aria-hidden>
+            {Array.from({ length: slots }, (_, index) => (
+                <span key={index} />
+            ))}
+        </span>
+    );
+}
+
+function DPadUnit() {
+    return (
+        <span className="dex-dpad-unit" aria-hidden>
+            <span className="dex-dpad-unit-arm dex-dpad-unit-up" />
+            <span className="dex-dpad-unit-arm dex-dpad-unit-right" />
+            <span className="dex-dpad-unit-arm dex-dpad-unit-down" />
+            <span className="dex-dpad-unit-arm dex-dpad-unit-left" />
+            <span className="dex-dpad-unit-center" />
+        </span>
+    );
+}
+
+function EdgeDeck() {
+    return (
+        <div className="dex-edge-deck" aria-hidden>
+            <p className="dex-edge-deck-brand">
+                <span>HOENN</span>
+                <strong>POKéDEX</strong>
+            </p>
+            <div className="dex-edge-deck-row">
+                <DPadUnit />
+                <span className="dex-edge-deck-ab">
+                    <span className="dex-edge-button dex-edge-button-b">B</span>
+                    <span className="dex-edge-button dex-edge-button-a">A</span>
+                </span>
+                <span className="dex-edge-deck-pills">
+                    <span>START</span>
+                    <span>SELECT</span>
+                </span>
+                <SpeakerUnit slots={4} className="dex-speaker-unit-deck" />
+            </div>
+        </div>
+    );
+}
 
 export default function PokedexLayout({ active, variant = 'dex', children }: Props) {
     const page = usePage();
@@ -120,8 +175,10 @@ export default function PokedexLayout({ active, variant = 'dex', children }: Pro
     return (
         <LayoutContext.Provider value={{ openSidebar }}>
             <div
-                className={`dex-root dex-var-v1 ${variant === 'nav' ? 'dex-nav' : ''}`}
-                data-pokedex-layout="v1"
+                className={`dex-root dex-edge ${variant === 'nav' ? 'dex-nav' : ''} ${
+                    collapsed ? 'is-menu-collapsed' : ''
+                }`}
+                data-pokedex-layout="edge"
                 data-path={currentPath}
             >
                 <a className="dex-skip" href="#dex-main">
@@ -131,124 +188,81 @@ export default function PokedexLayout({ active, variant = 'dex', children }: Pro
                 <div className="dex-stage">
                     <div className="dex-device">
                         <div className="dex-chassis">
-                            <div className="dex-lid">
-                                <span className="dex-screw dex-screw-lid-left" aria-hidden />
-                                <span className="dex-lens" aria-hidden>
-                                    <span className="dex-lens-rim">
-                                        <span className="dex-lens-ring">
-                                            <span className="dex-lens-glass">
-                                                <span className="dex-lens-glint" />
-                                            </span>
-                                        </span>
-                                    </span>
+                            <div className="dex-edge-ribbon" aria-hidden>
+                                <LensUnit small />
+                                <span className="dex-edge-ribbon-led" />
+                                <span className="dex-edge-ribbon-brand">
+                                    <span>HOENN</span>
+                                    <strong>POKéDEX</strong>
                                 </span>
-                                <span className="dex-lid-led" aria-hidden />
-                                <span className="dex-lid-brand">
-                                    <span className="dex-lid-model">HOENN</span>
-                                    <span className="dex-lid-name">POKéDEX</span>
+                                <SpeakerUnit slots={5} className="dex-speaker-unit-ribbon" />
+                                <span className="dex-edge-ribbon-hinge">
+                                    <span />
+                                    <span />
                                 </span>
-                                <span className="dex-speaker" aria-hidden>
-                                    {SPEAKER_SLOTS.map((slot) => (
-                                        <span key={slot} />
-                                    ))}
-                                </span>
-                                <span className="dex-screw dex-screw-lid-right" aria-hidden />
                             </div>
 
-                            <div className="dex-hinge-line" aria-hidden>
-                                <span className="dex-hinge-barrel dex-hinge-barrel-left" />
-                                <span className="dex-hinge-barrel dex-hinge-barrel-right" />
-                                <span className="dex-hinge-groove" />
-                            </div>
-
-                            <div className="dex-body">
-                                <div className="dex-bezel">
-                                    <div className="dex-screen">
-                                        <div
-                                            className={`dex-layout ${collapsed ? 'is-collapsed' : ''} ${
-                                                open ? 'is-open' : ''
-                                            }`}
+                            <div className="dex-bezel">
+                                <div className="dex-screen">
+                                    <div
+                                        className={`dex-layout ${collapsed ? 'is-collapsed' : ''} ${
+                                            open ? 'is-open' : ''
+                                        }`}
+                                    >
+                                        <aside
+                                            id="dex-menu"
+                                            ref={panelRef}
+                                            className="dex-menu"
+                                            aria-label="Menu principal"
+                                            role={!isDesktop && open ? 'dialog' : undefined}
+                                            aria-modal={!isDesktop && open ? true : undefined}
+                                            aria-hidden={(isDesktop ? collapsed : !open) ? true : undefined}
+                                            inert={isDesktop ? collapsed : !open}
                                         >
-                                            <aside
-                                                id="dex-menu"
-                                                ref={panelRef}
-                                                className="dex-menu"
-                                                aria-label="Menu principal"
-                                                role={!isDesktop && open ? 'dialog' : undefined}
-                                                aria-modal={!isDesktop && open ? true : undefined}
-                                                aria-hidden={(isDesktop ? collapsed : !open) ? true : undefined}
-                                                inert={isDesktop ? collapsed : !open}
-                                            >
-                                                <PokedexSidebar
-                                                    variant={variant}
-                                                    active={selected}
-                                                    chat={chat}
-                                                    authenticated={authenticated}
-                                                    onClose={closeSidebar}
-                                                    onCollapse={() => setCollapsed(true)}
-                                                    onNavigate={() => setOpen(false)}
-                                                />
-                                            </aside>
+                                            <PokedexSidebar
+                                                variant={variant}
+                                                active={selected}
+                                                chat={chat}
+                                                authenticated={authenticated}
+                                                onClose={closeSidebar}
+                                                onCollapse={() => setCollapsed(true)}
+                                                onNavigate={() => setOpen(false)}
+                                            />
+                                            <EdgeDeck />
+                                        </aside>
 
-                                            {open ? (
-                                                <button
-                                                    type="button"
-                                                    className="dex-scrim"
-                                                    aria-label="Fechar menu"
-                                                    onClick={closeSidebar}
-                                                />
-                                            ) : null}
+                                        {open ? (
+                                            <button
+                                                type="button"
+                                                className="dex-scrim"
+                                                aria-label="Fechar menu"
+                                                onClick={closeSidebar}
+                                            />
+                                        ) : null}
 
-                                            <div id="dex-main" className="dex-main" tabIndex={-1}>
-                                                {children}
-                                            </div>
+                                        <div id="dex-main" className="dex-main" tabIndex={-1}>
+                                            {children}
                                         </div>
-
-                                        <span className="dex-screen-glare" aria-hidden />
-                                    </div>
-                                </div>
-
-                                <div className="dex-deck" aria-hidden>
-                                    <span className="dex-screw dex-screw-deck-left" />
-
-                                    <div className="dex-dpad">
-                                        <span className="dex-dpad-arm dex-dpad-up" />
-                                        <span className="dex-dpad-arm dex-dpad-right" />
-                                        <span className="dex-dpad-arm dex-dpad-down" />
-                                        <span className="dex-dpad-arm dex-dpad-left" />
-                                        <span className="dex-dpad-center" />
                                     </div>
 
-                                    <div className="dex-deck-center">
-                                        <span className="dex-deck-pill">START</span>
-                                        <span className="dex-deck-pill">SELECT</span>
-                                        <span className="dex-vents">
-                                            <span />
-                                            <span />
-                                            <span />
-                                            <span />
-                                        </span>
-                                    </div>
-
-                                    <div className="dex-ab">
-                                        <span className="dex-hardware-button dex-hardware-b">B</span>
-                                        <span className="dex-hardware-button dex-hardware-a">A</span>
-                                    </div>
-
-                                    <span className="dex-speaker dex-speaker-deck" aria-hidden>
-                                        {SPEAKER_SLOTS.slice(0, 5).map((slot) => (
-                                            <span key={slot} />
-                                        ))}
-                                    </span>
-
-                                    <span className="dex-screw dex-screw-deck-right" />
+                                    <span className="dex-screen-glare" aria-hidden />
                                 </div>
                             </div>
 
-                            <span className="dex-chassis-screw dex-chassis-screw-tl" aria-hidden />
-                            <span className="dex-chassis-screw dex-chassis-screw-tr" aria-hidden />
-                            <span className="dex-chassis-screw dex-chassis-screw-bl" aria-hidden />
-                            <span className="dex-chassis-screw dex-chassis-screw-br" aria-hidden />
+                            <div className="dex-hardware" aria-hidden>
+                                <span className="dex-hardware-lens">
+                                    <LensUnit />
+                                    <span className="dex-hardware-led" />
+                                </span>
+                                <span className="dex-hardware-hinge">
+                                    <span className="dex-hardware-hinge-barrel" />
+                                    <span className="dex-hardware-hinge-barrel" />
+                                </span>
+                                <span className="dex-screw dex-screw-tl" />
+                                <span className="dex-screw dex-screw-tr" />
+                                <span className="dex-screw dex-screw-bl" />
+                                <span className="dex-screw dex-screw-br" />
+                            </div>
                         </div>
                     </div>
                 </div>
