@@ -1,6 +1,7 @@
 import AppLayout from '../components/AppLayout';
 import ChatPanel from '../components/ChatPanel';
-import { useVisualDirection, type VisualDirection } from '../lib/direction';
+import { useB2Direction, useVisualDirection, type VisualDirection } from '../lib/direction';
+import B2Home from '../visual/b2/B2Home';
 import DirectionHome from '../visual/DirectionHome';
 
 interface Chat {
@@ -20,7 +21,12 @@ interface Props {
 }
 
 export default function Home({ chat, authenticated }: Props) {
+    const b2 = useB2Direction();
     const direction: VisualDirection | null = useVisualDirection();
+
+    if (b2) {
+        return <B2Home chat={chat} authenticated={authenticated} />;
+    }
 
     if (direction) {
         return <DirectionHome direction={direction} chat={chat} authenticated={authenticated} />;

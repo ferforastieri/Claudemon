@@ -497,7 +497,7 @@ export default function DirectionChat({
 }) {
     const { openSidebar } = useDirectionFrame();
     const { chatError, form, guestNotice, hasMessages, inputRef, logRef, messages, submit, retry, choose } =
-        useDirectChat(chat, authenticated);
+        useDirectChat(chat, authenticated, direction);
 
     const chatClass = direction === 'a' ? 'va-chat' : direction === 'b' ? 'vb-chat' : 'vc-chat';
     const threadClass = direction === 'a' ? 'va-thread' : direction === 'b' ? 'vb-thread' : 'vc-thread';

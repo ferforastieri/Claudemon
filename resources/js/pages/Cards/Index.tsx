@@ -6,8 +6,9 @@ import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import TradingCardTile from '../../components/TradingCardTile';
 import { formatDate } from '../../lib/pokemon';
-import { useVisualDirection } from '../../lib/direction';
+import { useB2Direction, useVisualDirection } from '../../lib/direction';
 import type { CardListing } from '../../types/pokemon';
+import B2Cards from '../../visual/b2/B2Cards';
 import DirectionCards from '../../visual/DirectionCards';
 import type { VisualChat } from '../../visual/DirectionSidebar';
 
@@ -19,8 +20,13 @@ interface Props {
 }
 
 export default function CardsIndex({ listing, q, chat = null, authenticated = false }: Props) {
+    const b2 = useB2Direction();
     const direction = useVisualDirection();
     const [value, setValue] = useState(q);
+
+    if (b2) {
+        return <B2Cards listing={listing} q={q} chat={chat} authenticated={authenticated} />;
+    }
 
     if (direction) {
         return (

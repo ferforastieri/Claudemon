@@ -17,10 +17,14 @@ Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Compan
 
 ## Preview das direções visuais
 
-O preview das três direções (`?direction=a|b|c`) usa uma cópia local dos sprites da PokéAPI em `public/brand/preview/{id}.png`, para os primeiros 50 Pokémon exibidos nas listas. Nada é buscado de outro host em runtime nesse preview. A fonte é a mesma: [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
+O preview das direções (`?direction=a|b|c` e `?direction=b2`) usa uma cópia local dos sprites da PokéAPI em `public/brand/preview/{id}.png`, para os primeiros 50 Pokémon exibidos nas listas. Nada é buscado de outro host em runtime nesse preview. A fonte é a mesma: [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
 
 No site principal, os sprites por id das listas continuam vindo da PokéAPI em runtime. O rollout de uma direção deve trocar isso por cache local ou proxy no backend.
 
 ## Fontes
 
 As fontes Instrument Sans, Instrument Serif e Silkscreen são servidas localmente em `public/fonts/`, obtidas do [Bunny Fonts](https://fonts.bunny.net/) (espelho do Google Fonts). Instrument Sans e Instrument Serif são licenciadas sob a SIL Open Font License; Silkscreen também é OFL.
+
+### VT323 (direção B2)
+
+A VT323 é servida localmente em `public/fonts/vt323-400.woff2` e `public/fonts/vt323-400-latin-ext.woff2`, obtida do [Google Fonts](https://fonts.google.com/specimen/VT323) e licenciada sob a SIL Open Font License.

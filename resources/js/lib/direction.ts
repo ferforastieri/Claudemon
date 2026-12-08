@@ -32,6 +32,32 @@ export function useVisualDirection(): VisualDirection | null {
     return directionFromUrl(url);
 }
 
+export const B2_DIRECTION = 'b2' as const;
+
+/**
+ * The B2 preview lives beside the three original directions, so it has its
+ * own opt-in instead of widening VisualDirection and changing A/B/C.
+ */
+export function isB2Direction(url: string): boolean {
+    const query = url.split('?')[1] ?? '';
+
+    return new URLSearchParams(query).get('direction') === B2_DIRECTION;
+}
+
+export function useB2Direction(): boolean {
+    const { url } = usePage();
+
+    return isB2Direction(url);
+}
+
+export function withB2Direction(href: string): string {
+    const [path, rawQuery = ''] = href.split('?');
+    const params = new URLSearchParams(rawQuery);
+    params.set('direction', B2_DIRECTION);
+
+    return `${path}?${params.toString()}`;
+}
+
 /**
  * Keep the chosen preview direction on every internal link and form query.
  */

@@ -29,10 +29,10 @@ export function clearDraft() {
     }
 }
 
-export function useDirectChat(chat: VisualChat | null, authenticated: boolean) {
+export function useDirectChat(chat: VisualChat | null, authenticated: boolean, direction = '') {
     const page = usePage();
     const chatError = typeof page.props.chat_error === 'string' ? page.props.chat_error : null;
-    const form = useForm({ message: '' });
+    const form = useForm({ message: '', direction });
     const [guestNotice, setGuestNotice] = useState<string | null>(null);
     const [lastMessage, setLastMessage] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);

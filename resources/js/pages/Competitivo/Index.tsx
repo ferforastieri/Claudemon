@@ -4,7 +4,10 @@ import { useState, type FormEvent } from 'react';
 import AppLayout from '../../components/AppLayout';
 import EmptyState from '../../components/EmptyState';
 import PokemonSprite from '../../components/PokemonSprite';
+import { useB2Direction } from '../../lib/direction';
 import { formatDate } from '../../lib/pokemon';
+import B2Competitive from '../../visual/b2/B2Competitive';
+import type { VisualChat } from '../../visual/DirectionSidebar';
 
 interface Period {
     id: number;
@@ -65,7 +68,18 @@ function formatDelta(delta: number | null): string | null {
     return `${sign}${delta.toFixed(2)} p.p.`;
 }
 
-export default function CompetitiveIndex({ data, filters }: { data: Data; filters: Filters }) {
+export default function CompetitiveIndex({
+    data,
+    filters,
+    chat = null,
+    authenticated = false,
+}: {
+    data: Data;
+    filters: Filters;
+    chat?: VisualChat | null;
+    authenticated?: boolean;
+}) {
+    const b2 = useB2Direction();
     const [generation, setGeneration] = useState(filters.generation);
     const [format, setFormat] = useState(filters.format);
     const [month, setMonth] = useState(filters.month);
@@ -75,6 +89,10 @@ export default function CompetitiveIndex({ data, filters }: { data: Data; filter
     const formats = [...new Set(data.periods.map((period) => period.format))];
     const months = [...new Set(data.periods.map((period) => period.month))];
     const ratings = [...new Set(data.periods.map((period) => period.rating))];
+
+    if (b2) {
+        return <B2Competitive data={data} filters={filters} chat={chat} authenticated={authenticated} />;
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();

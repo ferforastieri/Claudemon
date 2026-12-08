@@ -21,7 +21,7 @@ pub struct PokedexFilters {
 
 pub async fn index(auth: Auth<User>, Query(filters): Query<PokedexFilters>) -> laravel::Result<Page> {
     let query = filters.q.trim();
-    let preview = matches!(filters.direction.as_str(), "a" | "b" | "c");
+    let preview = matches!(filters.direction.as_str(), "a" | "b" | "c" | "b2");
     let (chat, authenticated) = if preview {
         match auth.user().await? {
             Some(user) => (ai_chat::load(user.id).await?, true),

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './fonts.css';
 @import './visual-directions.css';
+@import './visual-directions-b2.css';
 
 @source '../js';
 

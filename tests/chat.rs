@@ -155,6 +155,20 @@ async fn authenticated_users_can_chat_and_history_is_persisted(app: Application)
 }
 
 #[laravel::test]
+async fn the_preview_direction_is_kept_after_a_reply(app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with("api.cloudflare.com/*", reply("Olá, treinador!"));
+    let user = User::factory().create().await?;
+
+    app.post("/chat")
+        .acting_as(&user)
+        .json(json!({ "message": "Oi", "direction": "b2" }))
+        .await
+        .assert_redirect_to("/?direction=b2");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn provider_errors_are_shown_without_a_fake_assistant_message(app: Application) -> laravel::Result<()> {
     let _http = client::fake().with("api.cloudflare.com/*", client::response().status(503));
     let user = User::factory().create().await?;
