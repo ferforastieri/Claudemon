@@ -9,75 +9,48 @@ export default function TradingCardTile({ card }: { card: Card }) {
     const updated = formatDate(card.priceUpdated);
 
     return (
-        <Link
-            href={`/cartas/${encodeURIComponent(card.id)}`}
-            className="group block min-w-0 border border-ink/30 bg-paper-light p-2.5 transition-colors hover:bg-torchic-soft/25"
-        >
-            <div className="relative overflow-hidden bg-paper-deep p-2">
+        <Link href={`/cartas/${encodeURIComponent(card.id)}`} className="dex-card-pocket">
+            <span className="dex-pocket-frame">
                 {card.image ? (
-                    <img
-                        src={card.image}
-                        alt={card.name}
-                        loading="lazy"
-                        className="aspect-[63/88] w-full max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.015]"
-                    />
+                    <img src={card.image} alt={card.name} loading="lazy" decoding="async" />
                 ) : (
-                    <div className="grid aspect-[63/88] w-full place-items-center border border-dashed border-ink/25">
-                        <span className="t-label text-[0.55rem]">sem imagem</span>
-                    </div>
+                    <span className="dex-pocket-empty">SEM IMAGEM</span>
                 )}
-                {card.rarity ? (
-                    <span className="stamp absolute top-2 left-2 bg-paper-light/90">{card.rarity}</span>
-                ) : null}
-            </div>
+                {card.rarity ? <span className="dex-rarity-tag">{card.rarity}</span> : null}
+            </span>
 
-            <div className="pt-2.5">
-                <p className="t-label text-[0.54rem]">{card.setName || 'coleção desconhecida'}</p>
-                <h3 className="font-display mt-0.5 line-clamp-2 min-h-[2.5rem] text-xl leading-[1.05] text-ink">
-                    {card.name}
-                </h3>
-
-                <table className="mt-2 w-full border-collapse text-xs">
-                    <caption className="sr-only">Preços de referência de {card.name}</caption>
-                    <tbody>
-                        {usd ? (
-                            <tr className="border-t border-rule">
-                                <th
-                                    scope="row"
-                                    className="py-1 text-left font-mono text-[0.55rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                >
-                                    TCGplayer
-                                </th>
-                                <td className="py-1 text-right font-mono font-semibold tabular-nums">{usd}</td>
-                            </tr>
-                        ) : null}
-                        {eur ? (
-                            <tr className="border-t border-rule">
-                                <th
-                                    scope="row"
-                                    className="py-1 text-left font-mono text-[0.55rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                >
-                                    Cardmarket
-                                </th>
-                                <td className="py-1 text-right font-mono font-semibold tabular-nums">{eur}</td>
-                            </tr>
-                        ) : null}
-                        {!usd && !eur ? (
-                            <tr className="border-t border-rule">
-                                <td colSpan={2} className="py-1 text-[0.7rem] text-ink-faint">
-                                    Sem preço disponível
-                                </td>
-                            </tr>
-                        ) : null}
-                    </tbody>
-                </table>
-
-                <p className="mt-1.5 text-[0.62rem] text-ink-faint">
+            <span className="dex-card-menu">
+                <span className="dex-card-name">{titleCase(card.name)}</span>
+                <span className="dex-card-set">{card.setName || 'coleção desconhecida'}</span>
+                <span className="dex-card-rarity">
                     {card.category ? titleCase(card.category) : 'Carta'}
                     {card.hp ? ` · ${card.hp} HP` : ''}
-                    {updated ? ` · ${updated}` : ''}
-                </p>
-            </div>
+                </span>
+
+                {usd ? (
+                    <span className="dex-price-row">
+                        <span>TCG</span>
+                        <strong>{usd}</strong>
+                    </span>
+                ) : null}
+                {eur ? (
+                    <span className="dex-price-row">
+                        <span>CM</span>
+                        <strong>{eur}</strong>
+                    </span>
+                ) : null}
+                {!usd && !eur ? (
+                    <span className="dex-price-row">
+                        <span>PREÇO</span>
+                        <strong>SEM DADOS</strong>
+                    </span>
+                ) : null}
+
+                <span className="dex-card-open" aria-hidden>
+                    ABRIR CARTA ▶
+                </span>
+                {updated ? <span className="dex-meta">ATUALIZADO EM {updated}</span> : null}
+            </span>
         </Link>
     );
 }

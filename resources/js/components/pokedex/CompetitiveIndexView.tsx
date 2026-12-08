@@ -1,12 +1,9 @@
 import { Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { withB2Direction } from '../../lib/direction';
-import type { VisualChat } from '../DirectionSidebar';
-import { B2LegalStrip, B2PageHead } from './B2Chrome';
-import B2Frame from './B2Frame';
-import { ArrowLeftIcon, ChevronIcon } from './B2Icons';
-import PreviewSprite from '../PreviewSprite';
+import { PokedexLegalStrip, PokedexPageHead } from './PokedexChrome';
+import { ArrowLeftIcon, ChevronIcon } from './PokedexIcons';
+import PokedexSprite from './PokedexSprite';
 
 interface Period {
     id: number;
@@ -75,15 +72,15 @@ function usageWidth(value: number): string {
 
 function PokenavMap({ selected }: { selected: Period | null }) {
     return (
-        <figure className="b2-map-panel">
-            <figcaption className="b2-map-title">MAPA DO RECORTE ATUAL</figcaption>
-            <div className="b2-map">
+        <figure className="dex-map-panel">
+            <figcaption className="dex-map-title">MAPA DO RECORTE ATUAL</figcaption>
+            <div className="dex-map">
                 <svg
                     viewBox="0 0 320 200"
                     shapeRendering="crispEdges"
                     preserveAspectRatio="xMidYMid slice"
                     aria-hidden
-                    className="b2-map-art"
+                    className="dex-map-art"
                 >
                     <rect width="320" height="200" fill="#7ec8f0" />
                     <path
@@ -118,27 +115,27 @@ function PokenavMap({ selected }: { selected: Period | null }) {
                     <path d="M156 92h8v4h-8z" fill="#f8f8f8" />
                     <path d="M152 80l8-8 8 8z" fill="#ffffff" />
                 </svg>
-                <span className="b2-map-label b2-map-label-gen">
+                <span className="dex-map-label dex-map-label-gen">
                     {selected ? selected.generation.toUpperCase() : 'GEN'}
                 </span>
-                <span className="b2-map-label b2-map-label-format">
+                <span className="dex-map-label dex-map-label-format">
                     {selected ? formatLabel(selected.format) : 'FORMATO'}
                 </span>
-                <span className="b2-map-label b2-map-label-rating">{selected ? selected.rating : 'RATING'}</span>
-                <span className="b2-map-label b2-map-label-month">
+                <span className="dex-map-label dex-map-label-rating">{selected ? selected.rating : 'RATING'}</span>
+                <span className="dex-map-label dex-map-label-month">
                     {selected ? formatMonth(selected.month).toUpperCase() : 'MÊS'}
                 </span>
-                <span className="b2-map-here">VOCÊ ESTÁ AQUI</span>
+                <span className="dex-map-here">VOCÊ ESTÁ AQUI</span>
             </div>
-            <div className="b2-map-legend">
+            <div className="dex-map-legend">
                 <span>
-                    <i className="b2-legend-dot b2-legend-city" aria-hidden /> CIDADE
+                    <i className="dex-legend-dot dex-legend-city" aria-hidden /> CIDADE
                 </span>
                 <span>
-                    <i className="b2-legend-dot b2-legend-route" aria-hidden /> ROTA
+                    <i className="dex-legend-dot dex-legend-route" aria-hidden /> ROTA
                 </span>
                 <span>
-                    <i className="b2-legend-dot b2-legend-mark" aria-hidden /> RECORTE
+                    <i className="dex-legend-dot dex-legend-mark" aria-hidden /> RECORTE
                 </span>
             </div>
         </figure>
@@ -149,21 +146,21 @@ function ContactList({ usage, limit }: { usage: Usage[]; limit?: number }) {
     const items = limit ? usage.slice(0, limit) : usage;
 
     return (
-        <ol className="b2-contact-list">
+        <ol className="dex-contact-list">
             {items.map((entry) => (
-                <li key={entry.id} className="b2-contact">
-                    <span className="b2-contact-rank">{String(entry.rank).padStart(2, '0')}</span>
-                    <span className="b2-contact-sprite">
-                        <PreviewSprite id={entry.pokemonId ?? 0} name={entry.name} className="b2-nav-sprite" />
+                <li key={entry.id} className="dex-contact">
+                    <span className="dex-contact-rank">{String(entry.rank).padStart(2, '0')}</span>
+                    <span className="dex-contact-sprite">
+                        <PokedexSprite id={entry.pokemonId ?? 0} name={entry.name} className="dex-nav-sprite" />
                     </span>
-                    <span className="b2-contact-name">{entry.name}</span>
-                    <span className="b2-contact-usage">
-                        <span className="b2-usage-track" aria-hidden>
+                    <span className="dex-contact-name">{entry.name}</span>
+                    <span className="dex-contact-usage">
+                        <span className="dex-usage-track" aria-hidden>
                             <span style={{ width: usageWidth(entry.usage) }} />
                         </span>
                         <strong>{entry.usage.toFixed(2)}%</strong>
                     </span>
-                    <span className={`b2-contact-delta ${entry.delta !== null && entry.delta < 0 ? 'is-down' : ''}`}>
+                    <span className={`dex-contact-delta ${entry.delta !== null && entry.delta < 0 ? 'is-down' : ''}`}>
                         {formatDelta(entry.delta)}
                     </span>
                 </li>
@@ -172,7 +169,7 @@ function ContactList({ usage, limit }: { usage: Usage[]; limit?: number }) {
     );
 }
 
-function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
+export default function CompetitiveIndexView({ data, filters }: { data: Data; filters: Filters }) {
     const [generation, setGeneration] = useState(filters.generation || data.selected?.generation || '');
     const [format, setFormat] = useState(filters.format || data.selected?.format || '');
     const [month, setMonth] = useState(filters.month || data.selected?.month || '');
@@ -187,7 +184,7 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        const params: Record<string, string> = { direction: 'b2' };
+        const params: Record<string, string> = {};
 
         if (generation) params.generation = generation;
         if (format) params.format = format;
@@ -202,7 +199,7 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
         setFormat('');
         setMonth('');
         setRating('');
-        router.get('/competitivo', { direction: 'b2' }, { preserveScroll: true });
+        router.get('/competitivo', {}, { preserveScroll: true });
     }
 
     const filterFields = [
@@ -227,9 +224,9 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
     ];
 
     return (
-        <div className="b2-content-scroll">
-            <div className="b2-nav-page">
-                <B2PageHead
+        <div className="dex-content-scroll">
+            <div className="dex-nav-page">
+                <PokedexPageHead
                     title="POKéNAV"
                     kicker="NAVEGADOR POKéMON · COMPETITIVO"
                     meta={
@@ -239,7 +236,7 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                     }
                 />
 
-                <nav className="b2-nav-tabs" aria-label="Seções do PokéNav">
+                <nav className="dex-nav-tabs" aria-label="Seções do PokéNav">
                     <button
                         type="button"
                         className={tab === 'map' ? 'is-active' : ''}
@@ -266,38 +263,38 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                     </button>
                 </nav>
 
-                <div className="b2-nav-layout">
-                    <section className="b2-nav-main" aria-label="Dados do PokéNav">
+                <div className="dex-nav-layout">
+                    <section className="dex-nav-main" aria-label="Dados do PokéNav">
                         {tab === 'map' ? (
                             <>
                                 <PokenavMap selected={selected} />
-                                <div className="b2-nav-summary">
+                                <div className="dex-nav-summary">
                                     <div>
-                                        <p className="b2-nav-summary-label">ROTA ATUAL</p>
-                                        <p className="b2-nav-summary-value">
+                                        <p className="dex-nav-summary-label">ROTA ATUAL</p>
+                                        <p className="dex-nav-summary-value">
                                             {selected
                                                 ? `${formatLabel(selected.format)} · ${formatMonth(selected.month)}`
                                                 : 'Nenhum recorte'}
                                         </p>
-                                        <p className="b2-nav-summary-note">
+                                        <p className="dex-nav-summary-note">
                                             {selected
                                                 ? `${selected.battles.toLocaleString('pt-BR')} batalhas · corte ${selected.cutoff} · rating ${selected.rating}`
                                                 : 'Importe um recorte mensal para começar.'}
                                         </p>
                                     </div>
-                                    <div className="b2-nav-contacts">
-                                        <p className="b2-nav-summary-label">CONTATOS</p>
-                                        <ContactList usage={data.usage} limit={5} />
+                                    <div className="dex-nav-contacts">
+                                        <p className="dex-nav-summary-label">CONTATOS</p>
+                                        <ContactList usage={data.usage} limit={4} />
                                     </div>
                                 </div>
                             </>
                         ) : null}
 
                         {tab === 'calls' ? (
-                            <div className="b2-calls-panel">
-                                <div className="b2-calls-head">
-                                    <p className="b2-nav-summary-label">MATCH CALL · USO MENSAL</p>
-                                    <p className="b2-nav-summary-note">
+                            <div className="dex-calls-panel">
+                                <div className="dex-calls-head">
+                                    <p className="dex-nav-summary-label">MATCH CALL · USO MENSAL</p>
+                                    <p className="dex-nav-summary-note">
                                         {data.usage.length} contatos no recorte. A barra representa o uso; a seta, a
                                         variação em pontos percentuais.
                                     </p>
@@ -307,21 +304,21 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                         ) : null}
 
                         {tab === 'condition' ? (
-                            <div className="b2-condition-panel">
-                                <div className="b2-calls-head">
-                                    <p className="b2-nav-summary-label">CONDIÇÃO · TOP 10</p>
-                                    <p className="b2-nav-summary-note">
+                            <div className="dex-condition-panel">
+                                <div className="dex-calls-head">
+                                    <p className="dex-nav-summary-label">CONDIÇÃO · TOP 10</p>
+                                    <p className="dex-nav-summary-note">
                                         Quanto maior a barra, mais o Pokémon aparece no recorte selecionado.
                                     </p>
                                 </div>
-                                <ol className="b2-condition-list">
+                                <ol className="dex-condition-list">
                                     {data.usage.slice(0, 10).map((entry) => (
                                         <li key={entry.id}>
-                                            <span className="b2-condition-name">{entry.name}</span>
-                                            <span className="b2-condition-track" aria-hidden>
+                                            <span className="dex-condition-name">{entry.name}</span>
+                                            <span className="dex-condition-track" aria-hidden>
                                                 <span style={{ width: usageWidth(entry.usage) }} />
                                             </span>
-                                            <span className="b2-condition-value">{entry.usage.toFixed(2)}%</span>
+                                            <span className="dex-condition-value">{entry.usage.toFixed(2)}%</span>
                                         </li>
                                     ))}
                                 </ol>
@@ -329,21 +326,21 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                         ) : null}
 
                         {!selected ? (
-                            <div className="b2-nav-empty">
-                                <p className="b2-nav-summary-label">SEM DADOS</p>
+                            <div className="dex-nav-empty">
+                                <p className="dex-nav-summary-label">SEM DADOS</p>
                                 <p>Nenhum período competitivo. Importe um recorte mensal do Smogon para começar.</p>
                             </div>
                         ) : null}
                     </section>
 
-                    <aside className="b2-nav-side" aria-label="Filtros do PokéNav">
-                        <form id="b2-nav-form" onSubmit={submit} className="b2-nav-filters">
-                            <p className="b2-nav-side-title">ROTA</p>
+                    <aside className="dex-nav-side" aria-label="Filtros do PokéNav">
+                        <form id="dex-nav-form" onSubmit={submit} className="dex-nav-filters">
+                            <p className="dex-nav-side-title">ROTA</p>
                             {filterFields.map((field) => (
-                                <div key={field.id} className="b2-nav-field">
-                                    <label htmlFor={`b2-nav-${field.id}`}>{field.label}</label>
+                                <div key={field.id} className="dex-nav-field">
+                                    <label htmlFor={`dex-nav-${field.id}`}>{field.label}</label>
                                     <select
-                                        id={`b2-nav-${field.id}`}
+                                        id={`dex-nav-${field.id}`}
                                         value={field.value}
                                         onChange={(event) => field.set(event.target.value)}
                                     >
@@ -357,18 +354,18 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                                 </div>
                             ))}
 
-                            <div className="b2-nav-actions">
-                                <button type="submit" className="b2-nav-action">
-                                    <span className="b2-button-face b2-button-a">A</span>
+                            <div className="dex-nav-actions">
+                                <button type="submit" className="dex-nav-action">
+                                    <span className="dex-button-face dex-button-a">A</span>
                                     FILTRAR
                                 </button>
-                                <button type="button" className="b2-nav-action" onClick={clear}>
-                                    <span className="b2-button-face b2-button-b">B</span>
+                                <button type="button" className="dex-nav-action" onClick={clear}>
+                                    <span className="dex-button-face dex-button-b">B</span>
                                     LIMPAR
                                 </button>
                             </div>
 
-                            <p className="b2-nav-source">
+                            <p className="dex-nav-source">
                                 Fonte:{' '}
                                 {selected?.sourceUrl ? (
                                     <a href={selected.sourceUrl} target="_blank" rel="noreferrer">
@@ -381,8 +378,8 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                         </form>
 
                         {selected ? (
-                            <div className="b2-nav-route-card">
-                                <p className="b2-nav-side-title">DETALHES</p>
+                            <div className="dex-nav-route-card">
+                                <p className="dex-nav-side-title">DETALHES</p>
                                 <dl>
                                     <div>
                                         <dt>AMOSTRA</dt>
@@ -402,8 +399,8 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                                     </div>
                                 </dl>
                                 <Link
-                                    href={withB2Direction(`/competitivo/${selected.id}`)}
-                                    className="b2-action-button b2-action-small"
+                                    href={`/competitivo/${selected.id}`}
+                                    className="dex-action-button dex-action-small"
                                 >
                                     <ChevronIcon />
                                     ABRIR DETALHE
@@ -413,43 +410,25 @@ function PokenavContent({ data, filters }: { data: Data; filters: Filters }) {
                     </aside>
                 </div>
 
-                <p className="b2-nav-note">
+                <p className="dex-nav-note">
                     Dados públicos do Smogon, com amostra e corte em cada recorte. A barra de uso é uma leitura do
                     ranking, não uma previsão.
                 </p>
 
-                <div className="b2-nav-bottom">
-                    <button type="submit" form="b2-nav-form" className="b2-nav-bottom-action">
-                        <span className="b2-button-face b2-button-a">A</span> FILTRAR
+                <div className="dex-nav-bottom">
+                    <button type="submit" form="dex-nav-form" className="dex-nav-bottom-action">
+                        <span className="dex-button-face dex-button-a">A</span> FILTRAR
                     </button>
-                    <button type="button" className="b2-nav-bottom-action" onClick={clear}>
-                        <span className="b2-button-face b2-button-b">B</span> LIMPAR
+                    <button type="button" className="dex-nav-bottom-action" onClick={clear}>
+                        <span className="dex-button-face dex-button-b">B</span> LIMPAR
                     </button>
-                    <span className="b2-nav-bottom-brand">
+                    <span className="dex-nav-bottom-brand">
                         <ArrowLeftIcon /> POKéMON NAVIGATOR
                     </span>
                 </div>
 
-                <B2LegalStrip />
+                <PokedexLegalStrip />
             </div>
         </div>
-    );
-}
-
-export default function B2Competitive({
-    data,
-    filters,
-    chat = null,
-    authenticated = false,
-}: {
-    data: Data;
-    filters: Filters;
-    chat?: VisualChat | null;
-    authenticated?: boolean;
-}) {
-    return (
-        <B2Frame variant="nav" active="/competitivo" chat={chat} authenticated={authenticated}>
-            <PokenavContent data={data} filters={filters} />
-        </B2Frame>
     );
 }

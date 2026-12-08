@@ -1,6 +1,6 @@
 # Sprites da linha evolutiva
 
-Assets locais usados na home do Claudemon. Os mascotes são servidos localmente, sem hotlink. No site principal, os sprites de Pokémon por id (listas, fichas, times e chat) são carregados da PokéAPI em runtime, com fallback local em `/brand/placeholder.svg`. No preview das direções visuais, os exemplos vêm de `public/brand/preview/` (veja a seção no fim).
+Assets locais usados na home e nos exemplos do produto. Os mascotes são servidos localmente, sem hotlink. Os sprites por id usam primeiro a cópia local dos 50 primeiros Pokémon em `public/brand/preview/`; os demais ainda vêm da PokéAPI em runtime, com fallback local em `/brand/placeholder.svg`. O próximo passo recomendado é um cache local/proxy no backend para eliminar esse último hotlink.
 
 | Arquivo | Pokémon | Origem |
 | --- | --- | --- |
@@ -15,16 +15,16 @@ Fonte: repositório público [PokeAPI/sprites](https://github.com/PokeAPI/sprite
 
 Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Company, Creatures Inc. e Game Freak. O Claudemon é um projeto de fã independente, sem vínculo com os detentores da marca.
 
-## Preview das direções visuais
+## Sprites locais por id
 
-O preview das direções (`?direction=a|b|c` e `?direction=b2`) usa uma cópia local dos sprites da PokéAPI em `public/brand/preview/{id}.png`, para os primeiros 50 Pokémon exibidos nas listas. Nada é buscado de outro host em runtime nesse preview. A fonte é a mesma: [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
+A interface usa uma cópia local dos sprites da PokéAPI em `public/brand/preview/{id}.png` para os primeiros 50 Pokémon (listas, fichas, times e chat). A fonte é a mesma: [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
 
-No site principal, os sprites por id das listas continuam vindo da PokéAPI em runtime. O rollout de uma direção deve trocar isso por cache local ou proxy no backend.
+Para os demais ids, o sprite ainda é buscado da PokéAPI em runtime e cai no placeholder local se a rede falhar. O rollout deixou esse caminho explícito para que o próximo passo seja um proxy/cache no backend, sem mudar os componentes.
 
 ## Fontes
 
 As fontes Instrument Sans, Instrument Serif e Silkscreen são servidas localmente em `public/fonts/`, obtidas do [Bunny Fonts](https://fonts.bunny.net/) (espelho do Google Fonts). Instrument Sans e Instrument Serif são licenciadas sob a SIL Open Font License; Silkscreen também é OFL.
 
-### VT323 (direção B2)
+### VT323
 
 A VT323 é servida localmente em `public/fonts/vt323-400.woff2` e `public/fonts/vt323-400-latin-ext.woff2`, obtida do [Google Fonts](https://fonts.google.com/specimen/VT323) e licenciada sob a SIL Open Font License.

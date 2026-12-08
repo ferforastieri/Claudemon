@@ -1,7 +1,7 @@
-import { usePage, useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import type { VisualChat } from './DirectionSidebar';
+import type { ChatData } from './types';
 
 const DRAFT_KEY = 'claudemon:guest-note';
 
@@ -29,10 +29,10 @@ export function clearDraft() {
     }
 }
 
-export function useDirectChat(chat: VisualChat | null, authenticated: boolean, direction = '') {
+export function useDirectChat(chat: ChatData | null, authenticated: boolean) {
     const page = usePage();
     const chatError = typeof page.props.chat_error === 'string' ? page.props.chat_error : null;
-    const form = useForm({ message: '', direction });
+    const form = useForm({ message: '' });
     const [guestNotice, setGuestNotice] = useState<string | null>(null);
     const [lastMessage, setLastMessage] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
@@ -58,12 +58,12 @@ export function useDirectChat(chat: VisualChat | null, authenticated: boolean, d
     }, [authenticated]);
 
     useEffect(() => {
-        if (!logRef.current) {
+        if (!logRef.current || (!hasMessages && !guestNotice && !form.processing)) {
             return;
         }
 
         logRef.current.scrollTop = logRef.current.scrollHeight;
-    }, [messages.length, form.processing, guestNotice]);
+    }, [messages.length, form.processing, guestNotice, hasMessages]);
 
     function send(text: string) {
         const message = text.trim();

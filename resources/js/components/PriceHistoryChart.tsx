@@ -34,12 +34,12 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
     const coordinates = points.map((point, index) => `${x(index)},${y(point.amount)}`).join(' ');
     const first = points[0];
     const last = points[points.length - 1];
-    const stroke = currency === 'USD' ? '#1E1611' : '#B11226';
+    const stroke = currency === 'USD' ? '#17324a' : '#8e1f2f';
 
     return (
-        <figure className="paper-sheet p-4 sm:p-5">
-            <figcaption className="font-display text-2xl leading-none">{title}</figcaption>
-            <p className="t-label mt-2 text-[0.56rem]">
+        <figure className="dex-panel">
+            <figcaption className="dex-section-title">{title}</figcaption>
+            <p className="dex-meta" style={{ marginTop: 4 }}>
                 {formatDate(first.observedOn)} a {formatDate(last.observedOn)} · último{' '}
                 {formatMoney(last.amount, currency)}
             </p>
@@ -59,16 +59,16 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
                         x2={WIDTH - PADDING}
                         y1={PADDING + chartHeight * ratio}
                         y2={PADDING + chartHeight * ratio}
-                        stroke="rgba(91,74,58,0.25)"
+                        stroke="rgba(62,115,101,0.35)"
                         strokeWidth="1"
                         strokeDasharray={ratio === 0 || ratio === 1 ? undefined : '3 4'}
                     />
                 ))}
 
-                <text x={PADDING} y={PADDING - 10} fill="#5B4A3A" fontFamily="monospace" fontSize="11">
+                <text x={PADDING} y={PADDING - 10} fill="#40584c" fontFamily="monospace" fontSize="11">
                     {formatMoney(max, currency)}
                 </text>
-                <text x={PADDING} y={HEIGHT - PADDING + 20} fill="#5B4A3A" fontFamily="monospace" fontSize="11">
+                <text x={PADDING} y={HEIGHT - PADDING + 20} fill="#40584c" fontFamily="monospace" fontSize="11">
                     {formatMoney(min, currency)}
                 </text>
 
@@ -90,18 +90,16 @@ export default function PriceHistoryChart({ title, currency, points }: Props) {
                         cy={y(point.amount)}
                         r="3.5"
                         fill={stroke}
-                        stroke="#FAF1DD"
+                        stroke="#fffdf1"
                         strokeWidth="2"
                     />
                 ))}
             </svg>
 
-            <details className="mt-2 border-t border-rule pt-2 text-sm">
-                <summary className="cursor-pointer font-semibold text-ink underline decoration-combusken underline-offset-4">
-                    Ver dados em tabela
-                </summary>
+            <details className="mt-2 border-t border-rule pt-2">
+                <summary className="dex-link cursor-pointer">Ver dados em tabela</summary>
                 <div className="mt-2 overflow-x-auto">
-                    <table className="ledger text-xs">
+                    <table className="ledger">
                         <caption className="sr-only">Histórico de preço em {currency}</caption>
                         <thead>
                             <tr>

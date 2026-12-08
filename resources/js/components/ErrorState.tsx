@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
 
+import { PokedexMenuButton } from './pokedex/PokedexChrome';
+
 interface Props {
     status?: number;
     title: string;
@@ -8,19 +10,33 @@ interface Props {
 
 export default function ErrorState({ status, title, description }: Props) {
     return (
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
-            <div className="grid gap-6 sm:grid-cols-[7rem_1fr] sm:items-start">
-                <div className="stamp w-fit px-4 py-3 text-xl">{status ?? 404}</div>
-                <div>
-                    <h1 className="font-display text-4xl leading-none sm:text-6xl">{title}</h1>
-                    {description ? (
-                        <p className="mt-4 max-w-xl text-sm leading-6 text-ink-soft">{description}</p>
-                    ) : null}
-                    <Link href="/" className="btn btn-primary mt-6">
-                        Voltar ao caderno
-                    </Link>
+        <div className="dex-content-scroll">
+            <div className="dex-page">
+                <div className="dex-panel" style={{ marginTop: 24 }}>
+                    <div className="dex-spread" style={{ marginBottom: 10 }}>
+                        <PokedexMenuButton />
+                        <span className="dex-meta">ARQUIVO · ERRO</span>
+                    </div>
+                    <div className="dex-hero-line">
+                        <span className="dex-title-plaque">{status ?? 404}</span>
+                        <div>
+                            <h1 className="dex-section-title" style={{ fontSize: 18 }}>
+                                {title}
+                            </h1>
+                            {description ? <p className="dex-section-sub">{description}</p> : null}
+                        </div>
+                    </div>
+                    <div className="dex-inline" style={{ marginTop: 14 }}>
+                        <Link href="/" className="dex-btn dex-btn-a">
+                            <span className="dex-face">A</span>
+                            VOLTAR AO INÍCIO
+                        </Link>
+                        <Link href="/pokedex" className="dex-btn">
+                            ABRIR POKÉDEX
+                        </Link>
+                    </div>
                 </div>
             </div>
-        </main>
+        </div>
     );
 }

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import AppLayout from '../../components/AppLayout';
+import { PokedexBack, PokedexPage } from '../../components/pokedex/PokedexChrome';
 import PriceHistoryChart from '../../components/PriceHistoryChart';
 import TradingCardTile from '../../components/TradingCardTile';
 import TypeBadge from '../../components/TypeBadge';
@@ -30,126 +31,126 @@ export default function CardsShow({ card }: Props) {
 
     return (
         <AppLayout active="/cartas">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href="/cartas" className="link text-sm font-semibold">
-                    ← Voltar ao catálogo
-                </Link>
+            <PokedexPage
+                title="FICHA DE CARTA"
+                kicker="ÁLBUM DE CARTAS · PREÇOS DE REFERÊNCIA"
+                meta={card.rarity ?? 'CARTA'}
+            >
+                <PokedexBack href="/cartas">Voltar ao catálogo</PokedexBack>
 
-                <div className="mt-5 grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
-                    <figure className="specimen relative min-w-0 self-start p-4 pb-3">
-                        <span aria-hidden className="tape -top-3 left-1/2 -translate-x-1/2 rotate-2" />
-                        <div className="flex items-center justify-between gap-3">
-                            <p className="t-label text-[0.6rem]">{card.localId ? `#${card.localId}` : card.setId}</p>
-                            <span className="stamp">{card.rarity ?? 'carta'}</span>
-                        </div>
-                        <div className="mt-3 bg-paper-deep p-3">
-                            {card.image ? (
-                                <img src={card.image} alt={card.name} className="w-full max-w-full object-contain" />
-                            ) : (
-                                <div className="grid aspect-[63/88] w-full place-items-center border border-dashed border-ink/25">
-                                    <span className="t-label text-[0.58rem]">sem imagem</span>
-                                </div>
-                            )}
-                        </div>
-                        <figcaption className="t-label mt-2 flex justify-between text-[0.55rem]">
-                            <span>{card.setName}</span>
-                            <span>{releaseDate ?? 'sem data'}</span>
-                        </figcaption>
-                    </figure>
+                <div className="dex-card-hero">
+                    <div>
+                        <figure className="dex-panel dex-card-figure">
+                            <div className="dex-spread">
+                                <span className="dex-meta">{card.localId ? `#${card.localId}` : card.setId}</span>
+                                <span className="dex-chip">{card.rarity ?? 'CARTA'}</span>
+                            </div>
+                            <div style={{ marginTop: 8 }}>
+                                {card.image ? (
+                                    <img src={card.image} alt={card.name} />
+                                ) : (
+                                    <div
+                                        style={{
+                                            display: 'grid',
+                                            placeItems: 'center',
+                                            aspectRatio: '63 / 88',
+                                            border: '2px dashed #7a8d7f',
+                                            borderRadius: 7,
+                                            color: '#40584c',
+                                        }}
+                                    >
+                                        SEM IMAGEM
+                                    </div>
+                                )}
+                            </div>
+                            <figcaption className="dex-meta" style={{ marginTop: 6 }}>
+                                {card.setName} · {releaseDate ?? 'SEM DATA'}
+                            </figcaption>
+                        </figure>
+                        <p className="dex-meta" style={{ marginTop: 8 }}>
+                            PREÇOS EM USD E EUR · SEM FRETE OU IMPOSTOS
+                        </p>
+                    </div>
 
-                    <article>
-                        <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl">{card.name}</h1>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <article className="dex-panel">
+                        <h1 className="dex-section-title" style={{ fontSize: 18 }}>
+                            {card.name}
+                        </h1>
+                        <div className="dex-inline" style={{ marginTop: 6 }}>
                             {card.types.map((type) => (
                                 <TypeBadge key={type} type={type} />
                             ))}
                         </div>
 
-                        <table className="mt-6 w-full max-w-xl border-collapse text-sm">
-                            <caption className="sr-only">Ficha técnica de {card.name}</caption>
-                            <tbody>
-                                {[
-                                    ['Coleção', card.setName],
-                                    ['Raridade', card.rarity ?? '—'],
-                                    ['Categoria', card.category ? titleCase(card.category) : '—'],
-                                    ['HP', card.hp ?? '—'],
-                                    ['Número', card.localId ?? '—'],
-                                ].map(([label, value]) => (
-                                    <tr key={label} className="border-b border-rule">
-                                        <th
-                                            scope="row"
-                                            className="w-40 py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                        >
-                                            {label}
-                                        </th>
-                                        <td className="py-2 text-right font-mono tabular-nums">{value}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                        <dl className="dex-dl" style={{ marginTop: 12 }}>
+                            {[
+                                ['COLEÇÃO', card.setName],
+                                ['RARIDADE', card.rarity ?? '—'],
+                                ['CATEGORIA', card.category ? titleCase(card.category) : '—'],
+                                ['HP', card.hp ?? '—'],
+                                ['NÚMERO', card.localId ?? '—'],
+                            ].map(([label, value]) => (
+                                <div key={label} style={{ display: 'contents' }}>
+                                    <dt>{label}</dt>
+                                    <dd>{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
 
-                        <h2 className="font-display mt-7 text-3xl leading-none">Preços por variante</h2>
+                        <h2 className="dex-section-title" style={{ marginTop: 14 }}>
+                            PREÇOS POR VARIANTE
+                        </h2>
                         {hasPrices ? (
-                            <div className="mt-2 border-t-2 border-ink">
-                                <table className="ledger">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Variante</th>
-                                            <th scope="col">Fonte</th>
-                                            <th scope="col" className="text-right">
-                                                Valor
-                                            </th>
-                                            <th scope="col" className="text-right">
-                                                Coleta
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {card.variants.flatMap((variant) =>
-                                            variant.prices.length > 0
-                                                ? variant.prices.map((price) => (
-                                                      <tr key={`${variant.key}-${price.source}-${price.currency}`}>
-                                                          <td>{variantLabel(variant)}</td>
-                                                          <td className="font-mono text-[0.7rem]">
-                                                              {sourceLabel(price.source)} · {price.currency}
-                                                          </td>
-                                                          <td className="num font-semibold">
-                                                              {formatMoney(
-                                                                  price.amount,
-                                                                  price.currency as 'USD' | 'EUR',
-                                                              )}
-                                                          </td>
-                                                          <td className="num text-ink-soft">
-                                                              {formatDate(price.observedOn)}
-                                                          </td>
-                                                      </tr>
-                                                  ))
-                                                : [
-                                                      <tr key={`${variant.key}-empty`}>
-                                                          <td>{variantLabel(variant)}</td>
-                                                          <td colSpan={3} className="text-ink-faint">
-                                                              sem preço de mercado
-                                                          </td>
-                                                      </tr>,
-                                                  ],
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
+                            <ul className="dex-price-list" style={{ marginTop: 6 }}>
+                                {card.variants.flatMap((variant) =>
+                                    variant.prices.length > 0
+                                        ? variant.prices.map((price) => (
+                                              <li key={`${variant.key}-${price.source}-${price.currency}`}>
+                                                  <div className="dex-price-row">
+                                                      <span>{variantLabel(variant)}</span>
+                                                      <strong>
+                                                          {formatMoney(price.amount, price.currency as 'USD' | 'EUR')}
+                                                      </strong>
+                                                      <span className="dex-meta">
+                                                          {sourceLabel(price.source)} · {price.currency} ·{' '}
+                                                          {formatDate(price.observedOn)}
+                                                      </span>
+                                                  </div>
+                                              </li>
+                                          ))
+                                        : [
+                                              <li key={`${variant.key}-empty`}>
+                                                  <div className="dex-price-row">
+                                                      <span>{variantLabel(variant)}</span>
+                                                      <span className="dex-meta">SEM PREÇO DE MERCADO</span>
+                                                  </div>
+                                              </li>,
+                                          ],
+                                )}
+                            </ul>
                         ) : (
-                            <p className="note mt-3">Esta carta não tem preço de mercado disponível.</p>
+                            <p className="dex-note">Esta carta não tem preço de mercado disponível.</p>
                         )}
+
+                        <div className="dex-inline" style={{ marginTop: 14 }}>
+                            <Link href="/cartas" className="dex-btn dex-btn-a">
+                                <span className="dex-face">A</span>
+                                VOLTAR AO CATÁLOGO
+                            </Link>
+                            <Link href="/buscar" className="dex-btn">
+                                BUSCAR CARTA
+                            </Link>
+                        </div>
                     </article>
                 </div>
 
-                <section className="mt-10">
-                    <h2 className="font-display text-3xl leading-none">Histórico de preços</h2>
-                    <p className="mt-1 text-sm text-ink-soft">
+                <section style={{ marginTop: 14 }}>
+                    <h2 className="dex-section-title">HISTÓRICO DE PREÇOS</h2>
+                    <p className="dex-section-sub">
                         Maior valor por dia entre as variantes, a partir dos snapshots sincronizados.
                     </p>
-
                     {hasHistory ? (
-                        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                        <div className="dex-grid dex-grid-2" style={{ marginTop: 8 }}>
                             {card.usdHistory.length > 0 ? (
                                 <PriceHistoryChart title="TCGplayer · USD" currency="USD" points={card.usdHistory} />
                             ) : null}
@@ -158,21 +159,21 @@ export default function CardsShow({ card }: Props) {
                             ) : null}
                         </div>
                     ) : (
-                        <p className="note mt-3">Sem histórico de preços para esta carta.</p>
+                        <p className="dex-note">Sem histórico de preços para esta carta.</p>
                     )}
                 </section>
 
                 {card.related.length > 0 ? (
-                    <section className="mt-10 border-t-2 border-ink pt-5">
-                        <h2 className="font-display text-3xl leading-none">Outras cartas de {card.setName}</h2>
-                        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                    <section style={{ marginTop: 14 }}>
+                        <h2 className="dex-section-title">OUTRAS CARTAS DE {card.setName.toUpperCase()}</h2>
+                        <div className="dex-grid dex-grid-3" style={{ marginTop: 8 }}>
                             {card.related.map((related) => (
                                 <TradingCardTile key={related.id} card={related} />
                             ))}
                         </div>
                     </section>
                 ) : null}
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

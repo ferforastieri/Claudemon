@@ -159,9 +159,9 @@ export function MailIcon(props: IconProps) {
 }
 
 export function AButton({ label = 'A' }: { label?: string }) {
-    return <span className="b2-a-button">{label}</span>;
+    return <span className="dex-a-button">{label}</span>;
 }
 
 export function BButton({ label = 'B' }: { label?: string }) {
-    return <span className="b2-b-button">{label}</span>;
+    return <span className="dex-b-button">{label}</span>;
 }

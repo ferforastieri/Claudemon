@@ -1,7 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import AppLayout from '../../../components/AppLayout';
+import { PokedexBack, PokedexPage } from '../../../components/pokedex/PokedexChrome';
 import StatusBanner from '../../../components/StatusBanner';
 import { formatDate, plainText } from '../../../lib/pokemon';
 import { useStatus } from '../../../lib/inertia';
@@ -64,10 +65,8 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
 
     return (
         <AppLayout>
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href="/admin/noticias" className="link text-sm font-semibold">
-                    ← Voltar ao livro de registro
-                </Link>
+            <PokedexPage title="REVISÃO DE NOTÍCIA" kicker="MODERAÇÃO · FONTE E HISTÓRICO" meta="ADMIN">
+                <PokedexBack href="/admin/noticias">Voltar ao livro de registro</PokedexBack>
 
                 <div className="mt-4">
                     <StatusBanner message={status} />
@@ -75,11 +74,11 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
 
                 <div className="mt-5 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     <article className="paper-sheet p-5 sm:p-7">
-                        <p className="t-label text-[0.58rem]">
+                        <p className="dex-meta">
                             {article.status} · {source.name} · {formatDate(article.published_at)}
                             {article.author ? ` · ${article.author}` : ''}
                         </p>
-                        <h1 className="font-display mt-2 text-4xl leading-[0.95] sm:text-5xl">{article.title}</h1>
+                        <h1 className="dex-section-title mt-2 text-4xl leading-[0.95] sm:text-5xl">{article.title}</h1>
                         <a
                             href={article.url}
                             target="_blank"
@@ -98,7 +97,7 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                         ) : null}
 
                         {plainText(article.summary) ? (
-                            <p className="mt-5 font-display text-xl leading-8 text-ink-soft">
+                            <p className="mt-5 dex-section-title text-xl leading-8 text-ink-soft">
                                 {plainText(article.summary)}
                             </p>
                         ) : null}
@@ -117,11 +116,11 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                         {article.status === 'draft' ? (
                             <div className="space-y-4">
                                 <form onSubmit={submitPublish} className="paper-sheet p-4">
-                                    <h2 className="font-display text-2xl leading-none">Publicar</h2>
+                                    <h2 className="dex-section-title text-2xl leading-none">Publicar</h2>
                                     <p className="mt-1 text-xs text-ink-soft">
                                         A matéria passa a aparecer no portal público.
                                     </p>
-                                    <label htmlFor="publish-note" className="t-label mt-3 block text-[0.55rem]">
+                                    <label htmlFor="publish-note" className="dex-meta">
                                         Nota de revisão (opcional)
                                     </label>
                                     <textarea
@@ -144,11 +143,11 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                                 </form>
 
                                 <form onSubmit={submitReject} className="paper-sheet p-4">
-                                    <h2 className="font-display text-2xl leading-none text-margin">Rejeitar</h2>
+                                    <h2 className="dex-section-title text-2xl leading-none text-margin">Rejeitar</h2>
                                     <p className="mt-1 text-xs text-ink-soft">
                                         A matéria não será publicada. Explique o motivo.
                                     </p>
-                                    <label htmlFor="reject-note" className="t-label mt-3 block text-[0.55rem]">
+                                    <label htmlFor="reject-note" className="dex-meta">
                                         Motivo da rejeição
                                     </label>
                                     <textarea
@@ -174,7 +173,7 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                         ) : null}
 
                         <section className="mt-6">
-                            <h2 className="font-display text-2xl leading-none">Histórico de revisão</h2>
+                            <h2 className="dex-section-title text-2xl leading-none">Histórico de revisão</h2>
                             {reviews.length > 0 ? (
                                 <div className="mt-2 border-t border-rule">
                                     {reviews.map((review, index) => (
@@ -182,7 +181,7 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                                             key={`${review.createdAt}-${index}`}
                                             className="border-b border-rule py-2 text-sm"
                                         >
-                                            <p className="t-label text-[0.52rem]">
+                                            <p className="dex-meta">
                                                 {review.decision} · {review.reviewerName} ·{' '}
                                                 {formatDate(review.createdAt)}
                                             </p>
@@ -196,7 +195,7 @@ export default function AdminNewsShow({ article, source, reviews }: Props) {
                         </section>
                     </aside>
                 </div>
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

@@ -16,7 +16,7 @@ export default function Error({ error }: Props) {
                 title={error.status === 404 ? 'Página não encontrada' : 'Algo saiu do previsto'}
                 description={
                     error.status === 404
-                        ? 'O endereço não existe neste caderno. Confira o link ou volte ao início.'
+                        ? 'O endereço não existe neste arquivo. Confira o link ou volte ao início.'
                         : error.message
                 }
             />

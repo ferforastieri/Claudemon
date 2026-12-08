@@ -2,6 +2,7 @@ import { Form, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import AppLayout from '../../../components/AppLayout';
+import { PokedexPage } from '../../../components/pokedex/PokedexChrome';
 import FormField from '../../../components/FormField';
 import StatusBanner from '../../../components/StatusBanner';
 import { formatDate, plainText } from '../../../lib/pokemon';
@@ -97,21 +98,13 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
 
     return (
         <AppLayout>
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <header className="border-b-2 border-ink pb-5">
-                    <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl">Livro de registro</h1>
-                    <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
-                        Ingestão e moderação de notícias. Artigos novos entram como rascunho; só o que for publicado
-                        aparece no portal público.
-                    </p>
-                </header>
-
+            <PokedexPage title="ADMIN · NOTÍCIAS" kicker="INGESTÃO E MODERAÇÃO · RASCUNHOS" meta="ADMIN">
                 <div className="mt-4">
                     <StatusBanner message={status} />
                 </div>
 
                 <section className="mt-6">
-                    <h2 className="font-display text-3xl leading-none">Fontes monitoradas</h2>
+                    <h2 className="dex-section-title text-3xl leading-none">Fontes monitoradas</h2>
                     <p className="mt-1 text-sm text-ink-soft">Feeds RSS/Atom e saúde da última execução.</p>
 
                     {sources.length > 0 ? (
@@ -132,11 +125,11 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                                                 {source.feed_url}
                                             </a>
                                             <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-                                                <dt className="t-label text-[0.55rem]">Última execução</dt>
+                                                <dt className="dex-meta">Última execução</dt>
                                                 <dd className="text-ink-soft">
                                                     {lastRun ? formatDate(lastRun.started_at) : 'Nunca'}
                                                 </dd>
-                                                <dt className="t-label text-[0.55rem]">Resultado</dt>
+                                                <dt className="dex-meta">Resultado</dt>
                                                 <dd>
                                                     <SourceRunStatus run={lastRun} />
                                                 </dd>
@@ -248,7 +241,7 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                 </section>
 
                 <section className="mt-8">
-                    <h2 className="font-display text-3xl leading-none">Rascunhos para revisão</h2>
+                    <h2 className="dex-section-title text-3xl leading-none">Rascunhos para revisão</h2>
                     {drafts.length > 0 ? (
                         <div className="mt-2 border-t border-rule">
                             {drafts.map((article) => (
@@ -257,11 +250,11 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                                     href={`/admin/noticias/${article.id}`}
                                     className="block border-b border-rule py-3 hover:bg-torchic-soft/25"
                                 >
-                                    <p className="t-label text-[0.55rem]">
+                                    <p className="dex-meta">
                                         {article.sourceName} · {formatDate(article.publishedAt)} ·{' '}
                                         <span className={statusTone(article.status)}>{article.status}</span>
                                     </p>
-                                    <h3 className="font-display mt-1 text-2xl leading-none">{article.title}</h3>
+                                    <h3 className="dex-section-title mt-1 text-2xl leading-none">{article.title}</h3>
                                     {plainText(article.summary) ? (
                                         <p className="mt-1 line-clamp-2 text-sm text-ink-soft">
                                             {plainText(article.summary)}
@@ -276,7 +269,7 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                 </section>
 
                 <section className="mt-8">
-                    <h2 className="font-display text-3xl leading-none">Revisões recentes</h2>
+                    <h2 className="dex-section-title text-3xl leading-none">Revisões recentes</h2>
                     {recent.length > 0 ? (
                         <div className="mt-2 border-t border-rule">
                             {recent.map((article) => (
@@ -298,7 +291,7 @@ export default function AdminNewsIndex({ sources, drafts, recent, runs }: Props)
                         <p className="mt-3 text-sm text-ink-faint">Nenhuma revisão recente.</p>
                     )}
                 </section>
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

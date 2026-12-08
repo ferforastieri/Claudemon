@@ -1,7 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import { PokedexBack, PokedexPage } from '../../components/pokedex/PokedexChrome';
 import PokemonSprite from '../../components/PokemonSprite';
 import { useStatus } from '../../lib/inertia';
 import { titleCase } from '../../lib/pokemon';
@@ -108,51 +109,48 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
 
     return (
         <AppLayout active="/times">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href="/times" className="link text-sm font-semibold">
-                    ← Voltar para as fichas
-                </Link>
+            <PokedexPage
+                title={team ? 'EDITAR TIME' : 'NOVO TIME'}
+                kicker="FICHA DE TIME · MOVES, EVS E IVS"
+                meta={team?.format ?? 'NOVO'}
+            >
+                <PokedexBack href="/times">Voltar para as fichas</PokedexBack>
 
-                <header className="mt-4 border-b-2 border-ink pb-5">
-                    <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl">
-                        {team ? team.name : 'Nova ficha de time'}
-                    </h1>
-                    <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
-                        Até seis Pokémon, quatro moves por slot e 508 EVs no total por Pokémon. O formato define os
-                        limites e banimentos.
-                    </p>
-                </header>
+                <p className="dex-section-sub" style={{ margin: '0 0 10px' }}>
+                    Até seis Pokémon, quatro moves por slot e 508 EVs no total por Pokémon. O formato define os limites
+                    e banimentos.
+                </p>
 
                 {status ? <p className="note mt-4 text-sm">{status}</p> : null}
                 {Object.keys(errors).length > 0 ? (
-                    <p role="alert" className="note mt-4 border-margin bg-margin/5 text-sm text-margin">
+                    <p role="alert" className="note mt-4 border-margin bg-margin/5 text-sm dex-error">
                         Revise os campos destacados antes de salvar.
                     </p>
                 ) : null}
 
                 <form onSubmit={submit} className="mt-5 space-y-5">
-                    <section className="paper-sheet p-4 sm:p-5">
-                        <h2 className="font-display text-2xl leading-none">Identificação</h2>
+                    <section className="dex-panel">
+                        <h2 className="dex-section-title text-2xl leading-none">Identificação</h2>
                         <div className="mt-3 grid gap-4 sm:grid-cols-2">
                             <label className="block">
-                                <span className="t-label text-[0.6rem]">Nome do time</span>
+                                <span className="dex-meta">Nome do time</span>
                                 <input
                                     value={form.data.name}
                                     onChange={(event) => form.setData('name', event.target.value)}
-                                    className="field mt-1"
+                                    className="dex-input mt-1"
                                     placeholder="Meu time"
                                     required
                                 />
                                 {errors.name ? (
-                                    <span className="mt-1 block text-xs text-margin">{errors.name}</span>
+                                    <span className="mt-1 block text-xs dex-error">{errors.name}</span>
                                 ) : null}
                             </label>
                             <label className="block">
-                                <span className="t-label text-[0.6rem]">Formato</span>
+                                <span className="dex-meta">Formato</span>
                                 <select
                                     value={form.data.format}
                                     onChange={(event) => form.setData('format', event.target.value)}
-                                    className="field mt-1"
+                                    className="dex-input mt-1"
                                     required
                                 >
                                     <option value="">Selecione</option>
@@ -163,7 +161,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                     ))}
                                 </select>
                                 {errors.format ? (
-                                    <span className="mt-1 block text-xs text-margin">{errors.format}</span>
+                                    <span className="mt-1 block text-xs dex-error">{errors.format}</span>
                                 ) : null}
                             </label>
                         </div>
@@ -174,7 +172,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                             const sprite = spriteFor(slot.species);
 
                             return (
-                                <section key={index} className="paper-sheet p-4 sm:p-5">
+                                <section key={index} className="dex-panel">
                                     <div className="flex items-start justify-between gap-3 border-b border-rule pb-3">
                                         <div className="flex items-center gap-3">
                                             <PokemonSprite
@@ -184,8 +182,8 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                                 imageClassName="h-11 w-11"
                                             />
                                             <div>
-                                                <p className="t-label text-[0.55rem]">Slot {index + 1}</p>
-                                                <h2 className="font-display text-2xl leading-none">
+                                                <p className="dex-meta">Slot {index + 1}</p>
+                                                <h2 className="dex-section-title text-2xl leading-none">
                                                     {slot.species ? titleCase(slot.species) : 'Espécime vazio'}
                                                 </h2>
                                             </div>
@@ -199,7 +197,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                                         form.data.slots.filter((_, current) => current !== index),
                                                     )
                                                 }
-                                                className="btn btn-danger px-2 text-xs"
+                                                className="dex-btn dex-btn-danger px-2 text-xs"
                                             >
                                                 Remover
                                             </button>
@@ -208,62 +206,62 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
 
                                     <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                         <label className="block">
-                                            <span className="t-label text-[0.55rem]">Pokémon</span>
+                                            <span className="dex-meta">Pokémon</span>
                                             <input
                                                 list="pokemon-options"
                                                 value={slot.species}
                                                 onChange={(event) => patchSlot(index, { species: event.target.value })}
-                                                className="field mt-1 text-sm"
+                                                className="dex-input mt-1 text-sm"
                                                 placeholder="pikachu"
                                                 required
                                             />
                                             {errors[`slots.${index}.species`] ? (
-                                                <span className="mt-1 block text-xs text-margin">
+                                                <span className="mt-1 block text-xs dex-error">
                                                     {errors[`slots.${index}.species`]}
                                                 </span>
                                             ) : null}
                                         </label>
                                         <label className="block">
-                                            <span className="t-label text-[0.55rem]">Habilidade</span>
+                                            <span className="dex-meta">Habilidade</span>
                                             <input
                                                 list="ability-options"
                                                 value={slot.ability}
                                                 onChange={(event) => patchSlot(index, { ability: event.target.value })}
-                                                className="field mt-1 text-sm"
+                                                className="dex-input mt-1 text-sm"
                                                 required
                                             />
                                             {errors[`slots.${index}.ability`] ? (
-                                                <span className="mt-1 block text-xs text-margin">
+                                                <span className="mt-1 block text-xs dex-error">
                                                     {errors[`slots.${index}.ability`]}
                                                 </span>
                                             ) : null}
                                         </label>
                                         <label className="block">
-                                            <span className="t-label text-[0.55rem]">Item</span>
+                                            <span className="dex-meta">Item</span>
                                             <input
                                                 list="item-options"
                                                 value={slot.item}
                                                 onChange={(event) => patchSlot(index, { item: event.target.value })}
-                                                className="field mt-1 text-sm"
+                                                className="dex-input mt-1 text-sm"
                                                 required
                                             />
                                             {errors[`slots.${index}.item`] ? (
-                                                <span className="mt-1 block text-xs text-margin">
+                                                <span className="mt-1 block text-xs dex-error">
                                                     {errors[`slots.${index}.item`]}
                                                 </span>
                                             ) : null}
                                         </label>
                                         <label className="block">
-                                            <span className="t-label text-[0.55rem]">Natureza</span>
+                                            <span className="dex-meta">Natureza</span>
                                             <input
                                                 list="nature-options"
                                                 value={slot.nature}
                                                 onChange={(event) => patchSlot(index, { nature: event.target.value })}
-                                                className="field mt-1 text-sm"
+                                                className="dex-input mt-1 text-sm"
                                                 required
                                             />
                                             {errors[`slots.${index}.nature`] ? (
-                                                <span className="mt-1 block text-xs text-margin">
+                                                <span className="mt-1 block text-xs dex-error">
                                                     {errors[`slots.${index}.nature`]}
                                                 </span>
                                             ) : null}
@@ -271,7 +269,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                     </div>
 
                                     <div className="mt-3">
-                                        <p className="t-label text-[0.55rem]">Moves (até 4)</p>
+                                        <p className="dex-meta">Moves (até 4)</p>
                                         <div className="mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                                             {[0, 1, 2, 3].map((move) => (
                                                 <input
@@ -279,13 +277,13 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                                     list="move-options"
                                                     value={slot.moves[move] ?? ''}
                                                     onChange={(event) => patchMove(index, move, event.target.value)}
-                                                    className="field text-sm"
+                                                    className="dex-input text-sm"
                                                     placeholder={move === 0 ? 'Move obrigatório' : 'Opcional'}
                                                 />
                                             ))}
                                         </div>
                                         {errors[`slots.${index}.moves`] ? (
-                                            <span className="mt-1 block text-xs text-margin">
+                                            <span className="mt-1 block text-xs dex-error">
                                                 {errors[`slots.${index}.moves`]}
                                             </span>
                                         ) : null}
@@ -293,11 +291,11 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
 
                                     <div className="mt-3 grid gap-4 lg:grid-cols-2">
                                         <div>
-                                            <p className="t-label text-[0.55rem]">EVs (0–252, total 508)</p>
+                                            <p className="dex-meta">EVs (0–252, total 508)</p>
                                             <div className="mt-1 grid grid-cols-3 gap-2">
                                                 {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
                                                     <label key={stat} className="block">
-                                                        <span className="font-mono text-[0.55rem] uppercase text-ink-soft">
+                                                        <span className="font-mono text-[0.55rem] uppercase ">
                                                             {stat}
                                                         </span>
                                                         <input
@@ -308,23 +306,23 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                                             onChange={(event) =>
                                                                 patchEv(index, stat, Number(event.target.value) || 0)
                                                             }
-                                                            className="field mt-0.5 text-sm"
+                                                            className="dex-input mt-0.5 text-sm"
                                                         />
                                                     </label>
                                                 ))}
                                             </div>
                                             {errors[`slots.${index}.evs`] ? (
-                                                <span className="mt-1 block text-xs text-margin">
+                                                <span className="mt-1 block text-xs dex-error">
                                                     {errors[`slots.${index}.evs`]}
                                                 </span>
                                             ) : null}
                                         </div>
                                         <div>
-                                            <p className="t-label text-[0.55rem]">IVs (0–31)</p>
+                                            <p className="dex-meta">IVs (0–31)</p>
                                             <div className="mt-1 grid grid-cols-3 gap-2">
                                                 {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
                                                     <label key={stat} className="block">
-                                                        <span className="font-mono text-[0.55rem] uppercase text-ink-soft">
+                                                        <span className="font-mono text-[0.55rem] uppercase ">
                                                             {stat}
                                                         </span>
                                                         <input
@@ -335,7 +333,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                                                             onChange={(event) =>
                                                                 patchIv(index, stat, Number(event.target.value) || 0)
                                                             }
-                                                            className="field mt-0.5 text-sm"
+                                                            className="dex-input mt-0.5 text-sm"
                                                         />
                                                     </label>
                                                 ))}
@@ -352,11 +350,11 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                             type="button"
                             onClick={() => form.setData('slots', [...form.data.slots, blankSlot()])}
                             disabled={form.data.slots.length >= 6}
-                            className="btn"
+                            className="dex-btn"
                         >
                             Adicionar Pokémon
                         </button>
-                        <button type="submit" disabled={form.processing} className="btn btn-primary">
+                        <button type="submit" disabled={form.processing} className="dex-btn dex-btn-a">
                             {form.processing ? 'Salvando...' : team ? 'Salvar alterações' : 'Criar time'}
                         </button>
                     </div>
@@ -387,7 +385,7 @@ export default function TeamForm({ options, team }: { options: Options; team: Te
                         <option key={nature} value={nature} />
                     ))}
                 </datalist>
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }
