@@ -1,6 +1,8 @@
 import { Form, Link } from '@inertiajs/react';
 
 import AppLayout from '../../components/AppLayout';
+import PokedexSprite from '../../components/pokedex/PokedexSprite';
+import { PokedexBack, PokedexPage } from '../../components/pokedex/PokedexChrome';
 import StatusBanner from '../../components/StatusBanner';
 import TeamSlots from '../../components/TeamSlots';
 import { useStatus } from '../../lib/inertia';
@@ -19,55 +21,60 @@ export default function TeamsShow({ team }: { team: Team }) {
 
     return (
         <AppLayout active="/times">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href="/times" className="link text-sm font-semibold">
-                    ← Voltar para as fichas
-                </Link>
+            <PokedexPage
+                title={team.name.toUpperCase()}
+                kicker="FICHA DE TIME · SOMENTE LEITURA NO LINK"
+                meta={team.format}
+            >
+                <PokedexBack href="/times">Voltar para as fichas</PokedexBack>
 
-                <header className="mt-4 flex flex-wrap items-start justify-between gap-5 border-b-2 border-ink pb-5">
-                    <div className="flex items-start gap-3">
-                        <img
-                            src="/brand/257-pixel.png"
-                            alt=""
-                            aria-hidden
-                            className="sprite-pixel h-16 w-16 object-contain"
-                        />
-                        <div>
-                            <p className="t-label text-[0.58rem]">{team.format} · ficha de time</p>
-                            <h1 className="font-display mt-1 text-5xl leading-[0.9] sm:text-6xl">{team.name}</h1>
+                <div className="dex-panel">
+                    <div className="dex-hero-line">
+                        <span className="dex-sprite-frame">
+                            <PokedexSprite id={null} name={team.name} className="dex-sprite" />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                            <p className="dex-meta">
+                                {team.format} · {team.slots.length} SLOTS
+                            </p>
+                            <h1 className="dex-section-title" style={{ fontSize: 16, marginTop: 2 }}>
+                                {team.name}
+                            </h1>
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Link href={`/times/${team.id}/analise`} className="btn btn-primary">
-                            Analisar
+
+                    <StatusBanner message={status} />
+
+                    <div className="dex-inline" style={{ marginTop: 10 }}>
+                        <Link href={`/times/${team.id}/analise`} className="dex-btn dex-btn-a">
+                            <span className="dex-face">A</span>
+                            ANALISAR
                         </Link>
-                        <Link href={`/times/${team.id}/editar`} className="btn">
-                            Editar
+                        <Link href={`/times/${team.id}/editar`} className="dex-btn">
+                            EDITAR
                         </Link>
                         <Form action={`/times/${team.id}`} method="delete">
                             {({ processing }) => (
-                                <button type="submit" disabled={processing} className="btn btn-danger">
-                                    Excluir
+                                <button type="submit" disabled={processing} className="dex-btn dex-btn-danger">
+                                    EXCLUIR
                                 </button>
                             )}
                         </Form>
                     </div>
-                </header>
 
-                <div className="mt-4">
-                    <StatusBanner message={status} />
+                    <div className="dex-note" style={{ marginTop: 10 }}>
+                        <p className="dex-meta">LINK PÚBLICO · SOMENTE LEITURA</p>
+                        <a href={shareUrl} className="dex-link" style={{ display: 'block', marginTop: 3 }}>
+                            {shareUrl}
+                        </a>
+                        <p style={{ margin: '3px 0 0' }}>Sem dados da conta.</p>
+                    </div>
                 </div>
 
-                <div className="note mt-4 text-sm">
-                    <p className="t-label text-[0.55rem]">Link público · somente leitura</p>
-                    <a href={shareUrl} className="link mt-1 block break-all font-mono text-xs">
-                        {shareUrl}
-                    </a>
-                    <p className="mt-1 text-xs text-ink-soft">Sem dados da conta.</p>
+                <div style={{ marginTop: 12 }}>
+                    <TeamSlots slots={team.slots} />
                 </div>
-
-                <TeamSlots slots={team.slots} />
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

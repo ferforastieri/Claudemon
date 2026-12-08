@@ -99,7 +99,7 @@ export default function Profile({ user }: Props) {
                 )}
 
                 <section>
-                    <h2 className="font-display text-2xl leading-none">Dados do treinador</h2>
+                    <h2 className="dex-section-title">Dados do treinador</h2>
                     <form onSubmit={updateProfile} className="mt-3 space-y-4">
                         <FormField
                             label="Nome"
@@ -139,7 +139,7 @@ export default function Profile({ user }: Props) {
                 </section>
 
                 <section className="mt-7 border-t-2 border-ink pt-5">
-                    <h2 className="font-display text-2xl leading-none">Alterar senha</h2>
+                    <h2 className="dex-section-title">Alterar senha</h2>
                     <form onSubmit={updatePassword} className="mt-3 space-y-4">
                         <FormField
                             label="Senha atual"
@@ -179,7 +179,7 @@ export default function Profile({ user }: Props) {
                 </section>
 
                 <section className="mt-7 border-t-2 border-ink pt-5">
-                    <h2 className="font-display text-2xl leading-none">Privacidade e dados</h2>
+                    <h2 className="dex-section-title">Privacidade e dados</h2>
                     <p className="mt-2 text-sm leading-6 text-ink-soft">
                         Baixe uma cópia dos seus dados ou exclua a conta. A exclusão remove o acesso imediatamente e os
                         backups podem permanecer por até 30 dias. Veja a{' '}
@@ -194,7 +194,7 @@ export default function Profile({ user }: Props) {
                     </a>
 
                     <form onSubmit={deleteAccount} className="note mt-5 border-margin/50 bg-margin/5">
-                        <p className="font-display text-2xl text-margin">Excluir conta</p>
+                        <p className="dex-section-title dex-error">Excluir conta</p>
                         <p className="mt-1 text-xs leading-5 text-ink-soft">
                             Digite sua senha e a palavra EXCLUIR para confirmar. Esta ação não pode ser desfeita.
                         </p>

@@ -1,5 +1,5 @@
-import PokemonSprite from './PokemonSprite';
 import { titleCase } from '../lib/pokemon';
+import PokedexSprite from './pokedex/PokedexSprite';
 
 interface Spread {
     hp: number;
@@ -22,59 +22,50 @@ interface Slot {
     ivs: Spread;
 }
 
+const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
+
 export default function TeamSlots({ slots }: { slots: Slot[] }) {
     return (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="dex-grid dex-grid-2">
             {slots.map((slot) => (
-                <section key={slot.slot} className="paper-sheet p-4">
-                    <div className="flex items-start gap-3">
-                        <PokemonSprite
-                            id={slot.pokemonId ?? null}
-                            name={slot.species}
-                            className="h-16 w-16"
-                            imageClassName="h-14 w-14"
-                        />
-                        <div className="min-w-0 flex-1">
-                            <p className="t-label text-[0.56rem]">Slot {slot.slot + 1}</p>
-                            <h2 className="font-display truncate text-2xl leading-none">{titleCase(slot.species)}</h2>
-                            <p className="mt-1 text-xs text-ink-soft">
+                <section key={slot.slot} className="dex-panel">
+                    <div className="dex-hero-line">
+                        <span className="dex-sprite-frame">
+                            <PokedexSprite id={slot.pokemonId ?? null} name={slot.species} className="dex-sprite" />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                            <p className="dex-meta">SLOT {slot.slot + 1}</p>
+                            <h2 className="dex-row-title" style={{ marginTop: 2 }}>
+                                {titleCase(slot.species)}
+                            </h2>
+                            <p className="dex-row-sub">
                                 {slot.item} · {slot.ability} · {slot.nature}
                             </p>
                         </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-rule pt-2">
+                    <div className="dex-inline" style={{ marginTop: 8 }}>
                         {slot.moves.filter(Boolean).map((move) => (
-                            <span key={move} className="text-xs font-medium">
+                            <span key={move} className="dex-chip">
                                 {move}
                             </span>
                         ))}
                     </div>
 
-                    <table className="mt-3 w-full border-collapse text-center text-[0.62rem]">
-                        <thead>
-                            <tr>
-                                {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
-                                    <th
-                                        key={stat}
-                                        scope="col"
-                                        className="border-b border-rule pb-1 font-mono uppercase text-ink-soft"
-                                    >
-                                        {stat}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                {(['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((stat) => (
-                                    <td key={stat} className="pt-1 font-mono tabular-nums">
-                                        {slot.evs[stat]}
-                                    </td>
-                                ))}
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div style={{ marginTop: 8 }}>
+                        {STATS.map((stat) => (
+                            <div key={stat} className="dex-stat-row">
+                                <span>{stat.toUpperCase()}</span>
+                                <span className="dex-stat-track" aria-hidden>
+                                    <span
+                                        className="dex-stat-bar"
+                                        style={{ width: `${Math.min(100, (slot.evs[stat] / 252) * 100)}%` }}
+                                    />
+                                </span>
+                                <strong>{slot.evs[stat]}</strong>
+                            </div>
+                        ))}
+                    </div>
                 </section>
             ))}
         </div>

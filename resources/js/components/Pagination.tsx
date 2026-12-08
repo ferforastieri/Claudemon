@@ -19,23 +19,14 @@ function pageHref(
 ): string {
     const params = new URLSearchParams();
 
-    if (query) {
-        params.set('q', query);
-    }
-
-    if (domain) {
-        params.set('domain', domain);
-    }
+    if (query) params.set('q', query);
+    if (domain) params.set('domain', domain);
 
     for (const [key, value] of Object.entries(extra ?? {})) {
-        if (value) {
-            params.set(key, value);
-        }
+        if (value) params.set(key, value);
     }
 
-    if (page > 1) {
-        params.set('page', String(page));
-    }
+    if (page > 1) params.set('page', String(page));
 
     const search = params.toString();
 
@@ -48,26 +39,27 @@ export default function Pagination({ basePath, page, hasPrevious, hasNext, query
     }
 
     return (
-        <nav
-            className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink pt-3"
-            aria-label="Paginação"
-        >
+        <nav className="dex-pager" aria-label="Paginação">
             {hasPrevious ? (
-                <Link href={pageHref(basePath, page - 1, query, domain, params)} preserveScroll className="btn">
-                    ← Anterior
+                <Link href={pageHref(basePath, page - 1, query, domain, params)} preserveScroll className="dex-btn">
+                    ← ANTERIOR
                 </Link>
             ) : (
-                <span className="btn cursor-default opacity-40">← Anterior</span>
+                <span className="dex-btn" aria-disabled="true" style={{ opacity: 0.45 }}>
+                    ← ANTERIOR
+                </span>
             )}
 
-            <span className="t-label text-[0.62rem]">Página {page}</span>
+            <span className="dex-meta">PÁGINA {page}</span>
 
             {hasNext ? (
-                <Link href={pageHref(basePath, page + 1, query, domain, params)} preserveScroll className="btn">
-                    Próxima →
+                <Link href={pageHref(basePath, page + 1, query, domain, params)} preserveScroll className="dex-btn">
+                    PRÓXIMA →
                 </Link>
             ) : (
-                <span className="btn cursor-default opacity-40">Próxima →</span>
+                <span className="dex-btn" aria-disabled="true" style={{ opacity: 0.45 }}>
+                    PRÓXIMA →
+                </span>
             )}
         </nav>
     );

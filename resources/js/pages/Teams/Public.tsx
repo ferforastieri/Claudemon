@@ -1,29 +1,41 @@
 import { Link } from '@inertiajs/react';
 
 import AppLayout from '../../components/AppLayout';
+import { PokedexPage } from '../../components/pokedex/PokedexChrome';
 import TeamSlots from '../../components/TeamSlots';
 
 interface Team {
     name: string;
     format: string;
-    slots: Parameters<typeof TeamSlots>[0]['slots'];
+    slots: Parameters<typeof import('../../components/TeamSlots').default>[0]['slots'];
 }
 
 export default function PublicTeam({ team }: { team: Team }) {
     return (
         <AppLayout active="/times">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <header className="border-b-2 border-ink pb-5">
-                    <p className="t-label text-[0.58rem]">{team.format} · ficha compartilhada · somente leitura</p>
-                    <h1 className="font-display mt-1 text-5xl leading-[0.9] sm:text-6xl">{team.name}</h1>
-                </header>
+            <PokedexPage
+                title={team.name.toUpperCase()}
+                kicker="TIME COMPARTILHADO · SOMENTE LEITURA"
+                meta={team.format}
+            >
+                <div className="dex-panel">
+                    <p className="dex-section-sub" style={{ margin: 0 }}>
+                        Esta ficha foi compartilhada sem dados da conta. Para criar e editar o seu time, entre na sua
+                        conta.
+                    </p>
+                </div>
 
-                <TeamSlots slots={team.slots} />
+                <div style={{ marginTop: 12 }}>
+                    <TeamSlots slots={team.slots} />
+                </div>
 
-                <Link href="/times" className="link mt-8 inline-block text-sm font-semibold">
-                    Ver minhas fichas de time
-                </Link>
-            </main>
+                <div className="dex-inline" style={{ marginTop: 14 }}>
+                    <Link href="/times" className="dex-btn dex-btn-a">
+                        <span className="dex-face">A</span>
+                        VER MEUS TIMES
+                    </Link>
+                </div>
+            </PokedexPage>
         </AppLayout>
     );
 }

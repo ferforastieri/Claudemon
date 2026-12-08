@@ -2,8 +2,8 @@ import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import AppLayout from '../../components/AppLayout';
-import PokemonSprite from '../../components/PokemonSprite';
-import TypeBadge from '../../components/TypeBadge';
+import PokedexSprite from '../../components/pokedex/PokedexSprite';
+import { PokedexBack, PokedexPage, PokedexTypes } from '../../components/pokedex/PokedexChrome';
 import { pokemonNumber, statLabel, statPercent, titleCase } from '../../lib/pokemon';
 import type { PokemonDetail } from '../../types/pokemon';
 
@@ -13,156 +13,138 @@ interface Props {
 
 export default function PokedexShow({ pokemon }: Props) {
     const [shiny, setShiny] = useState(false);
+    const number = pokemonNumber(pokemon.id);
 
     return (
         <AppLayout active="/pokedex">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href="/pokedex" className="link text-sm font-semibold">
-                    ← Voltar ao índice
-                </Link>
+            <PokedexPage
+                title={titleCase(pokemon.name).toUpperCase()}
+                kicker="POKéDEX · FICHA DE ESPÉCIME"
+                meta={number}
+            >
+                <PokedexBack href="/pokedex">Voltar ao índice</PokedexBack>
 
-                <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[24rem_minmax(0,1fr)]">
+                <div className="dex-card-hero">
                     <div>
-                        <figure className="specimen relative p-4 pb-3">
-                            <span aria-hidden className="tape -top-3 left-1/2 -translate-x-1/2 rotate-[-2deg]" />
-                            <div className="flex items-start justify-between gap-3">
-                                <p className="t-label text-[0.6rem]">{pokemonNumber(pokemon.id)}</p>
+                        <div className="dex-panel dex-card-figure">
+                            <div className="dex-spread" style={{ marginBottom: 6 }}>
+                                <span className="dex-meta">{number}</span>
                                 {pokemon.shinyImage ? (
                                     <button
                                         type="button"
                                         onClick={() => setShiny((current) => !current)}
                                         aria-pressed={shiny}
-                                        className={`stamp cursor-pointer ${shiny ? 'bg-torchic-soft/50' : 'opacity-70'}`}
+                                        className="dex-btn"
                                     >
-                                        shiny
+                                        <span className={`dex-chip ${shiny ? 'dex-chip-ok' : ''}`}>SHINY</span>
                                     </button>
                                 ) : null}
                             </div>
-
-                            <div className="mt-3 grid min-h-[15rem] place-items-center bg-paper-light">
-                                <PokemonSprite
+                            <div
+                                style={{
+                                    display: 'grid',
+                                    placeItems: 'center',
+                                    background: '#e7f3e4',
+                                    border: '2px solid #c8d8cb',
+                                    borderRadius: 10,
+                                    padding: 10,
+                                    minHeight: 200,
+                                }}
+                            >
+                                <PokedexSprite
                                     id={pokemon.id}
                                     name={pokemon.name}
-                                    shiny={shiny}
                                     decorative={false}
-                                    className="h-56 w-56"
-                                    imageClassName="h-52 w-52"
+                                    loading="eager"
+                                    className="dex-sprite dex-sprite-lg"
                                 />
                             </div>
-                            <figcaption className="t-label mt-2 flex items-center justify-between text-[0.56rem]">
-                                <span>Espécime catalogado</span>
-                                <span>PokéAPI</span>
-                            </figcaption>
-                        </figure>
-
-                        <div className="mt-3 flex items-center gap-3 border-t border-rule pt-3">
-                            <img
-                                src="/brand/257-pixel.png"
-                                alt=""
-                                aria-hidden
-                                className="sprite-pixel h-10 w-10 object-contain"
-                            />
-                            <p className="text-xs leading-5 text-ink-soft">
-                                Ficha do arquivo Blaziken. Dados de altura, peso, habilidades e stats vêm da PokéAPI.
+                            <p className="dex-meta" style={{ marginTop: 6 }}>
+                                SPRITE LOCAL · POKéAPI
                             </p>
                         </div>
+                        <p className="dex-note">
+                            Dados de altura, peso, habilidades e estatísticas vêm da PokéAPI. O sprite usa o arquivo
+                            local quando disponível e cai no placeholder se a rede falhar.
+                        </p>
                     </div>
 
-                    <article>
-                        <div className="flex flex-wrap items-end gap-3">
-                            <h1 className="font-display text-5xl leading-[0.9] sm:text-6xl lg:text-7xl">
-                                {titleCase(pokemon.name)}
-                            </h1>
-                            <div className="mb-1 flex flex-wrap gap-1.5">
-                                {pokemon.types.map((type) => (
-                                    <TypeBadge key={type} type={type} />
-                                ))}
+                    <article className="dex-panel">
+                        <div className="dex-inline" style={{ marginBottom: 8 }}>
+                            <PokedexTypes types={pokemon.types} />
+                            {pokemon.genus ? <span className="dex-chip">{pokemon.genus}</span> : null}
+                        </div>
+
+                        {pokemon.flavorText ? (
+                            <>
+                                <p className="dex-meta" style={{ margin: '8px 0 0' }}>
+                                    TEXTO ORIGINAL DA POKéAPI
+                                </p>
+                                <p className="dex-prose" style={{ marginTop: 2 }}>
+                                    {pokemon.flavorText}
+                                </p>
+                            </>
+                        ) : null}
+
+                        <div className="dex-grid dex-grid-2" style={{ marginTop: 12 }}>
+                            <div>
+                                <h2 className="dex-section-title">MEDIDAS</h2>
+                                <dl className="dex-dl" style={{ marginTop: 6 }}>
+                                    <dt>ALTURA</dt>
+                                    <dd>{pokemon.heightM.toLocaleString('pt-BR')} m</dd>
+                                    <dt>PESO</dt>
+                                    <dd>{pokemon.weightKg.toLocaleString('pt-BR')} kg</dd>
+                                    <dt>EXP. BASE</dt>
+                                    <dd>{pokemon.baseExperience ?? '—'}</dd>
+                                </dl>
+                            </div>
+                            <div>
+                                <h2 className="dex-section-title">HABILIDADES</h2>
+                                <ul className="dex-list" style={{ marginTop: 6 }}>
+                                    {pokemon.abilities.map((ability) => (
+                                        <li
+                                            key={ability.name}
+                                            className="dex-row"
+                                            style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}
+                                        >
+                                            <span className="dex-row-sub">{titleCase(ability.name)}</span>
+                                            {ability.isHidden ? <span className="dex-chip">OCULTA</span> : null}
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
                         </div>
 
-                        {pokemon.genus ? (
-                            <p className="font-display mt-2 text-xl italic text-ink-soft">{pokemon.genus}</p>
-                        ) : null}
-
-                        {pokemon.flavorText ? (
-                            <p className="mt-4 max-w-2xl text-[0.95rem] leading-7 text-ink">{pokemon.flavorText}</p>
-                        ) : null}
-
-                        <table className="mt-6 w-full max-w-xl border-collapse text-sm">
-                            <caption className="sr-only">Medidas e experiência base de {pokemon.name}</caption>
-                            <tbody>
-                                <tr className="border-b border-rule">
-                                    <th
-                                        scope="row"
-                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                    >
-                                        Altura
-                                    </th>
-                                    <td className="py-2 text-right font-mono tabular-nums">
-                                        {pokemon.heightM.toLocaleString('pt-BR')} m
-                                    </td>
-                                </tr>
-                                <tr className="border-b border-rule">
-                                    <th
-                                        scope="row"
-                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                    >
-                                        Peso
-                                    </th>
-                                    <td className="py-2 text-right font-mono tabular-nums">
-                                        {pokemon.weightKg.toLocaleString('pt-BR')} kg
-                                    </td>
-                                </tr>
-                                <tr className="border-b border-rule">
-                                    <th
-                                        scope="row"
-                                        className="py-2 text-left font-mono text-[0.62rem] font-semibold tracking-[0.08em] text-ink-soft uppercase"
-                                    >
-                                        Experiência base
-                                    </th>
-                                    <td className="py-2 text-right font-mono tabular-nums">
-                                        {pokemon.baseExperience ?? '—'}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-
-                        <h2 className="font-display mt-7 text-3xl leading-none">Habilidades</h2>
-                        <ul className="mt-2 max-w-xl border-t border-rule">
-                            {pokemon.abilities.map((ability) => (
-                                <li
-                                    key={ability.name}
-                                    className="flex items-baseline justify-between gap-3 border-b border-rule py-1.5 text-sm"
-                                >
-                                    <span>{titleCase(ability.name)}</span>
-                                    {ability.isHidden ? <span className="t-label text-[0.55rem]">oculta</span> : null}
-                                </li>
-                            ))}
-                        </ul>
-
-                        <h2 className="font-display mt-7 text-3xl leading-none">Estatísticas base</h2>
-                        <div className="mt-2 max-w-xl border-t border-rule">
+                        <h2 className="dex-section-title" style={{ marginTop: 14 }}>
+                            ESTATÍSTICAS BASE
+                        </h2>
+                        <div style={{ marginTop: 6 }}>
                             {pokemon.stats.map((stat) => (
-                                <div
-                                    key={stat.name}
-                                    className="grid grid-cols-[7.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 border-b border-rule py-1.5"
-                                >
-                                    <span className="text-sm text-ink-soft">{statLabel(stat.name)}</span>
-                                    <span className="h-[7px] bg-rule/50" aria-hidden>
+                                <div key={stat.name} className="dex-stat-row">
+                                    <span>{statLabel(stat.name)}</span>
+                                    <span className="dex-stat-track" aria-hidden>
                                         <span
-                                            className="ink-bar block"
+                                            className="dex-stat-bar"
                                             style={{ width: `${statPercent(stat.value)}%` }}
                                         />
                                     </span>
-                                    <span className="font-mono text-right text-sm font-semibold tabular-nums">
-                                        {stat.value}
-                                    </span>
+                                    <strong>{stat.value}</strong>
                                 </div>
                             ))}
                         </div>
+
+                        <div className="dex-inline" style={{ marginTop: 14 }}>
+                            <Link href="/pokedex" className="dex-btn dex-btn-a">
+                                <span className="dex-face">A</span>
+                                VOLTAR AO ÍNDICE
+                            </Link>
+                            <Link href="/buscar" className="dex-btn">
+                                BUSCAR OUTRO
+                            </Link>
+                        </div>
                     </article>
                 </div>
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

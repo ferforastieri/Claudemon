@@ -1,7 +1,8 @@
-import { Link, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import AppLayout from '../../components/AppLayout';
+import { PokedexBack, PokedexPage } from '../../components/pokedex/PokedexChrome';
 import PokemonSprite from '../../components/PokemonSprite';
 import { titleCase, typeLabel } from '../../lib/pokemon';
 import { useStatus } from '../../lib/inertia';
@@ -111,24 +112,18 @@ export default function TeamAnalysisPage({
 
     return (
         <AppLayout active="/times">
-            <main className="mx-auto w-full max-w-[78rem] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
-                <Link href={`/times/${team.id}`} className="link text-sm font-semibold">
-                    ← Voltar para a ficha do time
-                </Link>
+            <PokedexPage title={team.name.toUpperCase()} kicker="ANÁLISE DE CAMPO · TIME" meta={team.format}>
+                <PokedexBack href={`/times/${team.id}`}>Voltar para a ficha do time</PokedexBack>
 
-                <header className="mt-4 border-b-2 border-ink pb-5">
-                    <p className="t-label text-[0.58rem]">{team.format} · análise de campo</p>
-                    <h1 className="font-display mt-1 text-5xl leading-[0.9] sm:text-6xl">{team.name}</h1>
-                    <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-soft">
-                        Fraquezas, resistências, cobertura, velocidade e um cálculo determinístico de dano. Sem RNG.
-                    </p>
-                </header>
+                <p className="dex-section-sub" style={{ margin: '0 0 10px' }}>
+                    Fraquezas, resistências, cobertura, velocidade e um cálculo determinístico de dano. Sem RNG.
+                </p>
 
                 {status ? <p className="note mt-4 text-sm">{status}</p> : null}
 
                 <section className="mt-6 grid gap-4 md:grid-cols-2" aria-label="Análise por espécime">
                     {analysis.slots.map((slot) => (
-                        <article key={slot.slot} className="paper-sheet p-4">
+                        <article key={slot.slot} className="dex-panel">
                             <div className="flex items-start gap-3 border-b border-rule pb-2">
                                 <PokemonSprite
                                     id={slot.pokemonId}
@@ -137,35 +132,35 @@ export default function TeamAnalysisPage({
                                     imageClassName="h-12 w-12"
                                 />
                                 <div className="min-w-0 flex-1">
-                                    <h2 className="font-display truncate text-2xl leading-none">
+                                    <h2 className="dex-section-title truncate text-2xl leading-none">
                                         {titleCase(slot.species)}
                                     </h2>
-                                    <p className="t-label mt-1 text-[0.55rem]">{slot.speed} Spe</p>
+                                    <p className="dex-meta">{slot.speed} Spe</p>
                                 </div>
                             </div>
                             <div className="mt-2">{typeList(slot.types, 'border-ink/40 text-ink')}</div>
 
                             <div className="mt-3 space-y-3 text-sm">
                                 <div>
-                                    <p className="t-label text-[0.55rem] text-margin">Fraquezas</p>
+                                    <p className="dex-meta">Fraquezas</p>
                                     <div className="mt-1">
                                         {typeList(slot.weaknesses, 'border-margin/40 text-margin')}
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="t-label text-[0.55rem]">Resistências</p>
+                                    <p className="dex-meta">Resistências</p>
                                     <div className="mt-1">
                                         {typeList(slot.resistances, 'border-ink/30 text-ink-soft')}
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="t-label text-[0.55rem]">Imunidades</p>
+                                    <p className="dex-meta">Imunidades</p>
                                     <div className="mt-1">
                                         {typeList(slot.immunities, 'border-rule text-ink-faint')}
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="t-label text-[0.55rem]">Cobertura ofensiva</p>
+                                    <p className="dex-meta">Cobertura ofensiva</p>
                                     <div className="mt-1">
                                         {typeList(slot.offensiveCoverage, 'border-combusken/50 text-combusken-ink')}
                                     </div>
@@ -177,7 +172,7 @@ export default function TeamAnalysisPage({
 
                 <section className="mt-6 grid gap-5 md:grid-cols-2">
                     <div>
-                        <h2 className="font-display text-3xl leading-none">Velocidade</h2>
+                        <h2 className="dex-section-title text-3xl leading-none">Velocidade</h2>
                         <ol className="mt-2 border-t border-rule">
                             {analysis.speedTiers.map((tier, index) => (
                                 <li
@@ -198,7 +193,7 @@ export default function TeamAnalysisPage({
                         </ol>
                     </div>
                     <div>
-                        <h2 className="font-display text-3xl leading-none">Cobertura do time</h2>
+                        <h2 className="dex-section-title text-3xl leading-none">Cobertura do time</h2>
                         <div className="mt-2 border-t border-rule pt-2">
                             {typeList(analysis.coverage, 'border-combusken/50 text-combusken-ink')}
                         </div>
@@ -206,14 +201,14 @@ export default function TeamAnalysisPage({
                 </section>
 
                 <section className="mt-8">
-                    <h2 className="font-display text-3xl leading-none">Calculadora de dano</h2>
+                    <h2 className="dex-section-title text-3xl leading-none">Calculadora de dano</h2>
                     <p className="mt-1 text-sm text-ink-soft">
                         Determinística, sem RNG. Usa nível 100 e stats do time.
                     </p>
 
                     <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label className="block">
-                            <span className="t-label text-[0.55rem]">Atacante</span>
+                            <span className="dex-meta">Atacante</span>
                             <select
                                 value={form.data.slot}
                                 onChange={(event) => {
@@ -222,7 +217,7 @@ export default function TeamAnalysisPage({
                                     form.setData('slot', slot);
                                     form.setData('move_name', next?.moves[0] ?? '');
                                 }}
-                                className="field mt-1 text-sm"
+                                className="dex-input mt-1 text-sm"
                             >
                                 {team.slots.map((slot) => (
                                     <option key={slot.slot} value={slot.slot}>
@@ -232,11 +227,11 @@ export default function TeamAnalysisPage({
                             </select>
                         </label>
                         <label className="block">
-                            <span className="t-label text-[0.55rem]">Move</span>
+                            <span className="dex-meta">Move</span>
                             <select
                                 value={form.data.move_name}
                                 onChange={(event) => form.setData('move_name', event.target.value)}
-                                className="field mt-1 text-sm"
+                                className="dex-input mt-1 text-sm"
                             >
                                 {(selectedSlot?.moves ?? []).map((move) => (
                                     <option key={move} value={move}>
@@ -246,11 +241,11 @@ export default function TeamAnalysisPage({
                             </select>
                         </label>
                         <label className="block">
-                            <span className="t-label text-[0.55rem]">Defensor</span>
+                            <span className="dex-meta">Defensor</span>
                             <select
                                 value={form.data.defender}
                                 onChange={(event) => form.setData('defender', event.target.value)}
-                                className="field mt-1 text-sm"
+                                className="dex-input mt-1 text-sm"
                             >
                                 {pokemon.map((item) => (
                                     <option key={item.id} value={item.name}>
@@ -260,11 +255,11 @@ export default function TeamAnalysisPage({
                             </select>
                         </label>
                         <label className="block">
-                            <span className="t-label text-[0.55rem]">Clima</span>
+                            <span className="dex-meta">Clima</span>
                             <select
                                 value={form.data.weather}
                                 onChange={(event) => form.setData('weather', event.target.value)}
-                                className="field mt-1 text-sm"
+                                className="dex-input mt-1 text-sm"
                             >
                                 <option value="none">Nenhum</option>
                                 <option value="sun">Sol</option>
@@ -274,11 +269,11 @@ export default function TeamAnalysisPage({
                             </select>
                         </label>
                         <label className="block">
-                            <span className="t-label text-[0.55rem]">Terreno</span>
+                            <span className="dex-meta">Terreno</span>
                             <select
                                 value={form.data.terrain}
                                 onChange={(event) => form.setData('terrain', event.target.value)}
-                                className="field mt-1 text-sm"
+                                className="dex-input mt-1 text-sm"
                             >
                                 <option value="none">Nenhum</option>
                                 <option value="electric">Elétrico</option>
@@ -296,15 +291,15 @@ export default function TeamAnalysisPage({
                             />
                             Crítico
                         </label>
-                        <button type="submit" disabled={form.processing} className="btn btn-primary">
+                        <button type="submit" disabled={form.processing} className="dex-btn dex-btn-a">
                             {form.processing ? 'Calculando...' : 'Calcular dano'}
                         </button>
                     </form>
 
                     {result ? (
                         <div className="note mt-4">
-                            <p className="t-label text-[0.55rem]">Resultado</p>
-                            <p className="mt-1 font-display text-2xl leading-tight">
+                            <p className="dex-meta">Resultado</p>
+                            <p className="mt-1 dex-section-title text-2xl leading-tight">
                                 {result.attacker} · {result.moveName} → {result.defender}
                             </p>
                             <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
@@ -328,7 +323,7 @@ export default function TeamAnalysisPage({
                         </div>
                     ) : null}
                 </section>
-            </main>
+            </PokedexPage>
         </AppLayout>
     );
 }

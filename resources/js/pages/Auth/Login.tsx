@@ -23,7 +23,7 @@ export default function Login() {
     return (
         <AppLayout>
             <AuthPanel
-                title="Acesse o caderno"
+                title="Acesse sua ficha"
                 subtitle="Use o e-mail e a senha cadastrados para continuar o histórico, os times e a conversa com o Claudemon."
                 footer={
                     <>

@@ -19,9 +19,9 @@ export default function FormField({ label, error, hint, id, className = '', ...p
                 className={`field mt-1 ${className}`}
                 aria-invalid={error ? true : undefined}
             />
-            {hint && !error ? <span className="mt-1 block text-[0.7rem] text-ink-faint">{hint}</span> : null}
+            {hint && !error ? <span className="dex-field-hint mt-1 block">{hint}</span> : null}
             {error ? (
-                <span role="alert" className="mt-1 block text-[0.7rem] font-semibold text-margin">
+                <span role="alert" className="dex-error mt-1 block">
                     {error}
                 </span>
             ) : null}
