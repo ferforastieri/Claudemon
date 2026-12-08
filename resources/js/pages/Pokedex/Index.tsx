@@ -5,9 +5,10 @@ import AppLayout from '../../components/AppLayout';
 import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import PokemonTile from '../../components/PokemonTile';
-import { useB2Direction, useVisualDirection } from '../../lib/direction';
+import { useB2Direction, useB3Direction, useVisualDirection } from '../../lib/direction';
 import type { PokemonListing } from '../../types/pokemon';
 import B2Pokedex from '../../visual/b2/B2Pokedex';
+import B3Pokedex from '../../visual/b3/B3Pokedex';
 import DirectionPokedex from '../../visual/DirectionPokedex';
 import type { VisualChat } from '../../visual/DirectionSidebar';
 
@@ -20,8 +21,13 @@ interface Props {
 
 export default function PokedexIndex({ listing, q, chat = null, authenticated = false }: Props) {
     const b2 = useB2Direction();
+    const b3 = useB3Direction();
     const direction = useVisualDirection();
     const [value, setValue] = useState(q);
+
+    if (b3) {
+        return <B3Pokedex listing={listing} q={q} chat={chat} authenticated={authenticated} />;
+    }
 
     if (b2) {
         return <B2Pokedex listing={listing} q={q} chat={chat} authenticated={authenticated} />;

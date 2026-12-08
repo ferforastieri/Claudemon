@@ -4,9 +4,10 @@ import { useState, type FormEvent } from 'react';
 import AppLayout from '../../components/AppLayout';
 import EmptyState from '../../components/EmptyState';
 import PokemonSprite from '../../components/PokemonSprite';
-import { useB2Direction } from '../../lib/direction';
+import { useB2Direction, useB3Direction } from '../../lib/direction';
 import { formatDate } from '../../lib/pokemon';
 import B2Competitive from '../../visual/b2/B2Competitive';
+import B3Competitive from '../../visual/b3/B3Competitive';
 import type { VisualChat } from '../../visual/DirectionSidebar';
 
 interface Period {
@@ -80,6 +81,7 @@ export default function CompetitiveIndex({
     authenticated?: boolean;
 }) {
     const b2 = useB2Direction();
+    const b3 = useB3Direction();
     const [generation, setGeneration] = useState(filters.generation);
     const [format, setFormat] = useState(filters.format);
     const [month, setMonth] = useState(filters.month);
@@ -89,6 +91,10 @@ export default function CompetitiveIndex({
     const formats = [...new Set(data.periods.map((period) => period.format))];
     const months = [...new Set(data.periods.map((period) => period.month))];
     const ratings = [...new Set(data.periods.map((period) => period.rating))];
+
+    if (b3) {
+        return <B3Competitive data={data} filters={filters} chat={chat} authenticated={authenticated} />;
+    }
 
     if (b2) {
         return <B2Competitive data={data} filters={filters} chat={chat} authenticated={authenticated} />;
