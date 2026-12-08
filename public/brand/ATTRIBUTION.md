@@ -1,6 +1,6 @@
 # Sprites da linha evolutiva
 
-Assets locais usados na home do Claudemon. Os mascotes são servidos localmente, sem hotlink. Os sprites de Pokémon por id (listas, fichas, times e chat) são carregados da PokéAPI em runtime, com fallback local em `/brand/placeholder.svg`.
+Assets locais usados na home do Claudemon. Os mascotes são servidos localmente, sem hotlink. No site principal, os sprites de Pokémon por id (listas, fichas, times e chat) são carregados da PokéAPI em runtime, com fallback local em `/brand/placeholder.svg`. No preview das direções visuais, os exemplos vêm de `public/brand/preview/` (veja a seção no fim).
 
 | Arquivo | Pokémon | Origem |
 | --- | --- | --- |
@@ -14,3 +14,13 @@ Assets locais usados na home do Claudemon. Os mascotes são servidos localmente,
 Fonte: repositório público [PokeAPI/sprites](https://github.com/PokeAPI/sprites), espelho dos sprites oficiais e das artes oficiais.
 
 Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Company, Creatures Inc. e Game Freak. O Claudemon é um projeto de fã independente, sem vínculo com os detentores da marca.
+
+## Preview das direções visuais
+
+O preview das três direções (`?direction=a|b|c`) usa uma cópia local dos sprites da PokéAPI em `public/brand/preview/{id}.png`, para os primeiros 50 Pokémon exibidos nas listas. Nada é buscado de outro host em runtime nesse preview. A fonte é a mesma: [PokeAPI/sprites](https://github.com/PokeAPI/sprites).
+
+No site principal, os sprites por id das listas continuam vindo da PokéAPI em runtime. O rollout de uma direção deve trocar isso por cache local ou proxy no backend.
+
+## Fontes
+
+As fontes Instrument Sans, Instrument Serif e Silkscreen são servidas localmente em `public/fonts/`, obtidas do [Bunny Fonts](https://fonts.bunny.net/) (espelho do Google Fonts). Instrument Sans e Instrument Serif são licenciadas sob a SIL Open Font License; Silkscreen também é OFL.

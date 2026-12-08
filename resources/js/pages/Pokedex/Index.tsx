@@ -5,15 +5,27 @@ import AppLayout from '../../components/AppLayout';
 import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import PokemonTile from '../../components/PokemonTile';
+import { useVisualDirection } from '../../lib/direction';
 import type { PokemonListing } from '../../types/pokemon';
+import DirectionPokedex from '../../visual/DirectionPokedex';
+import type { VisualChat } from '../../visual/DirectionSidebar';
 
 interface Props {
     listing: PokemonListing;
     q: string;
+    chat?: VisualChat | null;
+    authenticated?: boolean;
 }
 
-export default function PokedexIndex({ listing, q }: Props) {
+export default function PokedexIndex({ listing, q, chat = null, authenticated = false }: Props) {
+    const direction = useVisualDirection();
     const [value, setValue] = useState(q);
+
+    if (direction) {
+        return (
+            <DirectionPokedex direction={direction} listing={listing} q={q} chat={chat} authenticated={authenticated} />
+        );
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();

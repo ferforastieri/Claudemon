@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import './fonts.css';
+@import './visual-directions.css';
 
 @source '../js';
 
@@ -12,6 +14,7 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
     --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Roboto Mono', 'Courier New', monospace;
+    --font-pixel: 'Silkscreen', 'Courier New', monospace;
 
     --color-paper: #f4e7ce;
     --color-paper-deep: #efe0c2;

@@ -6,15 +6,27 @@ import EmptyState from '../../components/EmptyState';
 import Pagination from '../../components/Pagination';
 import TradingCardTile from '../../components/TradingCardTile';
 import { formatDate } from '../../lib/pokemon';
+import { useVisualDirection } from '../../lib/direction';
 import type { CardListing } from '../../types/pokemon';
+import DirectionCards from '../../visual/DirectionCards';
+import type { VisualChat } from '../../visual/DirectionSidebar';
 
 interface Props {
     listing: CardListing;
     q: string;
+    chat?: VisualChat | null;
+    authenticated?: boolean;
 }
 
-export default function CardsIndex({ listing, q }: Props) {
+export default function CardsIndex({ listing, q, chat = null, authenticated = false }: Props) {
+    const direction = useVisualDirection();
     const [value, setValue] = useState(q);
+
+    if (direction) {
+        return (
+            <DirectionCards direction={direction} listing={listing} q={q} chat={chat} authenticated={authenticated} />
+        );
+    }
     const domain = listing.domain === 'pocket' ? 'pocket' : 'tcg';
     const releaseDate = formatDate(listing.setReleaseDate);
 
