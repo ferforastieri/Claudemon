@@ -17,7 +17,7 @@ export function PokedexPageHead({
     meta?: ReactNode;
     children?: ReactNode;
 }) {
-    const { openSidebar } = usePokedexLayout();
+    const { openSidebar, menuExpanded } = usePokedexLayout();
 
     return (
         <header className="dex-page-head">
@@ -27,6 +27,7 @@ export function PokedexPageHead({
                     className="dex-header-menu"
                     onClick={openSidebar}
                     aria-controls="dex-menu"
+                    aria-expanded={menuExpanded}
                     aria-label="Abrir menu"
                 >
                     <MenuIcon />
@@ -44,7 +45,7 @@ export function PokedexPageHead({
 }
 
 export function PokedexMenuButton() {
-    const { openSidebar } = usePokedexLayout();
+    const { openSidebar, menuExpanded } = usePokedexLayout();
 
     return (
         <button
@@ -52,6 +53,7 @@ export function PokedexMenuButton() {
             className="dex-header-menu"
             onClick={openSidebar}
             aria-controls="dex-menu"
+            aria-expanded={menuExpanded}
             aria-label="Abrir menu"
         >
             <MenuIcon />

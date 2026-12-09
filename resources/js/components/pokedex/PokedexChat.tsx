@@ -207,7 +207,7 @@ function EmptyState({ authenticated, choose }: { authenticated: boolean; choose:
 }
 
 function ChatHeader({ count }: { count: number }) {
-    const { openSidebar } = usePokedexLayout();
+    const { openSidebar, menuExpanded } = usePokedexLayout();
 
     return (
         <header className="dex-chat-head">
@@ -216,6 +216,7 @@ function ChatHeader({ count }: { count: number }) {
                 className="dex-header-menu"
                 onClick={openSidebar}
                 aria-controls="dex-menu"
+                aria-expanded={menuExpanded}
                 aria-label="Abrir menu"
             >
                 <MenuIcon />

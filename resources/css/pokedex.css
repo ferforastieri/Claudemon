@@ -648,152 +648,6 @@
     margin-left: 4px;
 }
 
-/* Preview-only variation tag. */
-
-.dex-var-switch {
-    position: fixed;
-    right: 14px;
-    bottom: 12px;
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 6px 5px 10px;
-    border-radius: 11px;
-    background: rgba(255, 253, 241, 0.94);
-    border: 1px solid #7f6c56;
-    box-shadow:
-        0 3px 0 rgba(46, 32, 20, 0.35),
-        0 8px 18px rgba(26, 50, 46, 0.22);
-    font-family: 'Silkscreen', monospace;
-    font-size: 8px;
-}
-
-.dex-var-label {
-    color: #8a7258;
-    letter-spacing: 0.1em;
-}
-
-.dex-var-switch a {
-    padding: 4px 7px;
-    border-radius: 7px;
-    color: #5e4a36;
-    text-decoration: none;
-}
-
-.dex-var-switch a:hover,
-.dex-var-switch a:focus-visible {
-    background: #efe2cb;
-    color: #2a211a;
-}
-
-.dex-var-switch a.is-active {
-    background: var(--dex-navy);
-    color: #fff7e4;
-}
-
-/* ---------- V2 · the screen is the device ---------- */
-
-.dex-var-v2 .dex-stage {
-    padding: 0;
-    background: #4e0713;
-}
-
-.dex-var-v2 .dex-device {
-    width: 100%;
-    height: 100dvh;
-    max-width: none;
-}
-
-.dex-var-v2 .dex-chassis {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: linear-gradient(180deg, #d21a36 0%, #b40e28 60%, #8c091d 100%);
-    box-shadow: none;
-}
-
-.dex-var-v2 .dex-chassis::before,
-.dex-var-v2 .dex-chassis::after {
-    display: none;
-}
-
-.dex-var-v2 .dex-lid {
-    height: 58px;
-    padding: 0 clamp(12px, 2vw, 26px);
-}
-
-.dex-var-v2 .dex-lens {
-    width: 46px;
-    height: 46px;
-}
-
-.dex-var-v2 .dex-lens-rim {
-    width: 38px;
-    height: 38px;
-}
-
-.dex-var-v2 .dex-lens-ring {
-    width: 30px;
-    height: 30px;
-    border-width: 2px;
-}
-
-.dex-var-v2 .dex-lens-glass {
-    width: 23px;
-    height: 23px;
-}
-
-.dex-var-v2 .dex-lid-brand {
-    padding: 3px 14px;
-}
-
-.dex-var-v2 .dex-lid-name {
-    font-size: 13px;
-}
-
-.dex-var-v2 .dex-hinge-line {
-    height: 8px;
-    margin: 0;
-    border-radius: 0;
-}
-
-.dex-var-v2 .dex-hinge-barrel {
-    top: -4px;
-    height: 15px;
-    width: 58px;
-}
-
-.dex-var-v2 .dex-body {
-    padding: 0;
-}
-
-.dex-var-v2 .dex-bezel {
-    padding: 8px;
-    border-radius: 0;
-    box-shadow:
-        inset 0 4px 10px rgba(0, 0, 0, 0.9),
-        inset 0 -2px 3px rgba(255, 255, 255, 0.12);
-}
-
-.dex-var-v2 .dex-screen {
-    border-radius: 4px;
-}
-
-.dex-var-v2 .dex-deck {
-    height: 84px;
-    padding: 0 clamp(18px, 4vw, 54px);
-}
-
-.dex-var-v2 .dex-deck::before {
-    inset: 4px 10px;
-    border-radius: 16px;
-}
-
-.dex-var-v2 .dex-chassis-screw {
-    display: none;
-}
-
 /* ---------- Device responsive ---------- */
 
 @media (max-width: 1023px) {
@@ -1117,33 +971,6 @@
     .dex-deck-pill {
         font-size: 6px;
         padding: 2px 5px;
-    }
-
-    .dex-var-switch {
-        transform: scale(0.86);
-        transform-origin: bottom right;
-        right: 6px;
-        bottom: 4px;
-    }
-
-    .dex-var-v2 .dex-lid {
-        height: 38px;
-    }
-
-    .dex-var-v2 .dex-hinge-line {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-bezel {
-        padding: 3px;
-    }
-
-    .dex-var-v2 .dex-deck {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-screen {
-        border-radius: 2px;
     }
 }
 /* ---------- Screen layout ---------- */
@@ -1497,7 +1324,7 @@
     height: 6px;
     background: #63ff7d;
     border: 1px solid #053b0c;
-    animation: b2-led 2s steps(2, end) infinite;
+    animation: dex-led 2s steps(2, end) infinite;
 }
 
 .dex-chat-count {
@@ -1563,7 +1390,7 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    animation: b2-pop 160ms steps(3, end) both;
+    animation: dex-pop 160ms steps(3, end) both;
 }
 
 .dex-msg-user {
@@ -2091,7 +1918,7 @@
     width: 9px;
     height: 20px;
     background: var(--dex-ink);
-    animation: b2-blink 1s steps(2, end) infinite;
+    animation: dex-blink 1s steps(2, end) infinite;
 }
 
 .dex-submit {
@@ -2166,7 +1993,7 @@
     background: var(--dex-paper);
     border: 2px solid var(--dex-ink);
     box-shadow: 3px 3px 0 #0e5c1c;
-    animation: b2-pop 160ms steps(3, end) both;
+    animation: dex-pop 160ms steps(3, end) both;
 }
 
 .dex-guest-head {
@@ -2260,7 +2087,7 @@
     width: 5px;
     height: 5px;
     background: var(--dex-red);
-    animation: b2-blink 900ms steps(2, end) infinite;
+    animation: dex-blink 900ms steps(2, end) infinite;
 }
 
 .dex-typing-dots span:nth-child(2) {
@@ -3672,7 +3499,7 @@
     }
 }
 
-@keyframes b2-pop {
+@keyframes dex-pop {
     from {
         opacity: 0;
         transform: translateY(6px);
@@ -3683,7 +3510,7 @@
     }
 }
 
-@keyframes b2-blink {
+@keyframes dex-blink {
     0%,
     49% {
         opacity: 1;
@@ -3694,7 +3521,7 @@
     }
 }
 
-@keyframes b2-led {
+@keyframes dex-led {
     0%,
     70% {
         opacity: 1;
@@ -5890,24 +5717,11 @@
     .dex-menu-legal {
         border-radius: 0 0 14px 14px;
     }
-
-    /* V1 keeps its physical deck on tablets and phones. */
-    .dex-var-v1 .dex-deck {
-        display: flex;
-    }
-
-    .dex-var-v2 .dex-deck {
-        display: flex;
-    }
 }
 
 @media (max-width: 720px) {
     .dex-stage {
         padding: 4px;
-    }
-
-    .dex-var-v2 .dex-stage {
-        padding: 0;
     }
 
     .dex-menu {
@@ -6202,30 +6016,6 @@
     .dex-specimen {
         display: none;
     }
-
-    .dex-var-v2 .dex-deck {
-        display: none;
-    }
-
-    .dex-var-v2 .dex-lens {
-        width: 30px;
-        height: 30px;
-    }
-
-    .dex-var-v2 .dex-lens-rim {
-        width: 25px;
-        height: 25px;
-    }
-
-    .dex-var-v2 .dex-lens-ring {
-        width: 19px;
-        height: 19px;
-    }
-
-    .dex-var-v2 .dex-lens-glass {
-        width: 14px;
-        height: 14px;
-    }
 }
 
 @media (max-width: 420px) {
@@ -6243,5 +6033,671 @@
 
     .dex-tab-switch a {
         padding: 6px 8px;
+    }
+}
+
+/* ---------- B4 · Edge shell ----------
+   The app screen is the viewport. The Pokédex body survives as a thin
+   chassis, a corner lens, a hinge line and a hardware deck at the bottom
+   of the menu, so the content never sits inside a miniature tablet. */
+
+.dex-edge.dex-root {
+    height: 100dvh;
+    overflow: hidden;
+    background: #3d0510;
+}
+
+.dex-edge .dex-stage {
+    display: block;
+    height: 100dvh;
+    padding: 0;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% -10%, rgba(255, 130, 145, 0.22), transparent 58%), #3d0510;
+}
+
+.dex-edge .dex-stage::before {
+    display: none;
+}
+
+.dex-edge .dex-device {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.dex-edge .dex-chassis {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 10px;
+    isolation: isolate;
+    overflow: hidden;
+    border: 0;
+    border-radius: 22px;
+    background:
+        linear-gradient(132deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 24%),
+        linear-gradient(158deg, #ed4a5d 0%, #cf1734 30%, #b40e28 62%, #8c091d 100%);
+    box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.42),
+        inset 0 -10px 18px rgba(80, 4, 16, 0.38),
+        inset 0 0 0 2px rgba(80, 4, 16, 0.32);
+}
+
+.dex-edge .dex-chassis::before,
+.dex-edge .dex-chassis::after {
+    display: none;
+}
+
+.dex-edge .dex-bezel {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    border-radius: 13px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.dex-edge .dex-bezel::before {
+    display: none;
+}
+
+.dex-edge .dex-screen {
+    height: 100%;
+    border: 2px solid #25040a;
+    border-radius: 13px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        inset 0 8px 18px rgba(20, 48, 42, 0.24),
+        inset 0 -6px 14px rgba(20, 48, 42, 0.12);
+}
+
+.dex-edge .dex-screen-glare {
+    background: linear-gradient(118deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 24%, transparent 34%);
+}
+
+/* Corner lens, hinge and screws, drawn over the glass. */
+
+.dex-edge .dex-hardware {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+}
+
+.dex-edge .dex-hardware-lens {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border: 1px solid #4f040e;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 28%, #f07080 0%, #c8102e 42%, #8c091d 74%, #5c0714 100%);
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        0 4px 0 #5c0714,
+        0 7px 13px rgba(40, 2, 9, 0.45);
+    transition: opacity 140ms steps(3, end);
+}
+
+.dex-edge.is-menu-collapsed .dex-hardware-lens {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.dex-edge .dex-hardware-led {
+    position: absolute;
+    right: 3px;
+    bottom: 7px;
+    width: 7px;
+    height: 7px;
+    border: 1px solid #123b10;
+    border-radius: 50%;
+    background: #9dff8c;
+    box-shadow: 0 0 6px rgba(157, 255, 140, 0.75);
+}
+
+.dex-edge .dex-hardware-hinge {
+    position: absolute;
+    top: 2px;
+    left: 92px;
+    right: 92px;
+    height: 5px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ffd3d8 0%, #b40e28 30%, #4a020c 100%);
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.24),
+        0 2px 3px rgba(0, 0, 0, 0.42);
+}
+
+.dex-edge .dex-hardware-hinge-barrel {
+    position: absolute;
+    top: -2px;
+    width: 26px;
+    height: 10px;
+    border: 1px solid #3f030b;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #ff8f9c 0%, #d21a36 45%, #7a0718 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.4),
+        0 2px 2px rgba(0, 0, 0, 0.3);
+}
+
+.dex-edge .dex-hardware-hinge-barrel:first-child {
+    left: 18%;
+}
+
+.dex-edge .dex-hardware-hinge-barrel:last-child {
+    right: 18%;
+}
+
+.dex-edge .dex-screw {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border: 1px solid #3f030b;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f4b9c1 0%, #a33a45 38%, #5c0714 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.dex-edge .dex-screw-tl {
+    top: 3px;
+    left: 76px;
+}
+
+.dex-edge .dex-screw-tr {
+    top: 3px;
+    right: 10px;
+}
+
+.dex-edge .dex-screw-bl {
+    bottom: 3px;
+    left: 10px;
+}
+
+.dex-edge .dex-screw-br {
+    bottom: 3px;
+    right: 10px;
+}
+
+/* Hardware lens assembly, reused by the corner and the ribbon. */
+
+.dex-lens-unit {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #f4f8fa 0%, #aeb9bd 32%, #5b666b 68%, #dbe3e6 100%);
+    box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.8),
+        0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.dex-lens-unit-rim {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 2px solid #202a2e;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d9eef2 0%, #7b8d92 46%, #2f3a3e 100%);
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+.dex-lens-unit-glass {
+    position: relative;
+    display: block;
+    width: 24px;
+    height: 24px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #c7f0f4 0%, #52a9bd 22%, #135a6f 55%, #06212b 100%);
+    box-shadow:
+        inset 0 0 7px rgba(0, 0, 0, 0.8),
+        inset 0 1px 2px rgba(255, 255, 255, 0.4);
+}
+
+.dex-lens-unit-glint {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    width: 8px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.82);
+    transform: rotate(-24deg);
+}
+
+.dex-lens-unit-small {
+    width: 28px;
+    height: 28px;
+}
+
+.dex-lens-unit-small .dex-lens-unit-rim {
+    width: 21px;
+    height: 21px;
+    border-width: 2px;
+}
+
+.dex-lens-unit-small .dex-lens-unit-glass {
+    width: 14px;
+    height: 14px;
+}
+
+.dex-lens-unit-small .dex-lens-unit-glint {
+    top: 2px;
+    left: 3px;
+    width: 5px;
+    height: 3px;
+}
+
+/* Speaker grille. */
+
+.dex-speaker-unit {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px 4px;
+    border: 1px solid #3f030c;
+    border-radius: 5px;
+    background: #5e0614;
+    box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.5),
+        0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.dex-speaker-unit span {
+    display: block;
+    width: 2px;
+    height: 10px;
+    border-radius: 2px;
+    background: #250207;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Sidebar becomes the device spine: header at top, hardware deck at bottom. */
+
+.dex-edge .dex-menu {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.dex-edge .dex-menu-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-color: #3e7365 transparent;
+}
+
+.dex-edge .dex-menu-inner::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.dex-edge .dex-edge-deck {
+    flex: none;
+    padding: 5px 9px 7px;
+    border-top: 2px solid #5c0714;
+    border-radius: 0 0 15px 15px;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 40%),
+        linear-gradient(180deg, #e8485c 0%, #c0102b 45%, #8c091d 100%);
+    box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -6px 10px rgba(70, 3, 14, 0.35);
+    color: #ffe9dd;
+}
+
+.dex-edge .dex-edge-deck-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 3px;
+    color: #ffd9d2;
+    font-family: 'Silkscreen', monospace;
+    font-size: 6px;
+    letter-spacing: 0.16em;
+    line-height: 1;
+}
+
+.dex-edge .dex-edge-deck-brand strong {
+    color: #fffdf1;
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+}
+
+.dex-edge .dex-edge-deck-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.dex-edge .dex-dpad-unit {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 44px;
+}
+
+.dex-edge .dex-dpad-unit-arm,
+.dex-edge .dex-dpad-unit-center {
+    position: absolute;
+    border: 1px solid #08090a;
+    background: linear-gradient(160deg, #4a4d50 0%, #222427 52%, #101113 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.7),
+        0 3px 0 #150306;
+}
+
+.dex-edge .dex-dpad-unit-up {
+    top: 0;
+    left: 15px;
+    width: 14px;
+    height: 16px;
+    border-radius: 4px 4px 1px 1px;
+}
+
+.dex-edge .dex-dpad-unit-right {
+    top: 15px;
+    right: 0;
+    width: 16px;
+    height: 14px;
+    border-radius: 1px 4px 4px 1px;
+}
+
+.dex-edge .dex-dpad-unit-down {
+    bottom: 0;
+    left: 15px;
+    width: 14px;
+    height: 16px;
+    border-radius: 1px 1px 4px 4px;
+}
+
+.dex-edge .dex-dpad-unit-left {
+    top: 15px;
+    left: 0;
+    width: 16px;
+    height: 14px;
+    border-radius: 4px 1px 1px 4px;
+}
+
+.dex-edge .dex-dpad-unit-center {
+    top: 16px;
+    left: 16px;
+    z-index: 2;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #6b6f73, #303236 60%, #17181a);
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.25),
+        0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.dex-edge .dex-edge-deck-ab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    transform: rotate(-12deg);
+}
+
+.dex-edge .dex-edge-button {
+    display: grid;
+    place-items: center;
+    width: 29px;
+    height: 29px;
+    border: 1px solid #4f040e;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 28%, #f07a88 0%, #d03247 26%, #a50d24 62%, #7a0718 100%);
+    color: #ffe9e5;
+    font-family: 'Silkscreen', monospace;
+    font-size: 10px;
+    text-shadow: 0 1px 0 #5c0714;
+    box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.35),
+        inset 0 -3px 5px rgba(60, 2, 10, 0.65),
+        0 3px 0 #56040f;
+}
+
+.dex-edge .dex-edge-button-b {
+    margin-top: 7px;
+}
+
+.dex-edge .dex-edge-button-a {
+    margin-top: -5px;
+}
+
+.dex-edge .dex-edge-deck-pills {
+    display: inline-flex;
+    flex: none;
+    flex-direction: column;
+    gap: 3px;
+    transform: rotate(-7deg);
+}
+
+.dex-edge .dex-edge-deck-pills span {
+    padding: 2px 6px;
+    border: 1px solid #1c1d1e;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #6b6e70, #3a3c3e);
+    color: #f7edda;
+    font-family: 'Silkscreen', monospace;
+    font-size: 6px;
+    letter-spacing: 0.03em;
+    text-align: center;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 1px 0 #25040a;
+}
+
+.dex-edge .dex-speaker-unit-deck {
+    margin-left: auto;
+    padding: 2px 3px;
+}
+
+.dex-edge .dex-speaker-unit-deck span {
+    height: 8px;
+}
+
+/* Reading measure: the composer follows the thread instead of stretching. */
+
+@media (min-width: 1024px) {
+    .dex-edge .dex-menu-bar {
+        padding-left: 62px;
+    }
+
+    .dex-edge .dex-composer {
+        padding-left: max(18px, calc((100% - 48rem) / 2));
+        padding-right: max(18px, calc((100% - 48rem) / 2));
+    }
+}
+
+/* Slim lid for tablet and phone, where the sidebar is a drawer. */
+
+.dex-edge .dex-edge-ribbon {
+    display: none;
+}
+
+@media (max-width: 1023px) {
+    .dex-edge .dex-stage {
+        padding: 0;
+        background: #3d0510;
+    }
+
+    .dex-edge .dex-device {
+        width: 100%;
+        height: 100%;
+    }
+
+    .dex-edge .dex-chassis {
+        padding: 8px;
+        border-radius: 18px;
+    }
+
+    .dex-edge .dex-edge-ribbon {
+        position: relative;
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        margin: 0 0 4px;
+        padding: 0 10px;
+        overflow: hidden;
+        border-radius: 10px 10px 0 0;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 46%),
+            linear-gradient(180deg, #e8485c 0%, #c0102b 58%, #8c091d 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .dex-edge .dex-edge-ribbon-led {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border: 1px solid #123b10;
+        border-radius: 50%;
+        background: #9dff8c;
+        box-shadow: 0 0 5px rgba(157, 255, 140, 0.7);
+    }
+
+    .dex-edge .dex-edge-ribbon-brand {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        gap: 1px;
+        margin-right: auto;
+        line-height: 1;
+    }
+
+    .dex-edge .dex-edge-ribbon-brand span {
+        color: #ffd9d2;
+        font-family: 'Silkscreen', monospace;
+        font-size: 6px;
+        letter-spacing: 0.18em;
+    }
+
+    .dex-edge .dex-edge-ribbon-brand strong {
+        color: #fffdf1;
+        font-family: 'Silkscreen', monospace;
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0.05em;
+    }
+
+    .dex-edge .dex-speaker-unit-ribbon span {
+        height: 9px;
+    }
+
+    .dex-edge .dex-edge-ribbon-hinge {
+        position: absolute;
+        right: 12px;
+        bottom: 0;
+        left: 12px;
+        height: 4px;
+        background: linear-gradient(180deg, #ffd3d8 0%, #a61228 36%, #3f030b 100%);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    .dex-edge .dex-edge-ribbon-hinge span {
+        position: absolute;
+        top: -2px;
+        width: 20px;
+        height: 6px;
+        border-radius: 3px;
+        background: linear-gradient(180deg, #ff8f9c, #8c091d);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.35),
+            0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .dex-edge .dex-edge-ribbon-hinge span:first-child {
+        left: 22%;
+    }
+
+    .dex-edge .dex-edge-ribbon-hinge span:last-child {
+        right: 22%;
+    }
+
+    .dex-edge .dex-hardware {
+        display: none;
+    }
+
+    .dex-edge .dex-bezel {
+        border-radius: 0 0 11px 11px;
+    }
+
+    .dex-edge .dex-screen {
+        border-radius: 0 0 11px 11px;
+    }
+
+    .dex-edge .dex-menu-bar {
+        padding-left: 10px;
+    }
+}
+
+@media (max-width: 720px) {
+    .dex-edge .dex-chassis {
+        padding: 5px;
+        border-radius: 12px;
+    }
+
+    .dex-edge .dex-edge-ribbon {
+        height: 30px;
+        margin-bottom: 3px;
+        padding: 0 7px;
+        gap: 6px;
+        border-radius: 8px 8px 0 0;
+    }
+
+    .dex-edge .dex-edge-ribbon-brand span {
+        font-size: 5px;
+    }
+
+    .dex-edge .dex-edge-ribbon-brand strong {
+        font-size: 9px;
+    }
+
+    .dex-edge .dex-speaker-unit-ribbon {
+        padding: 2px 3px;
+    }
+
+    .dex-edge .dex-speaker-unit-ribbon span {
+        height: 7px;
+    }
+
+    .dex-edge .dex-bezel {
+        border-radius: 0 0 8px 8px;
+    }
+
+    .dex-edge .dex-screen {
+        border-radius: 0 0 8px 8px;
+    }
+}
+
+@media (max-width: 420px) {
+    .dex-edge .dex-speaker-unit-ribbon span:nth-child(n + 4) {
+        display: none;
+    }
+}
+
+/* There is enough height to balance the empty state without hiding the input. */
+
+@media (min-width: 721px) and (min-height: 780px) {
+    .dex-edge .dex-chat .dex-empty {
+        margin: auto 0;
     }
 }

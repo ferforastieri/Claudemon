@@ -1,10 +1,8 @@
-use laravel::auth::Auth;
 use laravel::head::{self, Head, OgImage};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::models::User;
-use crate::services::{ai_chat, pokedex};
+use crate::services::pokedex;
 
 const PER_PAGE: u32 = 24;
 
@@ -15,21 +13,10 @@ pub struct PokedexFilters {
     #[default = 1]
     #[validate(min_value(1))]
     page: u32,
-    #[default]
-    direction: String,
 }
 
-pub async fn index(auth: Auth<User>, Query(filters): Query<PokedexFilters>) -> laravel::Result<Page> {
+pub async fn index(Query(filters): Query<PokedexFilters>) -> laravel::Result<Page> {
     let query = filters.q.trim();
-    let preview = matches!(filters.direction.as_str(), "a" | "b" | "c" | "b2");
-    let (chat, authenticated) = if preview {
-        match auth.user().await? {
-            Some(user) => (ai_chat::load(user.id).await?, true),
-            None => (None, false),
-        }
-    } else {
-        (None, false)
-    };
     let listing = pokedex::listing(query, filters.page, PER_PAGE).await?;
 
     head::merge(
@@ -47,8 +34,6 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<PokedexFilters>) -> l
         props! {
             listing,
             q => query,
-            chat,
-            authenticated,
         },
     ))
 }
