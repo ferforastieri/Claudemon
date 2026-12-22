@@ -12,7 +12,7 @@ pub mod search;
 pub mod teams;
 
 pub use admin::{AdminNewsIndex, AdminNewsShow};
-pub use auth::{ForgotPassword, Login, Register, ResetPassword, VerifyEmail, VerifyEmailLink};
+pub use auth::{Login, Register};
 pub use cards::{CardsIndex, CardsShow};
 pub use competitive::{CompetitiveIndex, CompetitiveShow};
 pub use error::NotFound;

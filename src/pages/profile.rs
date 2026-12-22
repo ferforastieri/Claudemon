@@ -200,14 +200,6 @@ fn ProfileForm(user: User, on_saved: EventHandler<()>, on_deleted: EventHandler<
                     Link { class: "link font-semibold", to: "/admin/noticias", "Abrir moderação de notícias" }
                 }
             }
-            if user.email_verified_at.is_some() {
-                p { class: "note mb-5", "E-mail confirmado." }
-            } else {
-                p { class: "note mb-5 border-torchic",
-                    "Seu e-mail ainda não foi confirmado. "
-                    Link { class: "link font-semibold", to: "/verify-email", "Confirmar agora" }
-                }
-            }
 
             section {
                 h2 { class: "dex-section-title", "Dados do treinador" }

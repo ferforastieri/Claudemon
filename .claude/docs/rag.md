@@ -5,10 +5,9 @@
 - PostgreSQL com extensão `pgvector`; a CI usa `pgvector/pgvector:pg18`.
 - Tabelas `documents` e `document_chunks`; `embedding vector(768)` com índice
   HNSW (`vector_cosine_ops`).
-- Embeddings de 768 dimensões via Workers AI/AI Gateway.
+- Embeddings de 768 dimensões via Workers AI.
 - Variáveis: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
-  `CLOUDFLARE_AI_GATEWAY_ID`, `CLOUDFLARE_AI_EMBEDDING_MODEL` e
-  `AI_CHAT_TIMEOUT`.
+  `CLOUDFLARE_AI_EMBEDDING_MODEL` e `AI_CHAT_TIMEOUT`.
 
 ## Pipeline
 

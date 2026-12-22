@@ -14,8 +14,6 @@ pub mod db;
 #[cfg(feature = "server")]
 pub mod error;
 pub mod format;
-#[cfg(feature = "server")]
-pub mod mail;
 pub mod pages;
 pub mod rpc;
 #[cfg(feature = "server")]
@@ -69,14 +67,6 @@ pub enum Route {
     Login {},
     #[route("/register")]
     Register {},
-    #[route("/forgot-password")]
-    ForgotPassword {},
-    #[route("/reset-password/:token?:email")]
-    ResetPassword { token: String, email: Option<String> },
-    #[route("/verify-email")]
-    VerifyEmail {},
-    #[route("/verify-email/:id/:hash?:expires&:signature")]
-    VerifyEmailLink { id: String, hash: String, expires: Option<String>, signature: Option<String> },
     #[route("/perfil")]
     Profile {},
     #[route("/times")]

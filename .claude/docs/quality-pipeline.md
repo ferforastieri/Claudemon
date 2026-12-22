@@ -65,18 +65,15 @@ completo. Não use como rotina.
 - `cargo audit` no job do GitHub, cobrindo o `Cargo.lock` da raiz.
 - Dependabot semanal para Cargo e GitHub Actions.
 - Confirme `Secret scanning` e `Push protection` em **Settings → Code security**
-  (repositório público). Nunca comite `.env`, token, chave Cloudflare/Resend ou
-  secrets de deploy.
+  (repositório público). Nunca comite `.env`, token ou chave Cloudflare.
 
 ## Gitea runner de deploy
 
 O runner Gitea preparado no servidor precisa estar online com o label
 `claudemon` (o mesmo usado em `.gitea/workflows/deploy.yml`). Ele executa o
 deploy em `/opt/claudemon` com os secrets `APP_KEY`, `DB_PASSWORD`,
-`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
-`CLOUDFLARE_AI_GATEWAY_ID` (opcional), `CLOUDFLARE_TUNNEL_TOKEN` e
-`RESEND_API_KEY` (opcional). O runner do Gitea não executa workflows do GitHub;
-são esteiras separadas.
+`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_TUNNEL_TOKEN`.
+O runner do Gitea não executa workflows do GitHub; são esteiras separadas.
 
 ## Antes de abrir o PR
 

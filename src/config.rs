@@ -3,7 +3,6 @@ use std::time::Duration;
 pub struct AiConfig {
     pub account_id: Option<String>,
     pub api_token: Option<String>,
-    pub gateway_id: Option<String>,
     pub model: String,
     pub embedding_model: String,
     pub timeout: Duration,
@@ -22,9 +21,6 @@ impl AiConfig {
             api_token: std::env::var("CLOUDFLARE_API_TOKEN")
                 .ok()
                 .filter(|value| !value.is_empty()),
-            gateway_id: std::env::var("CLOUDFLARE_AI_GATEWAY_ID")
-                .ok()
-                .filter(|value| !value.is_empty()),
             model: std::env::var("CLOUDFLARE_AI_MODEL")
                 .ok()
                 .filter(|value| !value.is_empty())
@@ -40,22 +36,6 @@ impl AiConfig {
     pub fn account(&self) -> &str {
         self.account_id.as_deref().unwrap_or("test")
     }
-}
-
-pub fn app_url() -> String {
-    std::env::var("APP_URL")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "http://localhost:8080".to_string())
-        .trim_end_matches('/')
-        .to_string()
-}
-
-pub fn app_key() -> String {
-    std::env::var("APP_KEY")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "claudemon-local-key".to_string())
 }
 
 pub fn bcrypt_rounds() -> u32 {
@@ -78,15 +58,6 @@ pub fn ai_api_base() -> String {
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "https://api.cloudflare.com/client/v4".to_string())
-        .trim_end_matches('/')
-        .to_string()
-}
-
-pub fn ai_gateway_base() -> String {
-    std::env::var("CLAUDEMON_AI_GATEWAY_BASE")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "https://gateway.ai.cloudflare.com/v1".to_string())
         .trim_end_matches('/')
         .to_string()
 }

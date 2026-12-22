@@ -11,26 +11,12 @@ pub async fn embed(texts: &[String]) -> AppResult<Vec<Vec<f32>>> {
     }
     let config = AiConfig::from_env();
     let account = config.account();
-    let (url, payload) = match config.gateway_id.as_deref() {
-        Some(gateway) => (
-            format!(
-                "{}/{account}/{gateway}/workers-ai/v1/embeddings",
-                crate::config::ai_gateway_base()
-            ),
-            json!({
-                "model": config.embedding_model,
-                "input": texts,
-            }),
-        ),
-        None => (
-            format!(
-                "{}/accounts/{account}/ai/run/{}",
-                crate::config::ai_api_base(),
-                config.embedding_model
-            ),
-            json!({ "text": texts }),
-        ),
-    };
+    let url = format!(
+        "{}/accounts/{account}/ai/run/{}",
+        crate::config::ai_api_base(),
+        config.embedding_model
+    );
+    let payload = json!({ "text": texts });
 
     let client = crate::config::http_client(config.timeout);
     let mut request = client.post(&url).json(&payload);

@@ -2,23 +2,18 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::sqlx::{PgPool, Row};
-use chrono::{NaiveDateTime, Utc};
-use serde::Deserialize;
-use serde_json::{Value, json};
-use sha1::Sha1;
-use sha2::{Digest, Sha256};
-
-use crate::config::{app_key, app_url};
 use crate::db::{db, format_optional_timestamp, format_timestamp, now_db};
 use crate::error::{AppError, AppResult};
-use crate::mail;
 use crate::rpc::{RpcRequest, RpcResponse};
 use crate::services::{
     ai_chat, cards, cards_sync, competitive, competitive_sync, damage, news, news_ingest, pokedex, pokemon_sync, rag,
     search, tcgdex, teams,
 };
+use crate::sqlx::{PgPool, Row};
 use crate::types::*;
+use chrono::NaiveDateTime;
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 #[derive(Clone)]
 struct AccountRow {
@@ -258,35 +253,6 @@ fn rate_clear(key: &str) {
     }
 }
 
-fn verification_hash(email: &str) -> String {
-    hex::encode(Sha1::digest(email.as_bytes()))
-}
-
-fn verification_signature(id: i64, hash: &str, expires: i64) -> String {
-    hex::encode(Sha256::digest(
-        format!("{id}:{hash}:{expires}:{}", app_key()).as_bytes(),
-    ))
-}
-
-fn verification_url(id: i64, email: &str) -> String {
-    let hash = verification_hash(email);
-    let expires = Utc::now().timestamp() + 3600;
-    let signature = verification_signature(id, &hash, expires);
-    format!(
-        "{}/verify-email/{id}/{hash}?expires={expires}&signature={signature}",
-        app_url()
-    )
-}
-
-async fn send_verification(pool: &PgPool, user: &AccountRow) -> AppResult<()> {
-    let url = verification_url(user.id, &user.email);
-    if let Err(error) = mail::send_verification_email(&user.email, &url).await {
-        tracing::warn!(error = %error, "failed to send verification email");
-    }
-    let _ = pool;
-    Ok(())
-}
-
 async fn handle_register(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
     rate_guard("register", 5, 60)?;
     let body = &request.body;
@@ -345,7 +311,7 @@ async fn handle_register(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcRe
     let now = now_db();
     let id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO users (name, email, email_verified_at, password, remember_token, created_at, updated_at, is_admin)
-         VALUES ($1, $2, NULL, $3, NULL, $4, $4, false) RETURNING id",
+         VALUES ($1, $2, $4, $3, NULL, $4, $4, false) RETURNING id",
     )
     .bind(&name)
     .bind(&email)
@@ -353,21 +319,10 @@ async fn handle_register(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcRe
     .bind(now)
     .fetch_one(pool)
     .await?;
-    let user = AccountRow {
-        id,
-        name,
-        email,
-        password: hash,
-        email_verified_at: None,
-        is_admin: false,
-        created_at: Some(now),
-        updated_at: Some(now),
-    };
-    send_verification(pool, &user).await?;
     let token = create_session(pool, id).await?;
     Ok(ok_with_token(
         json!({
-            "status": "Conta criada. Enviamos um link para confirmar seu e-mail.",
+            "status": "Conta criada.",
             "redirect": "/perfil",
         }),
         token,
@@ -435,259 +390,6 @@ async fn handle_logout(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResp
     Ok(response)
 }
 
-async fn handle_forgot_password(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
-    rate_guard("forgot-password", 3, 60)?;
-    let email = request
-        .body
-        .get("email")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
-    let mut errors = BTreeMap::new();
-    if email.is_empty() {
-        add_error(&mut errors, "email", "Informe seu e-mail.");
-    } else if !is_email(&email) {
-        add_error(&mut errors, "email", "Informe um e-mail válido.");
-    }
-    if !errors.is_empty() {
-        return Err(validation(errors));
-    }
-    let user = crate::sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
-        .bind(&email)
-        .fetch_optional(pool)
-        .await?;
-    if let Some(row) = user {
-        let user = account_from_row(&row);
-        let key = format!("password_reset:web:{}", user.id);
-        let now = now_db();
-        if let Some(existing) = cache_get(pool, &key).await? {
-            let recent = existing
-                .get("created")
-                .and_then(Value::as_i64)
-                .map(|created| Utc::now().timestamp_millis() - created < 60_000)
-                .unwrap_or(false);
-            if !recent {
-                issue_reset_token(pool, &user, &key, now).await?;
-            }
-        } else {
-            issue_reset_token(pool, &user, &key, now).await?;
-        }
-    }
-    Ok(ok(json!({
-        "status": "Se esse e-mail tiver uma conta, enviamos um link para redefinir a senha.",
-    })))
-}
-
-async fn issue_reset_token(pool: &PgPool, user: &AccountRow, key: &str, now: NaiveDateTime) -> AppResult<()> {
-    let token = crate::db::random_token();
-    let hash = hex::encode(Sha256::digest(
-        format!("{}\n{}\n{}", token, user.email, app_key()).as_bytes(),
-    ));
-    let created = Utc::now().timestamp_millis();
-    let value = json!({ "hash": hash, "created": created });
-    let expiration = now + chrono::Duration::minutes(60);
-    cache_put(pool, key, &value, expiration).await?;
-    let url = format!(
-        "{}/reset-password/{}?email={}",
-        app_url(),
-        token,
-        urlencoding::encode(&user.email)
-    );
-    if let Err(error) = mail::send_reset_email(&user.email, &url).await {
-        tracing::warn!(error = %error, "failed to send reset email");
-        let _ = cache_forget(pool, key).await;
-        return Err(AppError::internal(error));
-    }
-    Ok(())
-}
-
-async fn cache_get(pool: &PgPool, key: &str) -> AppResult<Option<Value>> {
-    let row = crate::sqlx::query("SELECT value, expiration FROM cache WHERE key = $1")
-        .bind(key)
-        .fetch_optional(pool)
-        .await?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
-    let expiration: NaiveDateTime = row.get("expiration");
-    if expiration <= now_db() {
-        let _ = cache_forget(pool, key).await;
-        return Ok(None);
-    }
-    let value: String = row.get("value");
-    Ok(serde_json::from_str(&value).ok())
-}
-
-async fn cache_put(pool: &PgPool, key: &str, value: &Value, expiration: NaiveDateTime) -> AppResult<()> {
-    crate::sqlx::query(
-        "INSERT INTO cache (key, value, expiration) VALUES ($1, $2, $3)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value, expiration = excluded.expiration",
-    )
-    .bind(key)
-    .bind(value.to_string())
-    .bind(expiration)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-async fn cache_forget(pool: &PgPool, key: &str) -> AppResult<bool> {
-    let result = crate::sqlx::query("DELETE FROM cache WHERE key = $1")
-        .bind(key)
-        .execute(pool)
-        .await?;
-    Ok(result.rows_affected() > 0)
-}
-
-async fn handle_reset_lookup(
-    pool: &PgPool,
-    token: String,
-    params: &BTreeMap<String, String>,
-) -> AppResult<RpcResponse> {
-    let email = params.get("email").cloned().unwrap_or_default().to_lowercase();
-    let valid = reset_user(pool, &email, &token).await?.is_some();
-    Ok(ok(json!({ "token": token, "email": email, "valid": valid })))
-}
-
-async fn reset_user(pool: &PgPool, email: &str, token: &str) -> AppResult<Option<AccountRow>> {
-    if email.trim().is_empty() || token.trim().is_empty() {
-        return Ok(None);
-    }
-    let row = crate::sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
-        .bind(email.trim().to_lowercase())
-        .fetch_optional(pool)
-        .await?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
-    let user = account_from_row(&row);
-    let key = format!("password_reset:web:{}", user.id);
-    let Some(entry) = cache_get(pool, &key).await? else {
-        return Ok(None);
-    };
-    let expected = hex::encode(Sha256::digest(
-        format!("{}\n{}\n{}", token, user.email, app_key()).as_bytes(),
-    ));
-    if entry.get("hash").and_then(Value::as_str) == Some(expected.as_str()) {
-        Ok(Some(user))
-    } else {
-        Ok(None)
-    }
-}
-
-async fn handle_reset_password(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
-    rate_guard("reset-password", 5, 60)?;
-    let body = &request.body;
-    let token = body
-        .get("token")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    let email = body
-        .get("email")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
-    let password = body.get("password").and_then(Value::as_str).unwrap_or("");
-    let confirmation = body
-        .get("password_confirmation")
-        .or_else(|| body.get("passwordConfirmation"))
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let mut errors = BTreeMap::new();
-    if token.is_empty() {
-        add_error(&mut errors, "token", "O link de redefinição é inválido.");
-    }
-    if email.is_empty() {
-        add_error(&mut errors, "email", "Informe seu e-mail.");
-    } else if !is_email(&email) {
-        add_error(&mut errors, "email", "Informe um e-mail válido.");
-    }
-    if password.is_empty() {
-        add_error(&mut errors, "password", "Informe uma nova senha.");
-    } else if password.len() < 8 {
-        add_error(&mut errors, "password", "A senha precisa ter pelo menos 8 caracteres.");
-    }
-    if password != confirmation {
-        add_error(&mut errors, "password", "As senhas não coincidem.");
-        add_error(&mut errors, "password_confirmation", "As senhas não coincidem.");
-    }
-    if !errors.is_empty() {
-        return Err(validation(errors));
-    }
-    let Some(user) = reset_user(pool, &email, &token).await? else {
-        let mut errors = BTreeMap::new();
-        add_error(&mut errors, "email", "Este link de redefinição é inválido ou expirou.");
-        return Err(validation(errors));
-    };
-    let key = format!("password_reset:web:{}", user.id);
-    cache_forget(pool, &key).await?;
-    let hash = hash_password(password)?;
-    let now = now_db();
-    crate::sqlx::query("UPDATE users SET password = $1, remember_token = NULL, updated_at = $2 WHERE id = $3")
-        .bind(&hash)
-        .bind(now)
-        .bind(user.id)
-        .execute(pool)
-        .await?;
-    crate::sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-        .bind(user.id)
-        .execute(pool)
-        .await?;
-    Ok(ok(json!({
-        "status": "Senha redefinida. Faça login com a nova senha.",
-        "redirect": "/login",
-    })))
-}
-
-async fn handle_verify_resend(pool: &PgPool, user: AccountRow) -> AppResult<RpcResponse> {
-    if user.email_verified_at.is_some() {
-        return Ok(ok(json!({ "redirect": "/perfil" })));
-    }
-    send_verification(pool, &user).await?;
-    Ok(ok(json!({ "status": "Enviamos um novo link de verificação." })))
-}
-
-async fn handle_verify_confirm(
-    pool: &PgPool,
-    user: AccountRow,
-    id: &str,
-    hash: &str,
-    params: &BTreeMap<String, String>,
-) -> AppResult<RpcResponse> {
-    let expires = params
-        .get("expires")
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(0);
-    let signature = params.get("signature").cloned().unwrap_or_default();
-    let expected_signature = verification_signature(user.id, hash, expires);
-    let valid = id == user.id.to_string()
-        && hash == verification_hash(&user.email)
-        && expires >= Utc::now().timestamp()
-        && signature == expected_signature;
-    if !valid {
-        return Err(AppError::new(
-            403,
-            "Esse link de verificação expirou ou é inválido. Peça um novo link.",
-        ));
-    }
-    if user.email_verified_at.is_none() {
-        let now = now_db();
-        crate::sqlx::query("UPDATE users SET email_verified_at = $1, updated_at = $1 WHERE id = $2")
-            .bind(now)
-            .bind(user.id)
-            .execute(pool)
-            .await?;
-    }
-    Ok(ok(json!({
-        "status": "E-mail confirmado.",
-        "redirect": "/perfil",
-    })))
-}
-
 async fn handle_profile_get(user: AccountRow) -> AppResult<RpcResponse> {
     Ok(ok(json!({ "user": user.public() })))
 }
@@ -741,36 +443,14 @@ async fn handle_profile_update(pool: &PgPool, request: &RpcRequest, user: Accoun
         return Err(validation(errors));
     }
     let now = now_db();
-    if user.email != email {
-        crate::sqlx::query(
-            "UPDATE users SET name = $1, email = $2, email_verified_at = NULL, updated_at = $3 WHERE id = $4",
-        )
+    crate::sqlx::query("UPDATE users SET name = $1, email = $2, updated_at = $3 WHERE id = $4")
         .bind(&name)
         .bind(&email)
         .bind(now)
         .bind(user.id)
         .execute(pool)
         .await?;
-        let updated = AccountRow {
-            name,
-            email,
-            email_verified_at: None,
-            updated_at: Some(now),
-            ..user
-        };
-        send_verification(pool, &updated).await?;
-        Ok(ok(json!({
-            "status": "Perfil atualizado. Enviamos um link para confirmar o novo e-mail.",
-        })))
-    } else {
-        crate::sqlx::query("UPDATE users SET name = $1, updated_at = $2 WHERE id = $3")
-            .bind(&name)
-            .bind(now)
-            .bind(user.id)
-            .execute(pool)
-            .await?;
-        Ok(ok(json!({ "status": "Perfil atualizado." })))
-    }
+    Ok(ok(json!({ "status": "Perfil atualizado." })))
 }
 
 async fn handle_profile_password(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
@@ -843,12 +523,6 @@ async fn handle_account_delete(pool: &PgPool, request: &RpcRequest, user: Accoun
     }));
     response.clear_token = true;
     Ok(response)
-}
-
-async fn handle_verify_resend_route(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
-    rate_guard("verification-resend", 6, 60)?;
-    let user = require_user(pool, request).await?;
-    handle_verify_resend(pool, user).await
 }
 
 async fn handle_home(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
@@ -1757,9 +1431,6 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResp
         ("POST", "/api/register") => handle_register(pool, &request).await,
         ("POST", "/api/login") => handle_login(pool, &request).await,
         ("POST", "/api/logout") => handle_logout(pool, &request).await,
-        ("POST", "/api/forgot-password") => handle_forgot_password(pool, &request).await,
-        ("POST", "/api/reset-password") => handle_reset_password(pool, &request).await,
-        ("POST", "/api/verify-email") => handle_verify_resend_route(pool, &request).await,
         ("GET", "/api/pokedex") => handle_pokedex_index(pool, &params).await,
         ("GET", "/api/cartas") => handle_cards_index(pool, &params).await,
         ("GET", "/api/buscar") => handle_search(pool, &params).await,
@@ -1811,17 +1482,11 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResp
             rate_guard("admin-sources", 10, 60)?;
             handle_admin_source_add(pool, &request).await
         }
-        _ => dispatch_prefixed(pool, &request, &path, &params, &method).await,
+        _ => dispatch_prefixed(pool, &request, &path, &method).await,
     }
 }
 
-async fn dispatch_prefixed(
-    pool: &PgPool,
-    request: &RpcRequest,
-    path: &str,
-    params: &BTreeMap<String, String>,
-    method: &str,
-) -> AppResult<RpcResponse> {
+async fn dispatch_prefixed(pool: &PgPool, request: &RpcRequest, path: &str, method: &str) -> AppResult<RpcResponse> {
     if method == "GET" {
         if let Some(rest) = path.strip_prefix("/api/pokedex/") {
             return handle_pokedex_show(pool, rest).await;
@@ -1835,18 +1500,8 @@ async fn dispatch_prefixed(
         if let Some(rest) = path.strip_prefix("/api/competitivo/") {
             return handle_competitive_show(pool, rest).await;
         }
-        if let Some(rest) = path.strip_prefix("/api/reset-password/") {
-            return handle_reset_lookup(pool, decode_segment(rest), params).await;
-        }
         if let Some(rest) = path.strip_prefix("/api/times/publico/") {
             return handle_public_team(pool, rest).await;
-        }
-        if let Some(rest) = path.strip_prefix("/api/verify-email/") {
-            let parts: Vec<&str> = rest.split('/').collect();
-            if parts.len() == 2 {
-                let user = require_user(pool, request).await?;
-                return handle_verify_confirm(pool, user, parts[0], parts[1], params).await;
-            }
         }
         if let Some(rest) = path.strip_prefix("/api/teams/") {
             let user = require_user(pool, request).await?;

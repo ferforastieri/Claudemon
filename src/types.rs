@@ -628,14 +628,6 @@ pub struct ProfileData {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ResetPasswordData {
-    pub token: String,
-    pub email: String,
-    pub valid: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct MutationResponse {
     #[serde(default)]
     pub status: Option<String>,

@@ -12,17 +12,13 @@
   `clear_token`.
 - O primeiro admin é promovido via `user:admin <email>` ou `UPDATE users SET
   is_admin = true`. Rotas `/api/admin/*` exigem `is_admin` (403/401).
-- Recuperação de senha guarda token com hash na tabela `cache`, validade de
-  60 minutos, uso único e janela de reenvio de 60s; o e-mail usa Resend quando
-  configurado ou transporte `log`.
-- Verificação de e-mail usa link assinado com `APP_KEY` e validade de 60 min.
 
 ## Rate limits
 
 Limites por janela de 60s no servidor: login 5 falhas por e-mail, cadastro 5,
-esqueci a senha 3, reset 5, perfil 10, senha 5, reenvio de verificação 6, chat
-10 por usuário, exportação 5, exclusão 3, escrita de times 10, análise de dano
-30, escrita admin 30, fontes admin 10, busca/pokédex/cartas 60.
+perfil 10, senha 5, chat 10 por usuário, exportação 5, exclusão 3, escrita de
+times 10, análise de dano 30, escrita admin 30, fontes admin 10,
+busca/pokédex/cartas 60.
 
 ## Entrada e validação
 
@@ -51,7 +47,7 @@ em uma futura camada de egress.
 - Exportação (`/api/account/export`) e exclusão exigem autenticação; exclusão
   pede senha atual e `EXCLUIR`, removendo conta, sessões, times, chat e revisões
   associadas via FK/cascade.
-- Chaves Cloudflare/Resend ficam apenas no servidor; nunca no frontend.
+- Chaves Cloudflare ficam apenas no servidor; nunca no frontend.
 
 ## Dependências
 

@@ -467,12 +467,7 @@ pub fn active_section(route: &Route) -> &'static str {
         | Route::TeamAnalysis { .. }
         | Route::PublicTeam { .. } => "/times",
         Route::SearchIndex { .. } => "/buscar",
-        Route::Login {}
-        | Route::Register {}
-        | Route::ForgotPassword {}
-        | Route::ResetPassword { .. }
-        | Route::VerifyEmail {}
-        | Route::Profile {} => "/perfil",
+        Route::Login {} | Route::Register {} | Route::Profile {} => "/perfil",
         _ => "",
     }
 }

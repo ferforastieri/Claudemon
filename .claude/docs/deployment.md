@@ -10,9 +10,8 @@
 - PostgreSQL com as extensões `vector` e `pg_trgm`, usuário/banco
   `claudemon` e `DATABASE_URL` configurado.
 - `/etc/claudemon/claudemon.env` (modo 600) com `APP_KEY`, `APP_URL`,
-  `DATABASE_URL`, `BCRYPT_ROUNDS`, `MAIL_*`/`RESEND_API_KEY`,
-  `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
-  `CLOUDFLARE_AI_GATEWAY_ID`, `CLOUDFLARE_AI_MODEL`,
+  `DATABASE_URL`, `BCRYPT_ROUNDS`, `CLOUDFLARE_ACCOUNT_ID`,
+  `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL`,
   `CLOUDFLARE_AI_EMBEDDING_MODEL` e `AI_CHAT_TIMEOUT`.
 - Caddy/nginx/cloudflared para TLS e borda.
 
@@ -38,7 +37,7 @@ Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
 
 O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo
 `DATABASE_URL`, `APP_URL`, `APP_KEY`, `PORT=8000`, `DIOXUS_PUBLIC_PATH` e
-variáveis de IA/e-mail), cria role/banco/extensões `vector` e `pg_trgm` se
+variáveis de IA), cria role/banco/extensões `vector` e `pg_trgm` se
 faltarem, instala as unidades systemd em `deploy/systemd/`, configura o backup
 diário e o Cloudflare Tunnel. Em banco já existente, `./claudemon migrate` apenas
 verifica a presença de `public.users` e não altera o schema. O worker

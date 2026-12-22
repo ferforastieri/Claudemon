@@ -131,7 +131,7 @@ pub async fn send(pool: &PgPool, user_id: i64, content: &str) -> AppResult<()> {
         {
             messages.push(json!({
                 "role": "assistant",
-                "content": reply.content,
+                "content": reply.content.as_deref().unwrap_or(""),
                 "tool_calls": calls,
             }));
             for call in calls {
@@ -224,36 +224,18 @@ fn usage_pointer(body: &Value, field: &str) -> Option<i32> {
 
 async fn provider(config: &AiConfig, messages: &[Value]) -> AppResult<ProviderReply> {
     let account = config.account();
-    let (url, payload) = match config.gateway_id.as_deref().filter(|gateway| !gateway.is_empty()) {
-        Some(gateway) => (
-            format!(
-                "{}/{account}/{gateway}/workers-ai/v1/chat/completions",
-                crate::config::ai_gateway_base()
-            ),
-            json!({
-                "model": config.model,
-                "messages": messages,
-                "max_tokens": 800,
-                "temperature": 0.3,
-                "tools": tools::definitions(),
-                "tool_choice": "auto",
-            }),
-        ),
-        None => (
-            format!(
-                "{}/accounts/{account}/ai/run/{}",
-                crate::config::ai_api_base(),
-                config.model
-            ),
-            json!({
-                "messages": messages,
-                "max_tokens": 800,
-                "temperature": 0.3,
-                "tools": tools::definitions(),
-                "tool_choice": "auto",
-            }),
-        ),
-    };
+    let url = format!(
+        "{}/accounts/{account}/ai/run/{}",
+        crate::config::ai_api_base(),
+        config.model
+    );
+    let payload = json!({
+        "messages": messages,
+        "max_tokens": 800,
+        "temperature": 0.3,
+        "tools": tools::definitions(),
+        "tool_choice": "auto",
+    });
     let client = crate::config::http_client(config.timeout);
     let mut request = client.post(&url).json(&payload);
     if let Some(token) = config.api_token.as_deref() {

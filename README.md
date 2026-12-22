@@ -10,13 +10,13 @@ O projeto é uma única crate Dioxus 0.7 em Rust, sem Laravel, React, Inertia, V
 - **Android (Dioxus Native)**: o mesmo código de UI usa `dioxus/native` (Blitz/Vello/WGPU/Winit), com `NativeActivity` em `android/MainActivity.kt`. Não há WebView.
 - **Comunicação**: `src/api.rs` envia comandos para a server function `POST /api/rpc` (`src/rpc.rs`). No web fica na mesma origem; no Android usa `CLAUDEMON_API_URL`/`CLAUDEMON_PORTAL_URL`.
 - **Banco**: PostgreSQL com as **mesmas tabelas, colunas, sequências, índices e constraints** do backend anterior, incluindo `pgvector` (`vector(768)` em `document_chunks` com índice HNSW) e `pg_trgm`. O schema completo está em `database/schema.sql` e só é aplicado automaticamente quando o banco está vazio (`public.users` ausente); um banco existente não é alterado.
-- **IA e RAG**: chat com **Cloudflare Workers AI / AI Gateway**, embeddings de 768 dimensões, indexação de notícias publicadas, Pokédex, cartas e competitivo em `documents`/`document_chunks`, busca vetorial + textual e ferramentas tipadas com citações.
+- **IA e RAG**: chat com **Cloudflare Workers AI**, embeddings de 768 dimensões, indexação de notícias publicadas, Pokédex, cartas e competitivo em `documents`/`document_chunks`, busca vetorial + textual e ferramentas tipadas com citações.
 - **Arquivos estáticos**: CSS e marca são embutidos pelo pipeline de assets do Dioxus (`assets/`).
 
 ## Funcionalidades
 
 - Portal responsivo em Dioxus com home, Pokédex, cartas e preços, busca global, notícias, competitivo, times, conta, moderação de notícias e páginas legais.
-- Contas com cadastro, login, logout, recuperação de senha, verificação de e-mail e perfil. Senhas usam bcrypt compatível com os hashes antigos (`$2y$`); sessões ficam na tabela `sessions`.
+- Contas com cadastro, login, logout e perfil. Senhas usam bcrypt compatível com os hashes antigos (`$2y$`); sessões ficam na tabela `sessions`.
 - Times privados com até seis Pokémon, validação de EVs/IVs, cláusula de espécie/item, banlist por formato, link público somente leitura, análise de fraquezas/cobertura/tiers de velocidade e calculadora de dano determinística.
 - Notícias por fontes RSS/Atom (ingestão como rascunho, deduplicação, sanitização, moderação e fila de revisão).
 - Sincronizações com PokéAPI, TCGdex (TCG e Pocket) e Smogon, além de `rag:index` e `news:source:add`.
@@ -64,18 +64,15 @@ cargo run --features server -- user:admin voce@exemplo.com
 
 ## IA e variáveis de ambiente
 
-O chat e os embeddings usam Cloudflare Workers AI (direto ou via AI Gateway):
+O chat e os embeddings usam Cloudflare Workers AI:
 
 | Variável | Uso |
 |---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | Conta Cloudflare |
 | `CLOUDFLARE_API_TOKEN` | Token com permissão Workers AI |
-| `CLOUDFLARE_AI_GATEWAY_ID` | Gateway opcional (vazio usa endpoint direto) |
 | `CLOUDFLARE_AI_MODEL` | Modelo de chat (padrão `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) |
 | `CLOUDFLARE_AI_EMBEDDING_MODEL` | Modelo de embeddings (padrão `@cf/baai/bge-base-en-v1.5`, 768 dimensões) |
 | `AI_CHAT_TIMEOUT` | Timeout em segundos (padrão 30) |
-
-E-mail de verificação e redefinição usa Resend quando `RESEND_API_KEY` está definido; com `MAIL_MAILER=log` (padrão) o conteúdo é registrado no log.
 
 ## Testes e qualidade
 
@@ -128,7 +125,7 @@ As telas estão em `docs/screenshots/`:
 
 ## Deploy (Gitea Actions)
 
-O deploy de produção roda no Gitea (`.gitea/workflows/deploy.yml`) no runner local com label `claudemon`, em push para `main` ou `workflow_dispatch`. O workflow atualiza `/opt/claudemon`, roda `scripts/build-web.sh`, compila `cargo build --release --locked --features server`, instala o binário e chama `scripts/deploy-server.sh` com os secrets (`APP_KEY`, `DB_PASSWORD`, `CLOUDFLARE_*`, `RESEND_API_KEY`). O script configura `/etc/claudemon/claudemon.env`, unidades systemd, backup diário e Cloudflare Tunnel; em banco existente o comando `migrate` não altera o schema.
+O deploy de produção roda no Gitea (`.gitea/workflows/deploy.yml`) no runner local com label `claudemon`, em push para `main` ou `workflow_dispatch`. O workflow atualiza `/opt/claudemon`, roda `scripts/build-web.sh`, instala o binário fullstack e chama `scripts/deploy-server.sh` com os secrets (`APP_KEY`, `DB_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN`). O script configura `/etc/claudemon/claudemon.env`, unidades systemd, backup diário e Cloudflare Tunnel; em banco existente o comando `migrate` não altera o schema.
 
 ## Operação
 

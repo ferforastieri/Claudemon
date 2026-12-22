@@ -12,7 +12,7 @@ pub fn Privacy() -> Element {
             }
             h2 { "Dados tratados" }
             ul {
-                li { strong { "Conta:" } " nome, e-mail, hash da senha, data de verificação de e-mail e papel administrativo." }
+                li { strong { "Conta:" } " nome, e-mail, hash da senha e papel administrativo." }
                 li { strong { "Sessão:" } " cookie essencial de sessão e token CSRF, necessários para manter o login seguro." }
                 li { strong { "Uso do site:" } " registros técnicos de acesso (IP, data, rota e erros), mantidos para segurança e diagnóstico." }
                 li { strong { "Moderação:" } " quando você é administrador, decisões, notas e datas de revisão de notícias." }
@@ -21,13 +21,12 @@ pub fn Privacy() -> Element {
             h2 { "Finalidades e bases legais" }
             ul {
                 li { "Autenticar sua conta e proteger o serviço (execução de contrato e legítimo interesse)." }
-                li { "Enviar verificação de e-mail e recuperação de senha (execução de contrato)." }
                 li { "Operar a moderação de notícias e cumprir obrigações de segurança (legítimo interesse)." }
                 li { "Melhorar o produto com métricas agregadas, sem perfilamento publicitário." }
             }
             h2 { "Compartilhamento" }
             p {
-                "Não vendemos dados pessoais. Provedores de hospedagem, banco de dados, e-mail e borda (como Cloudflare) podem processar dados estritamente para operar o serviço. Dados públicos de PokéAPI, TCGdex e Smogon não incluem informações da sua conta."
+                "Não vendemos dados pessoais. Provedores de hospedagem, banco de dados e borda (como Cloudflare) podem processar dados estritamente para operar o serviço. Dados públicos de PokéAPI, TCGdex e Smogon não incluem informações da sua conta."
             }
             h2 { "Retenção" }
             ul {

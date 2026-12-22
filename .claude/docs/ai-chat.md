@@ -8,14 +8,11 @@ Variáveis de ambiente no servidor (nunca no cliente):
 |---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | Conta Cloudflare |
 | `CLOUDFLARE_API_TOKEN` | Token com permissão de Workers AI |
-| `CLOUDFLARE_AI_GATEWAY_ID` | Gateway do AI Gateway (vazio usa endpoint direto) |
 | `CLOUDFLARE_AI_MODEL` | Modelo Workers AI (padrão `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) |
 | `CLOUDFLARE_AI_EMBEDDING_MODEL` | Modelo de embeddings (padrão `@cf/baai/bge-base-en-v1.5`) |
 | `AI_CHAT_TIMEOUT` | Timeout em segundos (padrão 30) |
 
-O backend usa o endpoint do AI Gateway
-`gateway.ai.cloudflare.com/v1/{account}/{gateway}/workers-ai/v1/chat/completions`
-quando há gateway ou o endpoint direto
+O backend usa o endpoint direto
 `api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}`. Sem
 configuração válida, o provedor responde erro e o chat devolve `502` honesto,
 sem resposta simulada.

@@ -32,8 +32,7 @@ Tauri ou WebView.
 | `src/rpc.rs` | Server functions `api_rpc` (`POST /api/rpc`) e `account_export` |
 | `src/server.rs` | Dispatch da API, validação, auth/sessões, times, chat, admin, CLI |
 | `src/db.rs` | Pool PostgreSQL (`DATABASE_URL`) e bootstrap do schema |
-| `src/config.rs` | Configuração de ambiente (IA/Cloudflare, APP_KEY, bcrypt, HTTP) |
-| `src/mail.rs` | E-mails de verificação/reset (Resend ou log) |
+| `src/config.rs` | Configuração de ambiente (IA/Cloudflare, bcrypt, HTTP) |
 | `src/error.rs` | `AppError` e formato JSON de erros de validação |
 | `src/services/` | Pokédex, cartas, competitivo, notícias, times, dano, busca, IA, embeddings, RAG, ferramentas e sincronizações |
 | `src/api.rs` | Cliente RPC unificado para web/native, token e URLs |
@@ -83,15 +82,11 @@ Tauri ou WebView.
 - Login/cadastro criam uma linha em `sessions` (token opaco como `id`,
   `user_id`, `payload`, `last_activity`). O token vai em `RpcResponse.token`,
   fica em memória e em `localStorage` no web; logout remove a sessão.
-- Recuperação de senha usa a tabela `cache` (chave `password_reset:web:{id}`,
-  token com hash e validade de 60 minutos, janela de reenvio de 60s).
-- Verificação de e-mail gera link assinado com `APP_KEY` e validade de 60
-  minutos; a rota `/verify-email/:id/:hash` confirma pelo cliente autenticado.
 - O primeiro admin é promovido pelo comando `user:admin <email>`.
 
 ## IA, RAG e ferramentas
 
-- `src/services/embeddings.rs` chama Workers AI/AI Gateway e valida vetores de
+- `src/services/embeddings.rs` chama Workers AI e valida vetores de
   768 dimensões.
 - `src/services/rag.rs` indexa notícias publicadas, Pokédex, cartas e
   competitivo em `documents`/`document_chunks`, de forma idempotente por hash;
