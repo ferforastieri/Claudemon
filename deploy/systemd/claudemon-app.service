@@ -8,6 +8,9 @@ Type=simple
 User=claudemon
 Group=claudemon
 WorkingDirectory=/opt/claudemon
+Environment=IP=127.0.0.1
+Environment=PORT=8000
+Environment=DIOXUS_PUBLIC_PATH=/opt/claudemon/public
 EnvironmentFile=/etc/claudemon/claudemon.env
 ExecStart=/opt/claudemon/claudemon
 Restart=always

@@ -59,7 +59,18 @@ jobs:
 
             - name: Apply server configuration
               run: |
-                  sudo --preserve-env=APP_KEY,DB_PASSWORD,CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN,CLOUDFLARE_AI_GATEWAY_ID,CLOUDFLARE_TUNNEL_TOKEN,RESEND_API_KEY /opt/claudemon/scripts/deploy-server.sh
+                  helper=/usr/local/sbin/claudemon-deploy
+                  repo_script=/opt/claudemon/scripts/deploy-server.sh
+                  outdated=0
+                  if ! cmp -s "$helper" "$repo_script"; then
+                    outdated=1
+                  fi
+                  sudo --preserve-env=APP_KEY,DB_PASSWORD,CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN,CLOUDFLARE_AI_GATEWAY_ID,CLOUDFLARE_TUNNEL_TOKEN,RESEND_API_KEY "$helper"
+                  if [ "$outdated" = "1" ]; then
+                    # The previous helper installs the new script before exiting;
+                    # run it once more so the new env/units are applied in this deploy.
+                    sudo --preserve-env=APP_KEY,DB_PASSWORD,CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN,CLOUDFLARE_AI_GATEWAY_ID,CLOUDFLARE_TUNNEL_TOKEN,RESEND_API_KEY "$helper"
+                  fi
 
             - name: Verify health
               run: |
