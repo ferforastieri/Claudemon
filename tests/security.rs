@@ -17,13 +17,13 @@ async fn security_headers_are_present(app: Application) {
 #[laravel::test]
 async fn login_attempts_are_rate_limited(app: Application) {
     for _ in 0..5 {
-        app.post("/login")
+        app.post("/api/login")
             .json(json!({ "email": "attacker@example.com", "password": "wrong" }))
             .await
             .assert_status(422);
     }
 
-    app.post("/login")
+    app.post("/api/login")
         .json(json!({ "email": "attacker@example.com", "password": "wrong" }))
         .await
         .assert_status(429)
@@ -34,7 +34,7 @@ async fn login_attempts_are_rate_limited(app: Application) {
 async fn oversized_bodies_are_rejected(app: Application) {
     let oversized = "x".repeat(1_100_000);
 
-    app.post("/login")
+    app.post("/api/login")
         .json(json!({ "email": oversized, "password": "password" }))
         .await
         .assert_status(413);
@@ -48,7 +48,7 @@ async fn internal_feed_urls_are_rejected(app: Application) -> laravel::Result<()
         .assert_successful();
     let admin = User::find(admin.id).await?.expect("admin");
 
-    app.post("/admin/fontes")
+    app.post("/api/admin/sources")
         .from("/admin/noticias")
         .acting_as(&admin)
         .json(json!({

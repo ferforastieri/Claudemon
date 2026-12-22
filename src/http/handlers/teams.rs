@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
+use serde_json::{Value, json};
 
 use crate::models::{CompetitiveSnapshot, Pokemon, StatSpread, Team, TeamPolicy};
 use crate::services::damage::{self as damage_engine, DamageResult, TeamAnalysis};
@@ -67,68 +67,77 @@ pub struct TeamInput {
     slots: Vec<TeamSlotInput>,
 }
 
-pub async fn index(user: Authenticated<crate::models::User>) -> laravel::Result<Page> {
+pub async fn index(user: Authenticated<crate::models::User>) -> laravel::Result<Json<Value>> {
     let teams = teams::list(user.id).await?;
 
-    Ok(inertia::render("Teams/Index", props! { teams }))
+    Ok(Json(json!({ "teams": teams })))
 }
 
-pub async fn create_form() -> laravel::Result<Page> {
+pub async fn create_form() -> laravel::Result<Json<Value>> {
     let options = teams::options().await?;
 
-    Ok(inertia::render(
-        "Teams/Form",
-        props! {
-            options,
-            team => Option::<serde_json::Value>::None,
-        },
-    ))
+    Ok(Json(json!({
+        "options": options,
+        "team": Option::<serde_json::Value>::None,
+    })))
 }
 
 pub async fn store(
     user: Authenticated<crate::models::User>,
     Valid(form): Valid<TeamInput>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     let draft = draft(form);
     validate_draft(&draft).await?;
     let team = teams::create(user.id, &draft).await?;
 
-    Ok(Redirect::to(format!("/times/{}", team.id)).with("status", "Time criado."))
+    Ok(Json(json!({
+        "status": "Time criado.",
+        "redirect": format!("/times/{}", team.id),
+    })))
 }
 
-pub async fn show(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::view, &team).await?;
     let team = teams::view(&team).await?;
 
-    Ok(inertia::render("Teams/Show", props! { team }))
+    Ok(Json(json!({ "team": team })))
 }
 
-pub async fn edit(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+pub async fn edit(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::update, &team).await?;
     let options = teams::options().await?;
     let team = teams::view(&team).await?;
 
-    Ok(inertia::render("Teams/Form", props! { options, team }))
+    Ok(Json(json!({
+        "options": options,
+        "team": team,
+    })))
 }
 
 pub async fn update(
     user: Authenticated<crate::models::User>,
     mut team: Team,
     Valid(form): Valid<TeamInput>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::update, &team).await?;
     let draft = draft(form);
     validate_draft(&draft).await?;
     teams::update(&mut team, &draft).await?;
 
-    Ok(Redirect::to(format!("/times/{}", team.id)).with("status", "Time atualizado."))
+    Ok(Json(json!({
+        "status": "Time atualizado.",
+        "redirect": format!("/times/{}", team.id),
+    })))
 }
 
-pub async fn destroy(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::delete, &team).await?;
     team.delete().await?;
 
-    Ok(Redirect::to("/times").with("status", "Time excluído."))
+    Ok(Json(json!({
+        "status": "Time excluído.",
+        "redirect": "/times",
+    })))
 }
 
 #[laravel::input]
@@ -148,7 +157,7 @@ pub struct DamageInput {
     critical: bool,
 }
 
-pub async fn analysis(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Page> {
+pub async fn analysis(user: Authenticated<crate::models::User>, team: Team) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::view, &team).await?;
     analysis_page(&team, None).await
 }
@@ -157,7 +166,7 @@ pub async fn damage(
     user: Authenticated<crate::models::User>,
     team: Team,
     Valid(form): Valid<DamageInput>,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Json<Value>> {
     user.authorize(TeamPolicy::view, &team).await?;
     let view = teams::view(&team).await?;
     let Some(slot) = view.slots.iter().find(|slot| slot.slot == form.slot) else {
@@ -198,10 +207,10 @@ pub async fn damage(
     analysis_page(&team, Some(result)).await
 }
 
-pub async fn public_show(Params(token): Params<String>) -> laravel::Result<Page> {
+pub async fn public_show(Params(token): Params<String>) -> laravel::Result<Json<Value>> {
     let team = teams::public_view(&token).await?.ok_or_else(|| laravel::abort(404))?;
 
-    Ok(inertia::render("Teams/Public", props! { team }))
+    Ok(Json(json!({ "team": team })))
 }
 
 fn draft(form: TeamInput) -> TeamDraft {
@@ -295,18 +304,15 @@ async fn validate_draft(draft: &TeamDraft) -> laravel::Result<()> {
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
 }
 
-async fn analysis_page(team: &Team, result: Option<DamageResult>) -> laravel::Result<Page> {
+async fn analysis_page(team: &Team, result: Option<DamageResult>) -> laravel::Result<Json<Value>> {
     let view = teams::view(team).await?;
     let analysis: TeamAnalysis = damage_engine::analyze(&view).await?;
     let options = teams::options().await?;
 
-    Ok(inertia::render(
-        "Teams/Analysis",
-        props! {
-            team => view,
-            analysis,
-            pokemon => options.pokemon,
-            result,
-        },
-    ))
+    Ok(Json(json!({
+        "team": view,
+        "analysis": analysis,
+        "pokemon": options.pokemon,
+        "result": result,
+    })))
 }

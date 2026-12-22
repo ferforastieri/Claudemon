@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
+use laravel::auth::Authenticated;
 use laravel::db;
-use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use crate::jobs::{IndexDocuments, IngestNewsSource};
 use crate::models::{AdminPolicy, NewsArticle, NewsIngestionRun, NewsReview, NewsSource, User};
@@ -59,7 +60,7 @@ pub struct NewSource {
     site_url: Option<String>,
 }
 
-pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn index(user: Authenticated<User>) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     let sources = NewsSource::query().order_by(NewsSource::name).get().await?;
@@ -87,18 +88,15 @@ pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
         .get()
         .await?;
 
-    Ok(inertia::render(
-        "Admin/News/Index",
-        props! {
-            sources,
-            drafts,
-            recent,
-            runs,
-        },
-    ))
+    Ok(Json(json!({
+        "sources": sources,
+        "drafts": drafts,
+        "recent": recent,
+        "runs": runs,
+    })))
 }
 
-pub async fn show(user: Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     let article = NewsArticle::find(id).await?.ok_or_else(|| laravel::abort(404))?;
@@ -136,21 +134,18 @@ pub async fn show(user: Authenticated<User>, Params(id): Params<i64>) -> laravel
         })
         .collect::<Vec<_>>();
 
-    Ok(inertia::render(
-        "Admin/News/Show",
-        props! {
-            article,
-            source,
-            reviews,
-        },
-    ))
+    Ok(Json(json!({
+        "article": article,
+        "source": source,
+        "reviews": reviews,
+    })))
 }
 
 pub async fn publish(
     user: Authenticated<User>,
     Params(id): Params<i64>,
     Valid(form): Valid<PublishArticle>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     let mut article = NewsArticle::find(id).await?.ok_or_else(|| laravel::abort(404))?;
@@ -179,14 +174,14 @@ pub async fn publish(
 
     IndexDocuments.dispatch().await?;
 
-    Ok(Redirect::back().with("status", "Notícia publicada."))
+    Ok(Json(json!({ "status": "Notícia publicada." })))
 }
 
 pub async fn reject(
     user: Authenticated<User>,
     Params(id): Params<i64>,
     Valid(form): Valid<RejectArticle>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     let mut article = NewsArticle::find(id).await?.ok_or_else(|| laravel::abort(404))?;
@@ -213,10 +208,10 @@ pub async fn reject(
     })
     .await?;
 
-    Ok(Redirect::back().with("status", "Notícia rejeitada."))
+    Ok(Json(json!({ "status": "Notícia rejeitada." })))
 }
 
-pub async fn store_source(user: Authenticated<User>, Valid(form): Valid<NewSource>) -> laravel::Result<Redirect> {
+pub async fn store_source(user: Authenticated<User>, Valid(form): Valid<NewSource>) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     if !crate::services::news_ingest::is_safe_public_url(&form.feed_url) {
@@ -245,17 +240,17 @@ pub async fn store_source(user: Authenticated<User>, Valid(form): Valid<NewSourc
     })
     .await?;
 
-    Ok(Redirect::back().with("status", "Fonte cadastrada."))
+    Ok(Json(json!({ "status": "Fonte cadastrada." })))
 }
 
-pub async fn retry_source(user: Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+pub async fn retry_source(user: Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
     user.authorize(AdminPolicy::access, ()).await?;
 
     let source = NewsSource::find(id).await?.ok_or_else(|| laravel::abort(404))?;
 
     IngestNewsSource { source_id: source.id }.dispatch().await?;
 
-    Ok(Redirect::back().with("status", "Ingestão reenfileirada."))
+    Ok(Json(json!({ "status": "Ingestão reenfileirada." })))
 }
 
 fn admin_article(article: NewsArticle, source_names: &HashMap<i64, String>) -> AdminArticle {

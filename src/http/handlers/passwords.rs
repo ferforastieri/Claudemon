@@ -1,7 +1,7 @@
 use laravel::auth::Passwords;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::models::User;
 
@@ -31,45 +31,39 @@ pub struct ResetPassword {
     password: Password,
 }
 
-pub async fn show_forgot_password() -> Page {
-    inertia::render("Auth/ForgotPassword", props! {})
-}
-
 pub async fn send_reset_link(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     passwords.send_reset_link(&form.email).await?;
 
-    Ok(Redirect::back().with(
-        "status",
-        "Se esse e-mail tiver uma conta, enviamos um link para redefinir a senha.",
-    ))
+    Ok(Json(json!({
+        "status": "Se esse e-mail tiver uma conta, enviamos um link para redefinir a senha.",
+    })))
 }
 
-#[laravel::auth::page(reset_password)]
 pub async fn show_reset_password(
     passwords: Passwords<User>,
     Params(token): Params<String>,
     Query(ResetLink { email }): Query<ResetLink>,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Json<Value>> {
     let valid = passwords.validate(&email, &token).await?.is_some();
 
-    Ok(inertia::render(
-        "Auth/ResetPassword",
-        props! {
-            token,
-            email,
-            valid,
-        },
-    ))
+    Ok(Json(json!({
+        "token": token,
+        "email": email,
+        "valid": valid,
+    })))
 }
 
 pub async fn reset_password(
     passwords: Passwords<User>,
     Valid(form): Valid<ResetPassword>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     passwords.reset(&form.email, &form.token, &form.password).await?;
 
-    Ok(Redirect::to("/login").with("status", "Senha redefinida. Faça login com a nova senha."))
+    Ok(Json(json!({
+        "status": "Senha redefinida. Faça login com a nova senha.",
+        "redirect": "/login",
+    })))
 }

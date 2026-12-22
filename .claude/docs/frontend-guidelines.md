@@ -1,30 +1,63 @@
-# Guia de páginas e acessibilidade
+# Guia do frontend Dioxus
 
-Normas curtas para novas páginas Inertia.
+Normas curtas para páginas e componentes em `frontend/`.
 
 ## Estrutura
 
-- Use `AppLayout`; o skip link aponta para `#main-content`.
-- Tenha um único `h1`, com `h2`/`h3` em ordem hierárquica.
-- Use `main`, `nav`, `header` e `footer` como landmarks; links internos usam `<Link>`.
-- Não remova o foco visível global; prefira `focus-visible`.
+- Rotas no enum `Route` em `frontend/src/main.rs` (`#[derive(Routable)]`), com a
+  rota de página correspondente em `src/routes/web.rs` (via `pages::shell`) e o
+  endpoint JSON em `src/routes/api.rs`.
+- Páginas em `frontend/src/pages/`, agrupadas por domínio; componentes
+  reutilizáveis em `frontend/src/components/`. CSS em
+  `frontend/assets/app.css` (sem Tailwind).
+- `AppLayout` envolve todas as rotas via `#[layout(AppLayout)]` e oferece skip
+  link para `#main-content`, header, busca global, navegação e footer.
+- Use `Link` para navegação interna e `use_navigator().push(String)` após
+  mutações. Filtros e paginação vivem na query string e aparecem como campos
+  `Option<String>`/`Option<u32>` no enum `Route`.
 
-## Formulários e imagens
+## Dados e formulários
 
-- Use `FormField` para label, dica e erro associados.
-- Todo input/select precisa de label visível ou `aria-label` quando o desenho não tiver label.
-- Imagens informativas precisam de `alt`; imagens decorativas usam `alt=""` ou `aria-hidden`.
-- Mensagens de status usam `role="status"` (`StatusBanner`).
+- Carregue dados com `use_resource(use_reactive!(|(deps)| async move { ... }))`
+  chamando `api::get`/`api::post`/`api::put`/`api::delete`.
+- Enquanto `None`, renderize `PageSkeleton`; em `Err`, `ErrorState` com
+  `error.status`/`error.message` (use `error.is_not_found()`/`is_unauthorized()`
+  para mensagens específicas).
+- Formulários usam `FormField` (label + erro + dica associados), `StatusBanner`
+  para mensagens e `FormErrorSummary` para resumo. Erros de validação vêm em
+  `ApiError.errors` com chaves como `email`, `password_confirmation`,
+  `slots.0.species`.
+- Mutações enviam JSON, desabilitam o botão durante o envio (`processing`),
+  atualizam `AppState.flash`, chamam `api::refresh_session(state)` quando a
+  sessão muda e navegam para `response.redirect`.
+- Todo texto visível fica em pt-BR. Datas, moedas e rótulos de tipo usam
+  `frontend/src/format.rs`.
 
-## Estados
+## Acessibilidade e imagens
 
-- Vazio: `EmptyState` com título, descrição e ação opcional.
-- Erro: `ErrorState` ou a página `Error`.
-- Carregamento: `Skeleton`/`PageSkeleton`, reservando a altura para evitar layout shift.
+- Tenha um único `h1` por página; use `section`, `header`, `main`, `nav` e
+  `footer` como landmarks.
+- Não remova o `:focus-visible` global. Botões só com ícone precisam de
+  `aria_label`.
+- Imagens informativas têm `alt`; decorativas usam `alt: ""` e `aria_hidden:
+  "true"` quando aplicável. Áreas com mensagens dinâmicas usam `role="status"`
+  ou `role="alert"`.
+- Estados vazios usam `EmptyState` com título, descrição e ação opcional.
 
-## Metadados
+## Metadados e rotas privadas
 
-- Defina `title` e `description` no handler com `head::merge`.
-- Áreas de conta/admin usam `hidden_from_robots()`.
-- Novas rotas públicas entram em `/sitemap.xml` e não entram nas regras `Disallow` do `robots.txt`.
-- Títulos e descrições devem ser factuais, em pt-BR e sem promessas de disponibilidade.
+- `pages::shell(title, description)` chama `head::merge` e renderiza o shell
+  com canonical, OG e Twitter configurados em `src/app.rs`.
+- Áreas de conta/admin ficam no grupo autenticado em `src/routes/web.rs` com
+  `.with_head(Head::new().hidden_from_robots())`.
+- Rotas públicas novas entram em `/sitemap.xml` e não nas regras `Disallow` do
+  `robots.txt`.
+
+## Build e verificação
+
+```sh
+scripts/build-web.sh
+cargo fmt --manifest-path frontend/Cargo.toml --check
+cargo clippy --manifest-path frontend/Cargo.toml --target wasm32-unknown-unknown --features web -- -D warnings
+scripts/build-android.sh   # quando o empacotamento Android for afetado
+```

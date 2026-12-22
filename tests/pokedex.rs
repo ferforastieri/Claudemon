@@ -100,19 +100,13 @@ async fn the_sync_persists_pokemon_and_the_pokedex_reads_it(app: Application) ->
     assert!(stored.source_updated_at <= laravel::now().into());
     assert_eq!(stored.shiny_image.as_deref(), Some("https://images.test/art-shiny.png"));
 
-    app.get("/pokedex")
+    app.get("/api/pokedex")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Pokedex/Index")
-        .has_count("listing.items", 2)
-        .satisfies("listing.total", |total: u32| total == 2)
-        .first("listing.items", |pokemon| {
-            pokemon
-                .satisfies("name", |name: String| name == "bulbasaur")
-                .satisfies("types", |types: Vec<String>| types == vec!["electric"])
-                .etc()
-        });
+        .assert_json_count_at("listing.items", 2)
+        .assert_json_path_where("listing.total", |total: u32| total == 2)
+        .assert_json_path_where("listing.items.0.name", |name: String| name == "bulbasaur")
+        .assert_json_path_where("listing.items.0.types", |types: Vec<String>| types == vec!["electric"]);
 
     Ok(())
 }
@@ -128,14 +122,12 @@ async fn the_pokedex_searches_the_persisted_pokemon(app: Application) {
 
     app.command("pokemon:sync").await.assert_successful();
 
-    app.get("/pokedex?q=char")
+    app.get("/api/pokedex?q=char")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Pokedex/Index")
-        .satisfies("q", |q: String| q == "char")
-        .has_count("listing.items", 2)
-        .satisfies("listing.total", |total: u32| total == 2);
+        .assert_json_path_where("q", |q: String| q == "char")
+        .assert_json_count_at("listing.items", 2)
+        .assert_json_path_where("listing.total", |total: u32| total == 2);
 }
 
 #[laravel::test]
@@ -147,15 +139,13 @@ async fn the_pokedex_shows_a_persisted_pokemon(app: Application) {
 
     app.command("pokemon:sync").await.assert_successful();
 
-    app.get("/pokedex/pikachu")
+    app.get("/api/pokedex/pikachu")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Pokedex/Show")
-        .satisfies("pokemon.name", |name: String| name == "pikachu")
-        .satisfies("pokemon.types", |types: Vec<String>| types == vec!["electric"])
-        .satisfies("pokemon.genus", |genus: String| genus == "Mouse Pokémon")
-        .satisfies("pokemon.flavorText", |text: String| text.contains("lectricity"));
+        .assert_json_path_where("pokemon.name", |name: String| name == "pikachu")
+        .assert_json_path_where("pokemon.types", |types: Vec<String>| types == vec!["electric"])
+        .assert_json_path_where("pokemon.genus", |genus: String| genus == "Mouse Pokémon")
+        .assert_json_path_where("pokemon.flavorText", |text: String| text.contains("lectricity"));
 }
 
 #[laravel::test]
@@ -242,15 +232,13 @@ async fn a_partial_failure_keeps_existing_pokemon(app: Application) -> laravel::
 async fn an_empty_database_renders_the_pokedex_without_calling_the_api(app: Application) {
     let http = client::fake();
 
-    app.get("/pokedex")
+    app.get("/api/pokedex")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Pokedex/Index")
-        .has_count("listing.items", 0)
-        .satisfies("listing.total", |total: u32| total == 0);
+        .assert_json_count_at("listing.items", 0)
+        .assert_json_path_where("listing.total", |total: u32| total == 0);
 
-    app.get("/pokedex/pikachu").await.assert_not_found();
+    app.get("/api/pokedex/pikachu").await.assert_not_found();
 
     http.assert_nothing_sent();
 }

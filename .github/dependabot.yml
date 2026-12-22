@@ -15,7 +15,7 @@ updates:
               update-types: ['minor', 'patch']
 
     - package-ecosystem: cargo
-      directory: /native/src-tauri
+      directory: /frontend
       schedule:
           interval: weekly
           day: monday
@@ -23,20 +23,7 @@ updates:
           timezone: America/Sao_Paulo
       open-pull-requests-limit: 5
       groups:
-          native-cargo-minor-patch:
-              patterns: ['*']
-              update-types: ['minor', 'patch']
-
-    - package-ecosystem: npm
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: '06:00'
-          timezone: America/Sao_Paulo
-      open-pull-requests-limit: 5
-      groups:
-          npm-minor-patch:
+          frontend-cargo-minor-patch:
               patterns: ['*']
               update-types: ['minor', 'patch']
 

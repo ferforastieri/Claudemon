@@ -13,15 +13,19 @@ async fn unverified_users_see_the_notice_and_can_resend_the_link(app: Applicatio
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Auth/VerifyEmail")
-        .satisfies("email", |email: String| email == user.email);
+        .assert_see("Claudemon");
 
-    app.post("/verify-email")
-        .from("/verify-email")
+    app.get("/api/session")
         .acting_as(&user)
         .await
-        .assert_redirect_back();
+        .assert_ok()
+        .assert_json_path("user.email", user.email.as_str());
+
+    app.post("/api/verify-email")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("status", "Enviamos um novo link de verificação.");
 
     mail.assert_queued_where::<VerificationEmail>(|queued| queued.has_to(&user.email));
 
@@ -33,11 +37,7 @@ async fn users_can_verify_their_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
 
-    app.post("/verify-email")
-        .from("/verify-email")
-        .acting_as(&user)
-        .await
-        .assert_redirect_back();
+    app.post("/api/verify-email").acting_as(&user).await.assert_ok();
 
     let emails = mail.queued::<VerificationEmail>();
     let link = emails[0].mailable().url.clone();
@@ -55,11 +55,7 @@ async fn expired_or_tampered_links_return_to_the_notice(app: Application) -> lar
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
 
-    app.post("/verify-email")
-        .from("/verify-email")
-        .acting_as(&user)
-        .await
-        .assert_redirect_back();
+    app.post("/api/verify-email").acting_as(&user).await.assert_ok();
 
     let emails = mail.queued::<VerificationEmail>();
     let link = emails[0].mailable().url.clone();
@@ -84,11 +80,7 @@ async fn guests_are_sent_to_login_before_verifying(app: Application) -> laravel:
     let mail = mail::fake();
     let user = User::factory().unverified().create().await?;
 
-    app.post("/verify-email")
-        .from("/verify-email")
-        .acting_as(&user)
-        .await
-        .assert_redirect_back();
+    app.post("/api/verify-email").acting_as(&user).await.assert_ok();
 
     let emails = mail.queued::<VerificationEmail>();
     let link = emails[0].mailable().url.clone();

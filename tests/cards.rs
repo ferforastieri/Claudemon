@@ -176,23 +176,20 @@ async fn the_cards_sync_persists_sets_cards_variants_and_prices(app: Application
 
     let http = client::fake();
 
-    app.get("/cartas")
+    app.get("/api/cartas")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .satisfies("listing.setName", |name: String| name == "Base Set")
-        .satisfies("listing.domain", |domain: String| domain == "tcg")
-        .has_count("listing.items", 2)
-        .satisfies("listing.total", |total: u32| total == 2)
-        .first("listing.items", |card| {
-            card.satisfies("name", |name: String| name == "Charizard")
-                .satisfies("priceUsd", |price: Option<f64>| price == Some(961.06))
-                .satisfies("priceEur", |price: Option<f64>| price == Some(276.28))
-                .satisfies("priceUpdated", |date: Option<String>| {
-                    date.as_deref() == Some("2026-12-06")
-                })
-                .etc()
+        .assert_json_path_where("listing.setName", |name: Option<String>| {
+            name.as_deref() == Some("Base Set")
+        })
+        .assert_json_path_where("listing.domain", |domain: String| domain == "tcg")
+        .assert_json_count_at("listing.items", 2)
+        .assert_json_path_where("listing.total", |total: Option<u32>| total == Some(2))
+        .assert_json_path_where("listing.items.0.name", |name: String| name == "Charizard")
+        .assert_json_path_where("listing.items.0.priceUsd", |price: Option<f64>| price == Some(961.06))
+        .assert_json_path_where("listing.items.0.priceEur", |price: Option<f64>| price == Some(276.28))
+        .assert_json_path_where("listing.items.0.priceUpdated", |date: Option<String>| {
+            date.as_deref() == Some("2026-12-06")
         });
 
     http.assert_nothing_sent();
@@ -221,27 +218,22 @@ async fn the_cards_page_keeps_tcg_and_pocket_separate(app: Application) {
     app.assert_database_count("card_sets", 2).await;
     app.assert_database_count("cards", 3).await;
 
-    app.get("/cartas")
+    app.get("/api/cartas")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .satisfies("listing.domain", |domain: String| domain == "tcg")
-        .has_count("listing.items", 2);
+        .assert_json_path_where("listing.domain", |domain: String| domain == "tcg")
+        .assert_json_count_at("listing.items", 2);
 
-    app.get("/cartas?domain=pocket")
+    app.get("/api/cartas?domain=pocket")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .satisfies("listing.domain", |domain: String| domain == "pocket")
-        .satisfies("listing.setName", |name: String| name == "Genetic Apex")
-        .has_count("listing.items", 1)
-        .first("listing.items", |card| {
-            card.satisfies("name", |name: String| name == "Bulbasaur")
-                .satisfies("priceUsd", |price: Option<f64>| price.is_none())
-                .etc()
-        });
+        .assert_json_path_where("listing.domain", |domain: String| domain == "pocket")
+        .assert_json_path_where("listing.setName", |name: Option<String>| {
+            name.as_deref() == Some("Genetic Apex")
+        })
+        .assert_json_count_at("listing.items", 1)
+        .assert_json_path_where("listing.items.0.name", |name: String| name == "Bulbasaur")
+        .assert_json_path_where("listing.items.0.priceUsd", |price: Option<f64>| price.is_none());
 }
 
 #[laravel::test]
@@ -301,19 +293,14 @@ async fn a_card_without_price_or_image_is_listed(app: Application) {
 
     app.command("cards:sync tcg").await.assert_successful();
 
-    app.get("/cartas?q=pikachu")
+    app.get("/api/cartas?q=pikachu")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .has_count("listing.items", 1)
-        .first("listing.items", |card| {
-            card.satisfies("name", |name: String| name == "Pikachu")
-                .satisfies("image", |image: Option<String>| image.is_none())
-                .satisfies("priceUsd", |price: Option<f64>| price.is_none())
-                .satisfies("priceEur", |price: Option<f64>| price.is_none())
-                .etc()
-        });
+        .assert_json_count_at("listing.items", 1)
+        .assert_json_path_where("listing.items.0.name", |name: String| name == "Pikachu")
+        .assert_json_path_where("listing.items.0.image", |image: Option<String>| image.is_none())
+        .assert_json_path_where("listing.items.0.priceUsd", |price: Option<f64>| price.is_none())
+        .assert_json_path_where("listing.items.0.priceEur", |price: Option<f64>| price.is_none());
 }
 
 #[laravel::test]
@@ -376,20 +363,16 @@ async fn a_partial_failure_keeps_existing_cards(app: Application) -> laravel::Re
 async fn an_empty_card_database_renders_without_calling_the_api(app: Application) {
     let http = client::fake();
 
-    app.get("/cartas")
+    app.get("/api/cartas")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .has_count("listing.items", 0)
-        .satisfies("listing.total", |total: Option<u32>| total == Some(0));
+        .assert_json_count_at("listing.items", 0)
+        .assert_json_path_where("listing.total", |total: Option<u32>| total == Some(0));
 
-    app.get("/cartas?domain=pocket")
+    app.get("/api/cartas?domain=pocket")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Index")
-        .has_count("listing.items", 0);
+        .assert_json_count_at("listing.items", 0);
 
     http.assert_nothing_sent();
 }

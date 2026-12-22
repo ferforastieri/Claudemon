@@ -130,17 +130,15 @@ async fn seed() -> laravel::Result<()> {
 async fn global_search_groups_results_and_excludes_drafts(app: Application) -> laravel::Result<()> {
     seed().await?;
 
-    app.get("/buscar?q=pika")
+    app.get("/api/buscar?q=pika")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Search/Index")
-        .satisfies("query", |query: String| query == "pika")
-        .satisfies("results.pokemon", |items: Vec<serde_json::Value>| items.len() == 5)
-        .satisfies("results.cards", |items: Vec<serde_json::Value>| items.len() == 1)
-        .satisfies("results.news", |items: Vec<serde_json::Value>| items.len() == 1)
-        .satisfies("results.competitive", |items: Vec<serde_json::Value>| items.len() == 1)
-        .satisfies("results.news.0.title", |title: String| title == "Pikachu publicado");
+        .assert_json_path_where("query", |query: String| query == "pika")
+        .assert_json_count_at("results.pokemon", 5)
+        .assert_json_count_at("results.cards", 1)
+        .assert_json_count_at("results.news", 1)
+        .assert_json_count_at("results.competitive", 1)
+        .assert_json_path_where("results.news.0.title", |title: String| title == "Pikachu publicado");
 
     Ok(())
 }
@@ -149,23 +147,19 @@ async fn global_search_groups_results_and_excludes_drafts(app: Application) -> l
 async fn global_search_empty_and_no_results_states(app: Application) -> laravel::Result<()> {
     seed().await?;
 
-    app.get("/buscar")
+    app.get("/api/buscar")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Search/Index")
-        .satisfies("results.pokemon", |items: Vec<serde_json::Value>| items.is_empty())
-        .satisfies("results.cards", |items: Vec<serde_json::Value>| items.is_empty())
-        .satisfies("results.news", |items: Vec<serde_json::Value>| items.is_empty())
-        .satisfies("results.competitive", |items: Vec<serde_json::Value>| items.is_empty());
+        .assert_json_count_at("results.pokemon", 0)
+        .assert_json_count_at("results.cards", 0)
+        .assert_json_count_at("results.news", 0)
+        .assert_json_count_at("results.competitive", 0);
 
-    app.get("/buscar?q=zzzz")
+    app.get("/api/buscar?q=zzzz")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Search/Index")
-        .satisfies("results.pokemon", |items: Vec<serde_json::Value>| items.is_empty())
-        .satisfies("results.news", |items: Vec<serde_json::Value>| items.is_empty());
+        .assert_json_count_at("results.pokemon", 0)
+        .assert_json_count_at("results.news", 0);
 
     Ok(())
 }

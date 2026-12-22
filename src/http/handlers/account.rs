@@ -2,7 +2,7 @@ use laravel::auth::{Auth, Authenticated};
 use laravel::hash::Password;
 use laravel::http::Download;
 use laravel::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::models::{NewsReview, User};
 
@@ -35,7 +35,7 @@ pub async fn destroy(
     auth: Auth<User>,
     user: Authenticated<User>,
     Valid(form): Valid<DeleteAccount>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     if form.confirmation.trim() != "EXCLUIR" {
         laravel::validation::invalid!(
             confirmation => "Digite EXCLUIR, em maiúsculas, para confirmar a exclusão."
@@ -46,5 +46,8 @@ pub async fn destroy(
     user.delete().await?;
     auth.logout().await?;
 
-    Ok(Redirect::to("/").with("status", "Sua conta e seus dados foram excluídos."))
+    Ok(Json(json!({
+        "status": "Sua conta e seus dados foram excluídos.",
+        "redirect": "/",
+    })))
 }

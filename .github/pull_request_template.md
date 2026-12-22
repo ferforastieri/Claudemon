@@ -10,9 +10,9 @@ Closes #
 
 <!-- Comandos, testes novos e passo a passo manual. Anexe screenshot/gravação quando mexer em UI. -->
 
-- [ ] `npm run verify`
+- [ ] `scripts/verify.sh`
 - [ ] `cargo audit` (quando `Cargo.lock` mudar; a CI também roda)
-- [ ] `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` e `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` (quando `native/` for tocado)
+- [ ] `scripts/build-android.sh` (quando `frontend/` ou o pipeline Android for tocado)
 
 ## Riscos e limitações
 

@@ -101,7 +101,7 @@ async fn users_can_create_and_update_a_team(app: Application) -> laravel::Result
     let user = User::factory().create().await?;
 
     let response = app
-        .post("/times")
+        .post("/api/teams")
         .acting_as(&user)
         .json(json!({
             "name": "Meu time",
@@ -118,16 +118,13 @@ async fn users_can_create_and_update_a_team(app: Application) -> laravel::Result
         }))
         .await;
 
-    let location = response
-        .assert_redirect()
-        .header("location")
-        .expect("location")
-        .to_string();
+    response.assert_ok();
+    let location = response.json()["redirect"].as_str().expect("redirect").to_string();
     app.assert_database_count("teams", 1).await;
     app.assert_database_count("team_pokemon", 1).await;
 
     let team = Team::query().first().await?.expect("team");
-    app.put(format!("/times/{}", team.id))
+    app.put(format!("/api/teams/{}", team.id))
         .acting_as(&user)
         .json(json!({
             "name": "Time atualizado",
@@ -143,7 +140,8 @@ async fn users_can_create_and_update_a_team(app: Application) -> laravel::Result
             }]
         }))
         .await
-        .assert_redirect_to(format!("/times/{}", team.id));
+        .assert_ok()
+        .assert_json_path("redirect", format!("/times/{}", team.id));
 
     let updated = Team::find(team.id).await?.expect("team");
     assert_eq!(updated.name, "Time atualizado");
@@ -159,7 +157,7 @@ async fn invalid_evs_are_rejected(app: Application) -> laravel::Result<()> {
     seed().await?;
     let user = User::factory().create().await?;
 
-    app.post("/times")
+    app.post("/api/teams")
         .acting_as(&user)
         .json(json!({
             "name": "Inválido",
@@ -186,7 +184,7 @@ async fn species_and_item_clauses_are_enforced(app: Application) -> laravel::Res
     seed().await?;
     let user = User::factory().create().await?;
 
-    app.post("/times")
+    app.post("/api/teams")
         .acting_as(&user)
         .json(json!({
             "name": "Duplicado",
@@ -200,7 +198,7 @@ async fn species_and_item_clauses_are_enforced(app: Application) -> laravel::Res
         .assert_status(422)
         .assert_invalid(&["slots.1.species"]);
 
-    app.post("/times")
+    app.post("/api/teams")
         .acting_as(&user)
         .json(json!({
             "name": "Item clause",
@@ -228,7 +226,7 @@ async fn format_bans_are_enforced(app: Application) -> laravel::Result<()> {
     .await?;
     let user = User::factory().create().await?;
 
-    app.post("/times")
+    app.post("/api/teams")
         .acting_as(&user)
         .json(json!({
             "name": "Banido",
@@ -257,28 +255,26 @@ async fn teams_are_private_to_their_owner_but_share_a_public_link(app: Applicati
     let other = User::factory().create().await?;
     let team = create_team(&owner).await?;
 
-    app.get(format!("/times/{}", team.id))
+    app.get(format!("/api/teams/{}", team.id))
         .acting_as(&other)
         .await
         .assert_forbidden();
-    app.get(format!("/times/{}/editar", team.id))
+    app.get(format!("/api/teams/{}/edit", team.id))
         .acting_as(&other)
         .await
         .assert_forbidden();
-    app.delete(format!("/times/{}", team.id))
+    app.delete(format!("/api/teams/{}", team.id))
         .acting_as(&other)
         .await
         .assert_forbidden();
 
-    app.get(format!("/times/publico/{}", team.public_token))
+    app.get(format!("/api/times/publico/{}", team.public_token))
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Teams/Public")
-        .satisfies("team.name", |name: String| name == "Time")
-        .satisfies("team.slots", |slots: Vec<serde_json::Value>| slots.len() == 1);
+        .assert_json_path("team.name", "Time")
+        .assert_json_count_at("team.slots", 1);
 
-    app.get("/times/publico/inexistente").await.assert_not_found();
+    app.get("/api/times/publico/inexistente").await.assert_not_found();
 
     Ok(())
 }
@@ -289,10 +285,11 @@ async fn users_can_delete_their_team(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let team = create_team(&user).await?;
 
-    app.delete(format!("/times/{}", team.id))
+    app.delete(format!("/api/teams/{}", team.id))
         .acting_as(&user)
         .await
-        .assert_redirect_to("/times");
+        .assert_ok()
+        .assert_json_path("redirect", "/times");
 
     app.assert_database_count("teams", 0).await;
     app.assert_database_count("team_pokemon", 0).await;

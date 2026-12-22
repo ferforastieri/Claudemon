@@ -1,8 +1,8 @@
 use laravel::auth::{Auth, Authenticated, EmailVerification};
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::models::User;
 
@@ -27,15 +27,15 @@ pub struct UpdatePassword {
     password: Password,
 }
 
-pub async fn show(user: Authenticated<User>) -> Page {
-    inertia::render("Account/Profile", props! { user => &*user })
+pub async fn show(user: Authenticated<User>) -> laravel::Result<Json<Value>> {
+    Ok(Json(json!({ "user": &*user })))
 }
 
 pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     verification: EmailVerification<User>,
     Valid(form): Valid<UpdateProfile>,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<Json<Value>> {
     if user.email != form.email {
         update!(user {
             name: &form.name,
@@ -46,19 +46,18 @@ pub async fn update(
 
         verification.send_link(&user).await?;
 
-        return Ok(Redirect::back().with(
-            "status",
-            "Perfil atualizado. Enviamos um link para confirmar o novo e-mail.",
-        ));
+        return Ok(Json(json!({
+            "status": "Perfil atualizado. Enviamos um link para confirmar o novo e-mail.",
+        })));
     }
 
     update!(user { name: &form.name }).await?;
 
-    Ok(Redirect::back().with("status", "Perfil atualizado."))
+    Ok(Json(json!({ "status": "Perfil atualizado." })))
 }
 
-pub async fn update_password(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Redirect> {
+pub async fn update_password(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Json<Value>> {
     auth.update_password(&form.password).await?;
 
-    Ok(Redirect::back().with("status", "Senha atualizada."))
+    Ok(Json(json!({ "status": "Senha atualizada." })))
 }

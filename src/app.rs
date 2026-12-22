@@ -1,9 +1,9 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::{Head, OgType, TwitterCard};
 use laravel::http::middleware::{LimitBody, LimitUploads};
-use laravel::{Application, inertia, model};
+use laravel::{Application, model};
 
-use crate::http::middleware::{HandleInertiaRequests, add_canonical_origin, add_security_headers};
+use crate::http::middleware::{add_canonical_origin, add_security_headers};
 use crate::models::User;
 use crate::routes;
 
@@ -29,7 +29,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
-                .api(routes::api::routes)
+                .web(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
         })
@@ -40,10 +40,7 @@ pub fn configure() -> ApplicationBuilder {
                 .append(add_canonical_origin)
                 .append(add_security_headers)
                 .append(LimitBody::megabytes(1))
-                .append(LimitUploads::megabytes(2))
-                .web(|web| {
-                    web.append(inertia::middleware(HandleInertiaRequests));
-                });
+                .append(LimitUploads::megabytes(2));
         })
 }
 

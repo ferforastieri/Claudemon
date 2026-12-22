@@ -132,18 +132,16 @@ async fn the_analysis_page_shows_weaknesses_speed_and_coverage(app: Application)
     let user = User::factory().create().await?;
     let team = team(&user).await?;
 
-    app.get(format!("/times/{}/analise", team.id))
+    app.get(format!("/api/teams/{}/analysis", team.id))
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Teams/Analysis")
-        .satisfies("analysis.slots", |slots: Vec<serde_json::Value>| slots.len() == 1)
-        .satisfies("analysis.slots.0.weaknesses", |weaknesses: Vec<String>| {
+        .assert_json_count_at("analysis.slots", 1)
+        .assert_json_path_where("analysis.slots.0.weaknesses", |weaknesses: Vec<String>| {
             weaknesses.iter().any(|kind| kind == "ice")
         })
-        .satisfies("analysis.speedTiers.0.speed", |speed: i32| speed > 0)
-        .satisfies("analysis.coverage", |coverage: Vec<String>| {
+        .assert_json_path_where("analysis.speedTiers.0.speed", |speed: i32| speed > 0)
+        .assert_json_path_where("analysis.coverage", |coverage: Vec<String>| {
             coverage.iter().any(|kind| kind == "fire")
         });
 
@@ -156,7 +154,7 @@ async fn the_damage_calculator_returns_a_deterministic_result(app: Application) 
     let user = User::factory().create().await?;
     let team = team(&user).await?;
 
-    app.post(format!("/times/{}/analise", team.id))
+    app.post(format!("/api/teams/{}/analysis", team.id))
         .acting_as(&user)
         .json(json!({
             "slot": 0,
@@ -168,11 +166,9 @@ async fn the_damage_calculator_returns_a_deterministic_result(app: Application) 
         }))
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Teams/Analysis")
-        .satisfies("result.effectiveness", |effectiveness: f64| effectiveness == 4.0)
-        .satisfies("result.damageMax", |damage: i32| damage > 0)
-        .satisfies("result.ko", |ko: bool| ko);
+        .assert_json_path_where("result.effectiveness", |effectiveness: f64| effectiveness == 4.0)
+        .assert_json_path_where("result.damageMax", |damage: i32| damage > 0)
+        .assert_json_path_where("result.ko", |ko: bool| ko);
 
     Ok(())
 }
@@ -183,7 +179,7 @@ async fn invalid_damage_inputs_are_rejected(app: Application) -> laravel::Result
     let user = User::factory().create().await?;
     let team = team(&user).await?;
 
-    app.post(format!("/times/{}/analise", team.id))
+    app.post(format!("/api/teams/{}/analysis", team.id))
         .acting_as(&user)
         .json(json!({
             "slot": 0,
@@ -197,7 +193,7 @@ async fn invalid_damage_inputs_are_rejected(app: Application) -> laravel::Result
         .assert_status(422)
         .assert_invalid(&["move_name"]);
 
-    app.post(format!("/times/{}/analise", team.id))
+    app.post(format!("/api/teams/{}/analysis", team.id))
         .acting_as(&user)
         .json(json!({
             "slot": 0,
@@ -221,7 +217,7 @@ async fn analysis_is_private_to_the_owner(app: Application) -> laravel::Result<(
     let other = User::factory().create().await?;
     let team = team(&owner).await?;
 
-    app.get(format!("/times/{}/analise", team.id))
+    app.get(format!("/api/teams/{}/analysis", team.id))
         .acting_as(&other)
         .await
         .assert_forbidden();

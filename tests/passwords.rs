@@ -9,19 +9,17 @@ async fn forgot_password_never_reveals_whether_an_account_exists(app: Applicatio
     let mail = mail::fake();
     let user = User::factory().create().await?;
 
-    app.post("/forgot-password")
-        .from("/forgot-password")
-        .form([("email", "missing@example.com")])
+    app.post("/api/forgot-password")
+        .json(serde_json::json!({ "email": "missing@example.com" }))
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     mail.assert_nothing_sent();
 
-    app.post("/forgot-password")
-        .from("/forgot-password")
-        .form([("email", user.email.as_str())])
+    app.post("/api/forgot-password")
+        .json(serde_json::json!({ "email": user.email }))
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     mail.assert_queued_where::<ResetPasswordEmail>(|queued| queued.has_to(&user.email));
 
@@ -33,37 +31,31 @@ async fn users_can_reset_their_password(app: Application) -> laravel::Result<()>
     let mail = mail::fake();
     let user = User::factory().create().await?;
 
-    app.post("/forgot-password")
-        .from("/forgot-password")
-        .form([("email", user.email.as_str())])
+    app.post("/api/forgot-password")
+        .json(serde_json::json!({ "email": user.email }))
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     let emails = mail.queued::<ResetPasswordEmail>();
     let token = emails[0].mailable().token.clone();
-    let reset_page = format!("/reset-password/{token}?email={}", user.email.replace('@', "%40"));
+    let reset_check = format!("/api/reset-password/{token}?email={}", user.email.replace('@', "%40"));
+    app.get(&reset_check).await.assert_ok().assert_json_path("valid", true);
 
-    app.get(&reset_page)
+    app.post("/api/reset-password")
+        .json(serde_json::json!({
+            "token": token,
+            "email": user.email,
+            "password": "new-password-123",
+            "password_confirmation": "new-password-123"
+        }))
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Auth/ResetPassword")
-        .satisfies("valid", |valid: bool| valid);
+        .assert_json_path("redirect", "/login");
 
-    app.post("/reset-password")
-        .from(&reset_page)
-        .form([
-            ("token", token.as_str()),
-            ("email", user.email.as_str()),
-            ("password", "new-password-123"),
-            ("password_confirmation", "new-password-123"),
-        ])
+    app.post("/api/login")
+        .json(serde_json::json!({ "email": user.email, "password": "new-password-123" }))
         .await
-        .assert_redirect_to("/login");
-
-    app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "new-password-123")])
-        .await
+        .assert_ok()
         .assert_authenticated_as(&user);
 
     Ok(())
@@ -74,26 +66,23 @@ async fn invalid_reset_tokens_are_rejected(app: Application) -> laravel::Result<
     let mail = mail::fake();
     let user = User::factory().create().await?;
 
-    app.post("/forgot-password")
-        .from("/forgot-password")
-        .form([("email", user.email.as_str())])
+    app.post("/api/forgot-password")
+        .json(serde_json::json!({ "email": user.email }))
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     let emails = mail.queued::<ResetPasswordEmail>();
     let token = emails[0].mailable().token.clone();
 
     app.get(format!(
-        "/reset-password/not-a-token?email={}",
+        "/api/reset-password/not-a-token?email={}",
         user.email.replace('@', "%40")
     ))
     .await
     .assert_ok()
-    .assert_inertia()
-    .component("Auth/ResetPassword")
-    .satisfies("valid", |valid: bool| !valid);
+    .assert_json_path("valid", false);
 
-    app.post("/reset-password")
+    app.post("/api/reset-password")
         .json(serde_json::json!({
             "token": "not-a-token",
             "email": user.email,
@@ -106,7 +95,7 @@ async fn invalid_reset_tokens_are_rejected(app: Application) -> laravel::Result<
 
     app.travel(61.minutes());
 
-    app.post("/reset-password")
+    app.post("/api/reset-password")
         .json(serde_json::json!({
             "token": token,
             "email": user.email,

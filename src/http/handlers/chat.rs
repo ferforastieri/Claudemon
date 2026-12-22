@@ -1,4 +1,5 @@
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::models::User;
 use crate::services::ai_chat;
@@ -10,14 +11,24 @@ pub struct SendMessage {
     message: String,
 }
 
-pub async fn store(user: Authenticated<User>, Valid(form): Valid<SendMessage>) -> laravel::Result<Redirect> {
+pub async fn show(user: Authenticated<User>) -> laravel::Result<Json<Value>> {
+    let chat = ai_chat::load(user.id).await?;
+
+    Ok(Json(json!({ "chat": chat })))
+}
+
+pub async fn store(user: Authenticated<User>, Valid(form): Valid<SendMessage>) -> laravel::Result<Json<Value>> {
     match ai_chat::send(user.id, form.message.trim()).await {
-        Ok(()) => Ok(Redirect::to("/")),
+        Ok(()) => {
+            let chat = ai_chat::load(user.id).await?;
+
+            Ok(Json(json!({ "chat": chat })))
+        }
         Err(error) => {
             tracing::warn!(error = %error, "chat provider failed");
 
-            Ok(Redirect::to("/").with(
-                "chat_error",
+            Err(laravel::abort_with(
+                502,
                 "Não foi possível obter resposta do assistente agora. Tente novamente.",
             ))
         }

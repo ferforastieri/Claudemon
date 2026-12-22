@@ -1,14 +1,9 @@
 name: CI
 
 on:
-    pull_request:
-        branches: [main]
     push:
         branches: [main]
-        paths-ignore:
-            - '**/*.md'
-            - '.claude/**'
-    workflow_dispatch:
+    pull_request:
 
 permissions:
     contents: read
@@ -19,17 +14,18 @@ concurrency:
 
 jobs:
     rust:
-        name: Rust
-        runs-on: ubuntu-latest
+        name: Backend Rust
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        runs-on: [self-hosted, linux, x64, claudemon]
         timeout-minutes: 30
         services:
             postgres:
                 image: pgvector/pgvector:pg18
                 env:
                     POSTGRES_PASSWORD: password
-                    POSTGRES_DB: claudemon_test
+                    POSTGRES_DB: laravel
                 ports:
-                    - 55432:5432
+                    - 5432:5432
                 options: >-
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
@@ -39,36 +35,27 @@ jobs:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:55432/claudemon_test
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
         steps:
-            - uses: actions/checkout@v5
-
-            - name: Install build dependencies
-              run: |
-                  sudo apt-get update
-                  sudo apt-get install -y --no-install-recommends pkg-config libssl-dev
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  cache-on-failure: false
+            - uses: actions/checkout@v7
 
             - uses: dtolnay/rust-toolchain@stable
               with:
                   components: rustfmt, clippy
 
-            - name: Check formatting
-              run: cargo fmt --check
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  cache-on-failure: true
 
-            - name: Install cargo-audit
-              uses: taiki-e/install-action@v2
+            - uses: taiki-e/install-action@v2
               with:
                   tool: cargo-audit
 
-            - name: Audit Rust dependencies
+            - name: Audit dependencies
               run: cargo audit
 
-            - name: Audit native Rust dependencies
-              run: cargo audit --file native/src-tauri/Cargo.lock
+            - name: Check formatting
+              run: cargo fmt --check
 
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
@@ -77,66 +64,47 @@ jobs:
               run: cargo test
 
     frontend:
-        name: Frontend
-        runs-on: ubuntu-latest
-        timeout-minutes: 20
-        steps:
-            - uses: actions/checkout@v5
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: 24
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci
-
-            - name: Audit npm dependencies
-              run: npm audit --audit-level=high --omit=dev
-
-            - name: Typecheck
-              run: npm run types:check
-
-            - name: Lint and format
-              run: npm run check
-
-            - name: Build assets
-              run: npm run build
-
-    native:
-        name: Tauri configuration and Rust
-        runs-on: ubuntu-latest
+        name: Dioxus frontend
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        runs-on: [self-hosted, linux, x64, claudemon]
         timeout-minutes: 30
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
         steps:
-            - uses: actions/checkout@v5
-
-            - name: Install Tauri dependencies
-              run: |
-                  sudo apt-get update
-                  sudo apt-get install -y --no-install-recommends \
-                      libwebkit2gtk-4.1-dev \
-                      libayatana-appindicator3-dev \
-                      librsvg2-dev \
-                      libgtk-3-dev \
-                      patchelf \
-                      libssl-dev \
-                      pkg-config
-
-            - uses: actions/setup-node@v5
-              with:
-                  node-version: 24
-                  cache: npm
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  workspaces: native/src-tauri -> target
-                  cache-on-failure: false
+            - uses: actions/checkout@v7
 
             - uses: dtolnay/rust-toolchain@stable
               with:
-                  components: rustfmt
+                  targets: wasm32-unknown-unknown
+                  components: rustfmt, clippy
 
-            - run: npm ci
-            - run: npm run native:test
-            - run: cargo fmt --manifest-path native/src-tauri/Cargo.toml --check
-            - run: cargo check --manifest-path native/src-tauri/Cargo.toml --locked
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: frontend
+                  cache-on-failure: true
+
+            - name: Install Dioxus CLI
+              run: |
+                  mkdir -p "$HOME/.local/bin"
+                  if ! command -v dx >/dev/null 2>&1; then
+                    curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+                    tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
+                  fi
+                  echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+            - uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-audit
+
+            - name: Audit frontend dependencies
+              run: cargo audit --file frontend/Cargo.lock
+
+            - name: Check formatting
+              run: cargo fmt --manifest-path frontend/Cargo.toml --check
+
+            - name: Lint wasm target
+              run: cargo clippy --manifest-path frontend/Cargo.toml --target wasm32-unknown-unknown --features web -- -D warnings
+
+            - name: Build web assets
+              run: scripts/build-web.sh

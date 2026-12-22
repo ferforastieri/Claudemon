@@ -24,7 +24,7 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 
 ## Capabilities and Constraints
 
-- Stack existente: Laravel for Rust, Inertia v3, React 19, TypeScript, Tailwind v4 e Vite Plus.
+- Stack existente: Laravel for Rust com API JSON e frontend único Dioxus em Rust (web/Android).
 - Dados públicos de PokéAPI, TCGdex e Smogon; sprites oficiais e pixel derivados do id.
 - Chat autenticado com limite por conta e histórico; visitante vê o campo, mas é convidado a entrar.
 - Times privados com link público só de leitura; análise determinística de dano.

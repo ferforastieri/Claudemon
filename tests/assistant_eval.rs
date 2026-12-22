@@ -172,11 +172,11 @@ async fn score_case(app: Application, case: &Case, fake: bool) -> laravel::Resul
         None
     };
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": case.question }))
         .await
-        .assert_redirect_to("/");
+        .assert_ok();
 
     let conversation = ChatConversation::query()
         .filter(ChatConversation::user_id.eq(user.id))

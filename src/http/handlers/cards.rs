@@ -1,6 +1,5 @@
-use laravel::head::{self, Head};
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::services::cards::{self, Domain};
 
@@ -17,32 +16,19 @@ pub struct CardFilters {
     page: u32,
 }
 
-pub async fn index(Query(filters): Query<CardFilters>) -> laravel::Result<Page> {
+pub async fn index(Query(filters): Query<CardFilters>) -> laravel::Result<Json<Value>> {
     let query = filters.q.trim();
     let domain = Domain::from_param(&filters.domain);
     let listing = cards::listing(domain, query, filters.page, PER_PAGE).await?;
 
-    head::merge(
-        Head::new()
-            .title(if query.is_empty() {
-                "Cartas e preços".to_string()
-            } else {
-                format!("Cartas: {query}")
-            })
-            .description("Coleção de cartas Pokémon com preços de referência em USD e EUR."),
-    );
-
-    Ok(inertia::render(
-        "Cards/Index",
-        props! {
-            listing,
-            q => query,
-        },
-    ))
+    Ok(Json(json!({
+        "listing": listing,
+        "q": query,
+    })))
 }
 
-pub async fn show(Params(card): Params<String>) -> laravel::Result<Page> {
+pub async fn show(Params(card): Params<String>) -> laravel::Result<Json<Value>> {
     let card = cards::detail(&card).await?.ok_or_else(|| laravel::abort(404))?;
 
-    Ok(inertia::render("Cards/Show", props! { card }))
+    Ok(Json(json!({ "card": card })))
 }

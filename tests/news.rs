@@ -129,14 +129,19 @@ async fn only_admins_can_open_the_moderation_panel(app: Application) -> laravel:
 
     app.get("/admin/noticias").await.assert_redirect_to("/login");
 
-    app.get("/admin/noticias").acting_as(&user).await.assert_forbidden();
+    app.get("/api/admin/news").acting_as(&user).await.assert_forbidden();
+
+    app.get("/api/admin/news")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_json_count_at("drafts", 0);
 
     app.get("/admin/noticias")
         .acting_as(&admin)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Admin/News/Index");
+        .assert_see("Claudemon");
 
     Ok(())
 }
@@ -153,19 +158,19 @@ async fn admins_can_publish_and_reject_articles(app: Application) -> laravel::Re
     let reject = create_article(source.id, "Rejeitar", "rejeitar", "https://news.test/rejeitar").await;
     let queue = queue::fake();
 
-    app.post(format!("/admin/noticias/{}/publicar", publish.id))
-        .from(&format!("/admin/noticias/{}", publish.id))
+    app.post(format!("/api/admin/news/{}/publish", publish.id))
         .acting_as(&admin)
-        .form([("note", "Aprovado")])
+        .json(serde_json::json!({ "note": "Aprovado" }))
         .await
-        .assert_redirect_back();
+        .assert_ok()
+        .assert_json_path("status", "Notícia publicada.");
 
-    app.post(format!("/admin/noticias/{}/rejeitar", reject.id))
-        .from(&format!("/admin/noticias/{}", reject.id))
+    app.post(format!("/api/admin/news/{}/reject", reject.id))
         .acting_as(&admin)
-        .form([("note", "Fora do escopo")])
+        .json(serde_json::json!({ "note": "Fora do escopo" }))
         .await
-        .assert_redirect_back();
+        .assert_ok()
+        .assert_json_path("status", "Notícia rejeitada.");
 
     let published = NewsArticle::find(publish.id).await?.expect("published");
     assert_eq!(published.status, "published");
@@ -191,8 +196,7 @@ async fn rejection_requires_a_note(app: Application) -> laravel::Result<()> {
     let source = create_source("Fonte Teste").await;
     let article = create_article(source.id, "Rejeitar", "rejeitar", "https://news.test/rejeitar").await;
 
-    app.post(format!("/admin/noticias/{}/rejeitar", article.id))
-        .from(&format!("/admin/noticias/{}", article.id))
+    app.post(format!("/api/admin/news/{}/reject", article.id))
         .acting_as(&admin)
         .json(serde_json::json!({ "note": "" }))
         .await
@@ -210,27 +214,27 @@ async fn admins_can_add_sources_and_retry_ingestion(app: Application) -> laravel
         .assert_successful();
     let admin = User::find(admin.id).await?.expect("admin");
 
-    app.post("/admin/fontes")
-        .from("/admin/noticias")
+    app.post("/api/admin/sources")
         .acting_as(&admin)
-        .form([
-            ("name", "Nova Fonte"),
-            ("feed_url", "https://news.test/feed.xml"),
-            ("site_url", "https://news.test"),
-        ])
+        .json(serde_json::json!({
+            "name": "Nova Fonte",
+            "feed_url": "https://news.test/feed.xml",
+            "site_url": "https://news.test"
+        }))
         .await
-        .assert_redirect_back();
+        .assert_ok()
+        .assert_json_path("status", "Fonte cadastrada.");
 
     app.assert_database_count("news_sources", 1).await;
     let source = NewsSource::query().first().await?.expect("source");
 
     let queue = queue::fake();
 
-    app.post(format!("/admin/fontes/{}/retry", source.id))
-        .from("/admin/noticias")
+    app.post(format!("/api/admin/sources/{}/retry", source.id))
         .acting_as(&admin)
         .await
-        .assert_redirect_back();
+        .assert_ok()
+        .assert_json_path("status", "Ingestão reenfileirada.");
 
     queue.assert_pushed_where::<app::jobs::IngestNewsSource>(|job| job.source_id == source.id);
 

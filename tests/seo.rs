@@ -29,23 +29,14 @@ async fn public_pages_have_canonical_and_social_metadata(app: Application) {
     app.get("/")
         .await
         .assert_ok()
-        .assert_inertia()
-        .satisfies("head", |head: Vec<String>| {
-            head.iter().any(|tag| tag.contains("rel=\"canonical\""))
-                && head.iter().any(|tag| tag.contains("og:type"))
-                && head.iter().any(|tag| tag.contains("twitter:card"))
-        });
+        .assert_see("rel=\"canonical\"")
+        .assert_see("og:type")
+        .assert_see("twitter:card");
 }
 
 #[laravel::test]
 async fn private_pages_are_hidden_from_robots(app: Application) {
-    app.get("/login")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .satisfies("head", |head: Vec<String>| {
-            head.iter().any(|tag| tag.contains("noindex"))
-        });
+    app.get("/login").await.assert_ok().assert_see("noindex");
 
     app.get("/admin/noticias").await.assert_redirect_to("/login");
 }

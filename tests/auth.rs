@@ -6,23 +6,13 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn guests_can_open_the_account_pages(app: Application) {
-    app.get("/login")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Auth/Login");
-
-    app.get("/register")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Auth/Register");
-
-    app.get("/forgot-password")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Auth/ForgotPassword");
+    for path in ["/login", "/register", "/forgot-password"] {
+        app.get(path)
+            .await
+            .assert_ok()
+            .assert_header_contains("content-type", "text/html")
+            .assert_see("Claudemon");
+    }
 }
 
 #[laravel::test]
@@ -37,16 +27,19 @@ async fn users_can_register_and_receive_a_verification_link(app: Application) ->
     let mail = mail::fake();
 
     let response = app
-        .post("/register")
-        .form([
-            ("name", "Fernando"),
-            ("email", "Fernando@Example.com"),
-            ("password", "password123"),
-            ("password_confirmation", "password123"),
-        ])
+        .post("/api/register")
+        .json(serde_json::json!({
+            "name": "Fernando",
+            "email": "Fernando@Example.com",
+            "password": "password123",
+            "password_confirmation": "password123"
+        }))
         .await;
 
-    response.assert_redirect_to("/perfil").assert_authenticated();
+    response
+        .assert_ok()
+        .assert_json_path("redirect", "/perfil")
+        .assert_authenticated();
 
     let user = User::query()
         .filter(User::email.eq("fernando@example.com"))
@@ -62,9 +55,13 @@ async fn users_can_register_and_receive_a_verification_link(app: Application) ->
         .with_cookies_from(&response)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Auth/VerifyEmail")
-        .satisfies("email", |email: String| email == "fernando@example.com");
+        .assert_see("Claudemon");
+
+    app.get("/api/session")
+        .with_cookies_from(&response)
+        .await
+        .assert_ok()
+        .assert_json_path("user.email", "fernando@example.com");
 
     Ok(())
 }
@@ -78,45 +75,34 @@ async fn registration_requires_unique_email_and_matching_password(app: Applicati
     })
     .await?;
 
-    app.post("/register")
-        .from("/register")
-        .form([
-            ("name", "Fernando"),
-            ("email", "taken@example.com"),
-            ("password", "password123"),
-            ("password_confirmation", "password123"),
-        ])
+    app.post("/api/register")
+        .json(serde_json::json!({
+            "name": "Fernando",
+            "email": "taken@example.com",
+            "password": "password123",
+            "password_confirmation": "password123"
+        }))
         .await
-        .assert_redirect_back_with_errors(&["email"]);
+        .assert_status(422)
+        .assert_invalid(&["email"]);
 
-    app.post("/register")
-        .from("/register")
-        .form([
-            ("name", "Fernando"),
-            ("email", "new@example.com"),
-            ("password", "password123"),
-            ("password_confirmation", "different"),
-        ])
+    app.post("/api/register")
+        .json(serde_json::json!({
+            "name": "Fernando",
+            "email": "new@example.com",
+            "password": "password123",
+            "password_confirmation": "different"
+        }))
         .await
-        .assert_redirect_back_with_errors(&["password"]);
+        .assert_status(422)
+        .assert_invalid(&["password"]);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn registration_messages_are_in_portuguese(app: Application) {
-    app.post("/register")
-        .from("/register")
-        .form([
-            ("name", ""),
-            ("email", "not-an-email"),
-            ("password", "short"),
-            ("password_confirmation", "short"),
-        ])
-        .await
-        .assert_redirect_back_with_errors(&["name", "email", "password"]);
-
-    app.post("/register")
+    app.post("/api/register")
         .json(serde_json::json!({
             "name": "",
             "email": "not-an-email",
@@ -136,19 +122,27 @@ async fn users_can_log_in_and_return_to_the_intended_page(app: Application) -> l
     redirect.assert_redirect_to("/login");
 
     let response = app
-        .post("/login")
+        .post("/api/login")
         .with_cookies_from(&redirect)
-        .form([("email", user.email.as_str()), ("password", "password")])
+        .json(serde_json::json!({ "email": user.email, "password": "password" }))
         .await;
 
-    response.assert_redirect_to("/perfil").assert_authenticated_as(&user);
+    response
+        .assert_ok()
+        .assert_json_path("redirect", "/perfil")
+        .assert_authenticated_as(&user);
 
     app.get("/perfil")
         .with_cookies_from(&response)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Account/Profile");
+        .assert_see("Claudemon");
+
+    app.get("/api/profile")
+        .with_cookies_from(&response)
+        .await
+        .assert_ok()
+        .assert_json_path("user.email", user.email.as_str());
 
     Ok(())
 }
@@ -157,8 +151,7 @@ async fn users_can_log_in_and_return_to_the_intended_page(app: Application) -> l
 async fn invalid_credentials_show_a_portuguese_message(app: Application) -> laravel::Result<()> {
     let _user = User::factory().create().await?;
 
-    app.post("/login")
-        .from("/login")
+    app.post("/api/login")
         .json(serde_json::json!({ "email": "wrong@example.com", "password": "password" }))
         .await
         .assert_status(422)
@@ -172,9 +165,9 @@ async fn invalid_credentials_show_a_portuguese_message(app: Application) -> lara
 async fn users_can_log_out(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    let response = app.post("/logout").acting_as(&user).await;
+    let response = app.post("/api/logout").acting_as(&user).await;
 
-    response.assert_redirect_to("/").assert_guest();
+    response.assert_ok().assert_json_path("redirect", "/").assert_guest();
 
     app.get("/perfil")
         .with_cookies_from(&response)

@@ -1,6 +1,5 @@
-use laravel::head::{self, Head};
-use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use serde_json::{Value, json};
 
 use crate::services::competitive;
 
@@ -16,40 +15,22 @@ pub struct CompetitiveFilters {
     rating: String,
 }
 
-pub async fn index(Query(filters): Query<CompetitiveFilters>) -> laravel::Result<Page> {
+pub async fn index(Query(filters): Query<CompetitiveFilters>) -> laravel::Result<Json<Value>> {
     let data = competitive::index(&filters.generation, &filters.format, &filters.month, &filters.rating).await?;
 
-    head::merge(
-        Head::new()
-            .title("Competitivo")
-            .description("Uso competitivo por geração, formato, mês e rating, com dados do Smogon."),
-    );
-
-    Ok(inertia::render(
-        "Competitivo/Index",
-        props! {
-            data,
-            filters => props! {
-                generation => filters.generation,
-                format => filters.format,
-                month => filters.month,
-                rating => filters.rating,
-            },
+    Ok(Json(json!({
+        "data": data,
+        "filters": {
+            "generation": filters.generation,
+            "format": filters.format,
+            "month": filters.month,
+            "rating": filters.rating,
         },
-    ))
+    })))
 }
 
-pub async fn show(Params(id): Params<i64>) -> laravel::Result<Page> {
+pub async fn show(Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
     let data = competitive::detail(id).await?.ok_or_else(|| laravel::abort(404))?;
 
-    head::merge(
-        Head::new()
-            .title(format!("{} · Competitivo", data.name))
-            .description(format!(
-                "Uso de {} em {} · {} · rating {}.",
-                data.name, data.snapshot.format, data.snapshot.month, data.snapshot.rating
-            )),
-    );
-
-    Ok(inertia::render("Competitivo/Show", props! { data }))
+    Ok(Json(json!({ "data": data })))
 }

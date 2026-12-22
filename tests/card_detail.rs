@@ -97,22 +97,20 @@ async fn the_card_detail_shows_variants_prices_history_and_related_cards(app: Ap
 
     let http = client::fake();
 
-    app.get("/cartas/base1-4")
+    app.get("/api/cartas/base1-4")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Show")
-        .satisfies("card.name", |name: String| name == "Charizard")
-        .satisfies("card.setName", |name: String| name == "Base Set")
-        .satisfies("card.rarity", |rarity: String| rarity == "Rare")
-        .satisfies("card.hp", |hp: u32| hp == 120)
-        .satisfies("card.types", |types: Vec<String>| types == vec!["Fire"])
-        .satisfies("card.priceUsd", |price: Option<f64>| price == Some(1000.0))
-        .satisfies("card.variants", |variants: Vec<Value>| variants.len() == 1)
-        .satisfies("card.usdHistory", |history: Vec<Value>| history.len() == 2)
-        .satisfies("card.eurHistory", |history: Vec<Value>| history.len() == 2)
-        .satisfies("card.related", |related: Vec<Value>| related.len() == 1)
-        .satisfies("card.related.0.name", |name: String| name == "Pikachu");
+        .assert_json_path_where("card.name", |name: String| name == "Charizard")
+        .assert_json_path_where("card.setName", |name: String| name == "Base Set")
+        .assert_json_path_where("card.rarity", |rarity: String| rarity == "Rare")
+        .assert_json_path_where("card.hp", |hp: u32| hp == 120)
+        .assert_json_path_where("card.types", |types: Vec<String>| types == vec!["Fire"])
+        .assert_json_path_where("card.priceUsd", |price: Option<f64>| price == Some(1000.0))
+        .assert_json_count_at("card.variants", 1)
+        .assert_json_count_at("card.usdHistory", 2)
+        .assert_json_count_at("card.eurHistory", 2)
+        .assert_json_count_at("card.related", 1)
+        .assert_json_path_where("card.related.0.name", |name: String| name == "Pikachu");
 
     http.assert_nothing_sent();
 }
@@ -132,23 +130,21 @@ async fn a_card_without_price_renders_empty_price_states(app: Application) {
 
     app.command("cards:sync tcg").await.assert_successful();
 
-    app.get("/cartas/base1-58")
+    app.get("/api/cartas/base1-58")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Cards/Show")
-        .satisfies("card.name", |name: String| name == "Pikachu")
-        .satisfies("card.priceUsd", |price: Option<f64>| price.is_none())
-        .satisfies("card.priceEur", |price: Option<f64>| price.is_none())
-        .satisfies("card.usdHistory", |history: Vec<Value>| history.is_empty())
-        .satisfies("card.eurHistory", |history: Vec<Value>| history.is_empty());
+        .assert_json_path_where("card.name", |name: String| name == "Pikachu")
+        .assert_json_path_where("card.priceUsd", |price: Option<f64>| price.is_none())
+        .assert_json_path_where("card.priceEur", |price: Option<f64>| price.is_none())
+        .assert_json_count_at("card.usdHistory", 0)
+        .assert_json_count_at("card.eurHistory", 0);
 }
 
 #[laravel::test]
 async fn an_unknown_card_returns_not_found(app: Application) {
     let http = client::fake();
 
-    app.get("/cartas/missing").await.assert_not_found();
+    app.get("/api/cartas/missing").await.assert_not_found();
 
     http.assert_nothing_sent();
 }

@@ -2,7 +2,7 @@
 #
 # Valida Conventional Commits no header do commit.
 #
-# Ligado por `core.hooksPath` no script `prepare` do package.json.
+# Ative com `git config core.hooksPath .githooks`.
 # Regras em .claude/docs/git-conventions.md.
 
 header=$(head -n 1 "$1")

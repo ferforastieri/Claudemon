@@ -1,35 +1,28 @@
-use laravel::head::{self, Head};
-use laravel::inertia::{self, Page, props};
+use laravel::view::View;
 
-pub async fn privacy() -> Page {
-    legal_head(
+use crate::http::handlers::pages;
+
+pub async fn privacy() -> View {
+    pages::shell(
         "Política de privacidade",
         "Como o Claudemon trata seus dados e seus direitos de privacidade.",
-    );
-    inertia::render("Legal/Privacy", props! {})
+    )
 }
 
-pub async fn terms() -> Page {
-    legal_head("Termos de uso", "Regras de uso do Claudemon e aviso de projeto de fã.");
-    inertia::render("Legal/Terms", props! {})
+pub async fn terms() -> View {
+    pages::shell("Termos de uso", "Regras de uso do Claudemon e aviso de projeto de fã.")
 }
 
-pub async fn cookies() -> Page {
-    legal_head(
+pub async fn cookies() -> View {
+    pages::shell(
         "Política de cookies",
         "Cookies essenciais usados pelo Claudemon e como controlá-los.",
-    );
-    inertia::render("Legal/Cookies", props! {})
+    )
 }
 
-pub async fn contact() -> Page {
-    legal_head(
+pub async fn contact() -> View {
+    pages::shell(
         "Contato",
         "Fale com o projeto para dúvidas de privacidade ou remoção de conteúdo.",
-    );
-    inertia::render("Legal/Contact", props! {})
-}
-
-fn legal_head(title: &str, description: &str) {
-    head::merge(Head::new().title(title).description(description));
+    )
 }

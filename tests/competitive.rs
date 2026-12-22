@@ -121,28 +121,20 @@ async fn the_competitive_page_lists_usage_with_filters_and_trend(app: Applicatio
     })
     .await?;
 
-    app.get("/competitivo")
+    app.get("/api/competitivo")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Competitivo/Index")
-        .has_count("data.periods", 2)
-        .has_count("data.usage", 2)
-        .satisfies("data.selected.month", |month: String| month == "2024-01")
-        .first("data.usage", |usage| {
-            usage
-                .satisfies("name", |name: String| name == "Kingambit")
-                .satisfies("usage", |usage: f64| usage == 30.0)
-                .satisfies("delta", |delta: Option<f64>| delta == Some(10.0))
-                .etc()
-        });
+        .assert_json_count_at("data.periods", 2)
+        .assert_json_count_at("data.usage", 2)
+        .assert_json_path_where("data.selected.month", |month: String| month == "2024-01")
+        .assert_json_path_where("data.usage.0.name", |name: String| name == "Kingambit")
+        .assert_json_path_where("data.usage.0.usage", |usage: f64| usage == 30.0)
+        .assert_json_path_where("data.usage.0.delta", |delta: Option<f64>| delta == Some(10.0));
 
-    app.get("/competitivo?format=gen9ou&month=2024-01&rating=1825")
+    app.get("/api/competitivo?format=gen9ou&month=2024-01&rating=1825")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Competitivo/Index")
-        .has_count("data.usage", 2);
+        .assert_json_count_at("data.usage", 2);
 
     Ok(())
 }
@@ -160,21 +152,17 @@ async fn the_competitive_detail_shows_breakdowns(app: Application) -> laravel::R
         .await?
         .expect("usage");
 
-    app.get(format!("/competitivo/{}", usage.id))
+    app.get(format!("/api/competitivo/{}", usage.id))
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Competitivo/Show")
-        .satisfies("data.name", |name: String| name == "Kingambit")
-        .satisfies("data.usage", |usage: f64| usage == 30.0)
-        .has_count("data.groups", 5)
-        .first("data.groups", |group| {
-            group
-                .satisfies("kind", |kind: String| kind == "moves")
-                .has_count("entries", 2)
-                .satisfies("entries.0.name", |name: String| name == "suckerpunch")
-                .satisfies("entries.0.percent", |percent: f64| (percent - 95.0).abs() < 0.001)
-                .etc()
+        .assert_json_path_where("data.name", |name: String| name == "Kingambit")
+        .assert_json_path_where("data.usage", |usage: f64| usage == 30.0)
+        .assert_json_count_at("data.groups", 5)
+        .assert_json_path_where("data.groups.0.kind", |kind: String| kind == "moves")
+        .assert_json_count_at("data.groups.0.entries", 2)
+        .assert_json_path_where("data.groups.0.entries.0.name", |name: String| name == "suckerpunch")
+        .assert_json_path_where("data.groups.0.entries.0.percent", |percent: f64| {
+            (percent - 95.0).abs() < 0.001
         });
 
     Ok(())
@@ -182,15 +170,13 @@ async fn the_competitive_detail_shows_breakdowns(app: Application) -> laravel::R
 
 #[laravel::test]
 async fn an_empty_competitive_database_renders_the_empty_state(app: Application) {
-    app.get("/competitivo")
+    app.get("/api/competitivo")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Competitivo/Index")
-        .satisfies("data.periods", |periods: Vec<Value>| periods.is_empty())
-        .satisfies("data.selected", |selected: Option<Value>| selected.is_none());
+        .assert_json_count_at("data.periods", 0)
+        .assert_json_path_where("data.selected", |selected: Option<Value>| selected.is_none());
 
-    app.get("/competitivo/999").await.assert_not_found();
+    app.get("/api/competitivo/999").await.assert_not_found();
 }
 
 async fn sql_count(table: &str) -> laravel::Result<u64> {

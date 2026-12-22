@@ -63,14 +63,14 @@ Título do PR = Conventional Commit, porque vira a mensagem no `main` com squash
 
 ## 4. Antes de pedir review
 
-- [ ] `npm run verify` verde (audit npm, fmt, clippy, testes, tipos, lint, build e `native:test`)
+- [ ] `scripts/verify.sh` verde (fmt, clippy, testes, lint/build Dioxus web)
 - [ ] `cargo audit` verde quando `Cargo.lock` mudar (a CI roda de qualquer forma)
-- [ ] `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` e `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` quando `native/` for tocado
+- [ ] `scripts/build-android.sh` quando `frontend/` ou o empacotamento Android for tocado
 - [ ] nenhum segredo ou chave Cloudflare no frontend
 - [ ] chamada externa nova passa por um service com cache e teste com fake
 - [ ] docs normativas atualizadas se a regra ou o comando mudou
 
-O hook `pre-push` roda `npm run verify` automaticamente; docs-only passa direto.
+O hook `pre-push` roda `scripts/verify.sh` automaticamente; docs-only passa direto. Mudanças em `frontend/` ou no empacotamento Android também rodam `scripts/build-android.sh`.
 `git push --no-verify` só em emergência, e a CI ainda vai cobrar o gate.
 
 ## 5. Merge

@@ -4,15 +4,15 @@ Assistente amplo de Pokémon em português: Pokédex, competitivo, TCG e notíci
 
 ## Arquitetura
 
-Laravel Rust segue o skeleton oficial: React + Inertia + TypeScript + Tailwind em `resources/`; rotas, handlers, models, migrations, autenticação, filas e scheduler do framework no backend. O portal público e o futuro painel administrativo usam essa mesma base.
+O backend é uma aplicação Laravel for Rust (`src/`) com PostgreSQL, autenticação por sessão, filas, scheduler e API JSON em `/api/*`. O frontend inteiro é um único código Dioxus em Rust (`frontend/`), usado no navegador (compilado para WebAssembly) e no aplicativo Android (build nativo do Dioxus). Não há Inertia, React, Vite, Tailwind, Node ou shell Tauri.
 
-Tauri 2 em `native/` abre o portal hospedado em uma WebView para Android/iOS e desktop. As telas são as mesmas do navegador. O servidor Laravel Rust, PostgreSQL e as integrações Cloudflare continuam no servidor; não são embarcados no telefone. Não há frontend Expo, Vue ou uma segunda implementação das telas.
+As rotas de página em `src/routes/web.rs` entregam o shell HTML (`resources/views/app.html`) com metadados de SEO, token CSRF e o bundle Dioxus. O Dioxus lê e grava dados pela API `/api/*`; no navegador usa `fetch` com cookies da mesma origem e, no Android, `reqwest` com cookie store apontando para `CLAUDEMON_PORTAL_URL`.
 
 Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9b3f37b4893772dbb2`. Framework instalado: 0.2.0. Consulte as skills e a documentação da versão instalada antes de mudar APIs.
 
 ## Estado atual
 
-- Portal responsivo React/Inertia com home, Pokédex e cartas.
+- Portal responsivo em Dioxus com home, Pokédex, cartas e preços, busca global, notícias, competitivo, times, conta, moderação e páginas legais.
 - Pokédex persistida no PostgreSQL, alimentada por sincronização idempotente da PokéAPI (`pokemon:sync`) e servida sem chamada externa no request.
 - Cartas persistidas no PostgreSQL, com sincronização TCGdex (`cards:sync`) para TCG tradicional e Pocket, snapshots de preço por variante/moeda/dia, listagem e detalhe (`/cartas/{id}`) com histórico acessível.
 - Contas com cadastro, login/logout, verificação de e-mail, recuperação de senha e perfil, usando sessão do framework e mensagens em pt-BR.
@@ -27,11 +27,8 @@ Base Laravel: https://github.com/laravel/rust, revisão `436322600d3171a138559a9
 - RAG com pgvector: notícias publicadas são chunkadas/embedadas de forma idempotente e recuperadas como dados citados, com proteção contra prompt injection.
 - Harness de avaliação do assistente com dataset dourado, métricas de fatos/ferramentas/citações/idioma/atualidade e baseline no CI.
 - Busca global no cabeçalho e em `/buscar`, agrupando Pokémon, cartas, notícias publicadas e competitivo com índices trigram.
-- Estrutura oficial Laravel e migration inicial ajustada para `AnyTransaction`.
-- Shell Tauri gerado com o CLI oficial, sem permissões IPC para o conteúdo remoto.
-- Workflow Android gera APK de debug como artefato do GitHub Actions; publicação em lojas não faz parte do escopo atual.
+- Aplicativo Android gerado pelo Dioxus no workflow `.github/workflows/android.yml` (APK como artefato); publicação em lojas não faz parte do escopo atual.
 - Deploy de produção com systemd/Caddy e backup diário do PostgreSQL com retenção e restauração testada; observabilidade fica fora do escopo atual.
-- Upload de documentos, fine-tuning e crawling fora das fontes autorizadas ainda não implementados.
 
 ## Documentação e fluxo
 
@@ -43,26 +40,37 @@ Toda mudança começa com uma Issue (`tipo: correção`, `tipo: melhoria` ou
 | [Fluxo de trabalho](.claude/docs/workflow.md) | Issue → branch → PR, critérios e merge |
 | [Convenções de git](.claude/docs/git-conventions.md) | Conventional Commits, branches e PR |
 | [Pipeline de qualidade](.claude/docs/quality-pipeline.md) | CI, runner self-hosted e portão local |
-| [Arquitetura](.claude/docs/architecture.md) | Backend, frontend, services, cache e limites |
-| [Testes](.claude/docs/testing.md) | Feature tests, fakes e banco de teste |
+| [Arquitetura](.claude/docs/architecture.md) | Backend, frontend Dioxus, API JSON, services e limites |
+| [Guia do frontend](.claude/docs/frontend-guidelines.md) | Componentes Dioxus, rotas, formulários e CSS |
+| [Testes](.claude/docs/testing.md) | Feature tests, fakes, API JSON e banco de teste |
 
 Os templates estão em `.github/ISSUE_TEMPLATE/` e
 `.github/pull_request_template.md`.
 
 ## Desenvolvimento web
 
-Requer Rust >= 1.99, Node conforme `package.json` e PostgreSQL.
+Requer Rust >= 1.99, PostgreSQL e o CLI Dioxus 0.7.10 (`dx`). Node não é necessário.
 
 ```sh
-npm ci
+# Instale o CLI Dioxus (binário pré-compilado ou cargo install):
+curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+mkdir -p ~/.local/bin && tar -xzf /tmp/dx.tar.gz -C ~/.local/bin
+rustup target add wasm32-unknown-unknown
+
 cargo run -- key:generate
 # Configure DATABASE_URL no .env e crie o banco claudemon.
 cargo run -- migrate
-npm run dev
+scripts/build-web.sh
+cargo run
 ```
 
-Cadastro, verificação e recuperação de senha enfileiram e-mail; o `npm run dev`
-já sobe o worker, ou rode `cargo run -- queue:work` em outro terminal.
+Para iterar no frontend com recarga rápida, rode o backend em um terminal
+(`cargo run`) e use `cd frontend && dx serve --web` (ajuste a URL da API se
+necessário no arquivo `frontend/src/api.rs` / para builds nativos use
+`CLAUDEMON_PORTAL_URL`).
+
+Cadastro, verificação e recuperação de senha enfileiram e-mail; rode
+`cargo run -- queue:work` em outro terminal (ou via systemd em produção).
 
 Administração:
 
@@ -87,12 +95,13 @@ O comando baixa o recorte mensal do Smogon, valida o checksum e importa uso e
 breakdowns de forma idempotente. A página fica em `/competitivo`.
 
 ```sh
-npm run verify
+scripts/verify.sh
 ```
 
-O `verify` roda audit npm, fmt, clippy, testes, tipos, lint, build e o teste do
-shell nativo. O hook `pre-push` executa o mesmo comando; `cargo audit` roda na
-CI e pode ser rodado localmente quando `cargo-audit` estiver instalado.
+O `verify` roda fmt, clippy, testes, fmt/clippy do frontend Dioxus e
+`scripts/build-web.sh`. O hook `pre-push` executa o mesmo comando após
+`git config core.hooksPath .githooks`; `cargo audit` roda na CI e pode ser
+rodado localmente quando `cargo-audit` estiver instalado.
 
 Nunca exponha chaves Cloudflare no frontend. As variáveis Cloudflare em `.env.example` são reservas para integração futura.
 
@@ -101,19 +110,55 @@ A CI roda em um runner self-hosted no servidor pessoal, com as labels
 segurança. Instalação e pré-requisitos estão em
 [Pipeline de qualidade](.claude/docs/quality-pipeline.md).
 
-## Aplicativo Tauri
+## Aplicativo Android (Dioxus)
 
-Veja [native/README.md](native/README.md). O modo remoto depende de conexão e de um servidor Laravel acessível. O build Vite do Inertia não é um site estático independente para empacotar.
+O app Android é gerado a partir do mesmo código em `frontend/`, sem shell ou
+WebView customizada de terceiros. O build de release recebe a URL do portal em
+`CLAUDEMON_PORTAL_URL` (HTTPS) e embute o bundle Dioxus; a API continua no
+servidor.
 
-## Plano
+```sh
+export ANDROID_HOME=/caminho/android-sdk
+export NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006
+export JAVA_HOME=/caminho/jdk21
+export CLAUDEMON_PORTAL_URL=https://seu-dominio.example
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+scripts/build-android.sh   # gera dist/claudemon.apk
+```
 
-1. Validar o shell em aparelhos: sessão, navegação/voltar, teclado, links externos e tratamento de falhas de conexão. Implementar uma tela local de recuperação antes da publicação.
-2. Ferramentas tipadas e citações no chat, sem simular resultados quando o provedor falhar.
-3. Busca textual e pgvector em PostgreSQL para documentos; dados estruturados consultados por ferramentas. Tratar conteúdo recuperado como dados, não instruções.
-4. Testes de isolamento, contratos de ferramentas, cálculos e avaliações de português, citações e atualidade.
+O workflow `.github/workflows/android.yml` gera o APK como artefato em
+`workflow_dispatch` ou tags `v*`. O identificador do aplicativo fica em
+`frontend/Dioxus.toml`. Para testar no emulador Android durante o
+desenvolvimento, use `cd frontend && dx serve --android` com
+`CLAUDEMON_PORTAL_URL=http://10.0.2.2:8000` (ou o IP da máquina) e o servidor
+Laravel acessível.
+
+
+## Capturas
+
+As telas abaixo foram geradas pelo frontend Dioxus (`scripts/build-web.sh`) em
+`docs/screenshots/`:
+
+| Tela | Arquivo |
+|---|---|
+| Home (desktop) | [`docs/screenshots/home.png`](docs/screenshots/home.png) |
+| Pokédex | [`docs/screenshots/pokedex.png`](docs/screenshots/pokedex.png) |
+| Detalhe de Pokémon | [`docs/screenshots/pokedex-detail.png`](docs/screenshots/pokedex-detail.png) |
+| Cartas e preços | [`docs/screenshots/cards.png`](docs/screenshots/cards.png) |
+| Detalhe de carta e histórico | [`docs/screenshots/card-detail.png`](docs/screenshots/card-detail.png) |
+| Busca global | [`docs/screenshots/search.png`](docs/screenshots/search.png) |
+| Notícias | [`docs/screenshots/news.png`](docs/screenshots/news.png) |
+| Competitivo | [`docs/screenshots/competitive-index.png`](docs/screenshots/competitive-index.png) |
+| Detalhe competitivo | [`docs/screenshots/competitive-detail.png`](docs/screenshots/competitive-detail.png) |
+| Análise de time | [`docs/screenshots/teams-analysis.png`](docs/screenshots/teams-analysis.png) |
+| Formulário de time | [`docs/screenshots/team-form.png`](docs/screenshots/team-form.png) |
+| Perfil | [`docs/screenshots/account-profile.png`](docs/screenshots/account-profile.png) |
+| Moderação de notícias | [`docs/screenshots/admin-news.png`](docs/screenshots/admin-news.png) |
+| Login | [`docs/screenshots/login.png`](docs/screenshots/login.png) |
+| Mobile (390px) | [`docs/screenshots/mobile-home.png`](docs/screenshots/mobile-home.png), [`docs/screenshots/mobile-pokedex.png`](docs/screenshots/mobile-pokedex.png) |
 
 ## Operação e pendências
 
 Hospedar Laravel Rust e PostgreSQL com backups; Cloudflare fornece borda, IA e futuramente R2. Custos não são garantidos gratuitos. Definir domínio, identificador do aplicativo, fontes editoriais e orçamento antes do lançamento.
 
-Publicação mobile exige SDKs, assinatura, contas de loja e testes em aparelhos. Ícones Tauri ainda são placeholders. Nenhum binário foi publicado. Os testes HTTP do backend precisam de PostgreSQL; a CI sobe o banco em service container e o ambiente local usa `DATABASE_URL`.
+Publicação mobile exige SDKs, assinatura, contas de loja e testes em aparelhos. O identificador em `frontend/Dioxus.toml` é de desenvolvimento até a definição do produto. Nenhum binário foi publicado. Os testes HTTP do backend precisam de PostgreSQL; a CI sobe o banco com pgvector em service container e o ambiente local usa `DATABASE_URL`.

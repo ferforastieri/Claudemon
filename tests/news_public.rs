@@ -61,32 +61,24 @@ async fn the_public_news_listing_shows_only_published_articles(app: Application)
     create_article(source.id, "Rascunho", "rascunho", "draft", "2026-12-07T10:00:00Z").await;
     create_article(source.id, "Rejeitada", "rejeitada", "rejected", "2026-12-04T10:00:00Z").await;
 
-    app.get("/noticias")
+    app.get("/api/noticias")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Index")
-        .has_count("listing.items", 2)
-        .satisfies("listing.total", |total: u32| total == 2)
-        .first("listing.items", |article| {
-            article.satisfies("title", |title: String| title == "Publicada A").etc()
-        });
+        .assert_json_count_at("listing.items", 2)
+        .assert_json_path_where("listing.total", |total: u32| total == 2)
+        .assert_json_path_where("listing.items.0.title", |title: String| title == "Publicada A");
 
-    app.get("/noticias?source=fonte-a")
+    app.get("/api/noticias?source=fonte-a")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Index")
-        .has_count("listing.items", 1)
-        .satisfies("listing.items.0.title", |title: String| title == "Publicada A");
+        .assert_json_count_at("listing.items", 1)
+        .assert_json_path_where("listing.items.0.title", |title: String| title == "Publicada A");
 
-    app.get("/noticias?from=2026-12-05&to=2026-12-05")
+    app.get("/api/noticias?from=2026-12-05&to=2026-12-05")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Index")
-        .has_count("listing.items", 1)
-        .satisfies("listing.items.0.title", |title: String| title == "Publicada B");
+        .assert_json_count_at("listing.items", 1)
+        .assert_json_path_where("listing.items.0.title", |title: String| title == "Publicada B");
 
     Ok(())
 }
@@ -106,22 +98,18 @@ async fn the_news_listing_paginates(app: Application) -> laravel::Result<()> {
         .await;
     }
 
-    app.get("/noticias")
+    app.get("/api/noticias")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Index")
-        .has_count("listing.items", 12)
-        .satisfies("listing.hasNext", |has_next: bool| has_next)
-        .satisfies("listing.totalPages", |pages: u32| pages == 2);
+        .assert_json_count_at("listing.items", 12)
+        .assert_json_path_where("listing.hasNext", |has_next: bool| has_next)
+        .assert_json_path_where("listing.totalPages", |pages: u32| pages == 2);
 
-    app.get("/noticias?page=2")
+    app.get("/api/noticias?page=2")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Index")
-        .has_count("listing.items", 1)
-        .satisfies("listing.hasPrevious", |has_previous: bool| has_previous);
+        .assert_json_count_at("listing.items", 1)
+        .assert_json_path_where("listing.hasPrevious", |has_previous: bool| has_previous);
 
     Ok(())
 }
@@ -139,21 +127,19 @@ async fn the_public_article_shows_source_content_and_related(app: Application) -
     )
     .await;
 
-    app.get("/noticias/principal")
+    app.get("/api/noticias/principal")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("News/Show")
-        .satisfies("article.title", |title: String| title == "Principal")
-        .satisfies("article.sourceName", |name: String| name == "Fonte A")
-        .satisfies("article.author", |author: Option<String>| {
+        .assert_json_path_where("article.title", |title: String| title == "Principal")
+        .assert_json_path_where("article.sourceName", |name: String| name == "Fonte A")
+        .assert_json_path_where("article.author", |author: Option<String>| {
             author.as_deref() == Some("Redação")
         })
-        .has_count("article.related", 1)
-        .satisfies("article.related.0.title", |title: String| title == "Relacionada");
+        .assert_json_count_at("article.related", 1)
+        .assert_json_path_where("article.related.0.title", |title: String| title == "Relacionada");
 
     let response = app.get("/noticias/principal").await;
-    response.assert_see("og:type").assert_see("Principal");
+    response.assert_ok().assert_see("og:type");
 
     Ok(())
 }
@@ -164,7 +150,7 @@ async fn drafts_rejected_and_unknown_articles_return_not_found(app: Application)
     create_article(source.id, "Rascunho", "rascunho", "draft", "2026-12-07T10:00:00Z").await;
     create_article(source.id, "Rejeitada", "rejeitada", "rejected", "2026-12-07T10:00:00Z").await;
 
-    app.get("/noticias/rascunho").await.assert_not_found();
-    app.get("/noticias/rejeitada").await.assert_not_found();
-    app.get("/noticias/inexistente").await.assert_not_found();
+    app.get("/api/noticias/rascunho").await.assert_not_found();
+    app.get("/api/noticias/rejeitada").await.assert_not_found();
+    app.get("/api/noticias/inexistente").await.assert_not_found();
 }

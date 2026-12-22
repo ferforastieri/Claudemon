@@ -13,14 +13,12 @@ async fn the_profile_requires_authentication(app: Application) {
 async fn the_profile_shows_the_authenticated_user(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.get("/perfil")
+    app.get("/api/profile")
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Account/Profile")
-        .satisfies("user.name", |name: String| name == user.name)
-        .satisfies("user.email", |email: String| email == user.email);
+        .assert_json_path("user.name", user.name.as_str())
+        .assert_json_path("user.email", user.email.as_str());
 
     Ok(())
 }
@@ -30,7 +28,7 @@ async fn users_can_update_their_name_and_email(app: Application) -> laravel::Res
     let mail = mail::fake();
     let user = User::factory().create().await?;
 
-    app.post("/perfil")
+    app.post("/api/profile")
         .from("/perfil")
         .acting_as(&user)
         .form([
@@ -39,7 +37,7 @@ async fn users_can_update_their_name_and_email(app: Application) -> laravel::Res
             ("profile_current_password", "password"),
         ])
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     let updated = User::find(user.id).await?.expect("user should exist");
     assert_eq!(updated.name, "Novo Nome");
@@ -54,7 +52,7 @@ async fn users_can_update_their_name_and_email(app: Application) -> laravel::Res
 async fn changing_only_the_name_keeps_the_email_verified(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.post("/perfil")
+    app.post("/api/profile")
         .from("/perfil")
         .acting_as(&user)
         .form([
@@ -63,7 +61,7 @@ async fn changing_only_the_name_keeps_the_email_verified(app: Application) -> la
             ("profile_current_password", "password"),
         ])
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
     let updated = User::find(user.id).await?.expect("user should exist");
     assert_eq!(updated.name, "Nome Atualizado");
@@ -76,7 +74,7 @@ async fn changing_only_the_name_keeps_the_email_verified(app: Application) -> la
 async fn profile_changes_require_the_current_password(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.post("/perfil")
+    app.post("/api/profile")
         .from("/perfil")
         .acting_as(&user)
         .json(serde_json::json!({
@@ -104,7 +102,7 @@ async fn profile_rejects_an_email_already_used_by_another_user(app: Application)
     })
     .await?;
 
-    app.post("/perfil")
+    app.post("/api/profile")
         .from("/perfil")
         .acting_as(&user)
         .json(serde_json::json!({
@@ -123,7 +121,7 @@ async fn profile_rejects_an_email_already_used_by_another_user(app: Application)
 async fn users_can_change_their_password(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.post("/perfil/senha")
+    app.post("/api/profile/password")
         .from("/perfil")
         .acting_as(&user)
         .form([
@@ -132,16 +130,18 @@ async fn users_can_change_their_password(app: Application) -> laravel::Result<()
             ("password_confirmation", "new-password-123"),
         ])
         .await
-        .assert_redirect_back();
+        .assert_ok();
 
-    app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "new-password-123")])
+    app.post("/api/login")
+        .json(serde_json::json!({ "email": user.email, "password": "new-password-123" }))
         .await
+        .assert_ok()
         .assert_authenticated_as(&user);
 
-    app.post("/login")
-        .form([("email", user.email.as_str()), ("password", "password")])
+    app.post("/api/login")
+        .json(serde_json::json!({ "email": user.email, "password": "password" }))
         .await
+        .assert_status(422)
         .assert_guest();
 
     Ok(())
@@ -151,7 +151,7 @@ async fn users_can_change_their_password(app: Application) -> laravel::Result<()
 async fn password_changes_require_the_current_password(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.post("/perfil/senha")
+    app.post("/api/profile/password")
         .from("/perfil")
         .acting_as(&user)
         .json(serde_json::json!({

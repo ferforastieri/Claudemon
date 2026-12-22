@@ -85,11 +85,11 @@ async fn the_chat_executes_registered_tools_and_exposes_citations(app: Applicati
     );
     let user = User::factory().create().await?;
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": "Me fale do Pikachu" }))
         .await
-        .assert_redirect_to("/");
+        .assert_ok();
 
     let conversation = ChatConversation::query().first().await?.expect("conversation");
     let messages = ChatMessage::query()
@@ -101,13 +101,12 @@ async fn the_chat_executes_registered_tools_and_exposes_citations(app: Applicati
     let citations = messages[1].citations.as_ref().expect("citations");
     assert_eq!(citations.as_array().map(Vec::len), Some(1));
 
-    app.get("/")
+    app.get("/api/home")
         .acting_as(&user)
         .await
-        .assert_inertia()
-        .component("Home")
-        .has_count("chat.messages", 2)
-        .satisfies("chat.messages.1.citations", |citations: Vec<Value>| {
+        .assert_ok()
+        .assert_json_count_at("chat.messages", 2)
+        .assert_json_path_where("chat.messages.1.citations", |citations: Vec<Value>| {
             citations.len() == 1
         });
 
@@ -119,11 +118,11 @@ async fn authenticated_users_can_chat_and_history_is_persisted(app: Application)
     let _http = client::fake().with("api.cloudflare.com/*", reply("Olá, treinador!"));
     let user = User::factory().create().await?;
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": "Quem é o Pikachu?" }))
         .await
-        .assert_redirect_to("/");
+        .assert_ok();
 
     app.assert_database_count("chat_conversations", 1).await;
     app.assert_database_count("chat_messages", 2).await;
@@ -142,14 +141,12 @@ async fn authenticated_users_can_chat_and_history_is_persisted(app: Application)
     assert_eq!(messages[0].role, "user");
     assert_eq!(messages[1].role, "assistant");
 
-    app.get("/")
+    app.get("/api/home")
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Home")
-        .satisfies("authenticated", |authenticated: bool| authenticated)
-        .has_count("chat.messages", 2);
+        .assert_json_path("authenticated", true)
+        .assert_json_count_at("chat.messages", 2);
 
     Ok(())
 }
@@ -159,20 +156,22 @@ async fn provider_errors_are_shown_without_a_fake_assistant_message(app: Applica
     let _http = client::fake().with("api.cloudflare.com/*", client::response().status(503));
     let user = User::factory().create().await?;
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": "Teste" }))
-        .follow_redirects()
         .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Home")
-        .satisfies("chat_error", |error: Option<String>| error.is_some())
-        .has_count("chat.messages", 1);
+        .assert_status(502)
+        .assert_invalid_messages(&[]);
 
     app.assert_database_count("chat_messages", 1).await;
     app.assert_database_has("chat_messages", json!({ "role": "user" }))
         .await;
+
+    app.get("/api/home")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_count_at("chat.messages", 1);
 
     Ok(())
 }
@@ -182,15 +181,11 @@ async fn provider_timeouts_are_reported_truthfully(app: Application) -> laravel:
     let _http = client::fake().with("api.cloudflare.com/*", client::failed_connection());
     let user = User::factory().create().await?;
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": "Teste" }))
-        .follow_redirects()
         .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Home")
-        .satisfies("chat_error", |error: Option<String>| error.is_some());
+        .assert_status(502);
 
     app.assert_database_count("chat_messages", 1).await;
 
@@ -199,18 +194,16 @@ async fn provider_timeouts_are_reported_truthfully(app: Application) -> laravel:
 
 #[laravel::test]
 async fn guests_cannot_chat_but_see_the_login_prompt(app: Application) {
-    app.post("/chat")
-        .form([("message", "Oi")])
+    app.post("/api/chat")
+        .json(json!({ "message": "Oi" }))
         .await
-        .assert_redirect_to("/login");
+        .assert_unauthorized();
 
-    app.get("/")
+    app.get("/api/home")
         .await
         .assert_ok()
-        .assert_inertia()
-        .component("Home")
-        .satisfies("authenticated", |authenticated: bool| !authenticated)
-        .satisfies("chat", |chat: Option<Value>| chat.is_none());
+        .assert_json_path("authenticated", false)
+        .assert_json_path_where("chat", |chat: Option<Value>| chat.is_none());
 }
 
 #[laravel::test]
@@ -218,7 +211,7 @@ async fn oversized_messages_are_rejected(app: Application) -> laravel::Result<()
     let user = User::factory().create().await?;
     let message = "x".repeat(2001);
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": message }))
         .await
@@ -236,14 +229,14 @@ async fn chat_has_a_per_user_rate_limit(app: Application) -> laravel::Result<()>
     let user = User::factory().create().await?;
 
     for _ in 0..10 {
-        app.post("/chat")
+        app.post("/api/chat")
             .acting_as(&user)
             .json(json!({ "message": "Oi" }))
             .await
-            .assert_redirect_to("/");
+            .assert_ok();
     }
 
-    app.post("/chat")
+    app.post("/api/chat")
         .acting_as(&user)
         .json(json!({ "message": "Oi" }))
         .await

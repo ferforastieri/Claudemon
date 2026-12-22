@@ -67,10 +67,10 @@ async fn users_can_create_a_post(app: Application) -> laravel::Result<()> {
 ### Request Helpers
 
 - Route URLs: `route!(posts::show, &post)?` and `.assert_redirect_to(route!(posts::index)?)` (available via `laravel::testing::prelude::*`, avoiding hardcoded path strings).
-- Web / Inertia forms: `.form([("key", "value")])` (validation failures redirect back with session errors).
+- Form submissions: `.form([("key", "value")])`; JSON API calls: `.json(json!({ ... }))` (validation errors return `422` with `errors`).
 - JSON APIs: `.json(json!({ ... }))` (sets `Accept: application/json`).
 - Auth: `.acting_as(&user)` for session auth; `.token("...")` for bearer tokens.
-- Inertia assertions: `.assert_inertia().component("Posts/Index").has("posts")` (see `docs/inertia.md#testing-pages`).
+- JSON assertions: `.assert_json_path("redirect", "/perfil")`, `.assert_json_path_where(...)`, `.assert_json_count_at(...)`, `.assert_invalid(&["email"])`. Page routes can be checked with `.assert_ok().assert_see(...)`.
 - Database assertions: `app.assert_database_has`, `assert_database_missing`, `assert_database_count`, `assert_model_exists`, `assert_model_missing`, or query the model directly and use `assert_eq!`.
 
 ## 2. Database, Factories & Seeders
