@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>Ziken</title>
+  <rect width="96" height="96" rx="22" fill="#ff9858"/>
+  <path fill="#171619" d="M3 11 37 20 29 4 60 19 58 8 83 27 94 46 74 41 39 70 91 61 72 85 8 92 14 68 49 39 23 39Z"/>
+  <path fill="#ff9858" d="M48 26 73 30 62 35 54 34Z"/>
+  <path fill="#ff5427" d="m44 64 30-23 12 7-20 3 8 3Z"/>
+  <path fill="#ff5427" d="M18 78 65 72 24 82Z"/>
+</svg>

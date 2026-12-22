@@ -5,10 +5,10 @@ use crate::components::LegalPage;
 #[component]
 pub fn Privacy() -> Element {
     rsx! {
-        document::Title { "Política de privacidade · Claudemon" }
+        document::Title { "Política de privacidade · Ziken" }
         LegalPage { title: "Política de privacidade".to_string(), updated_at: "07/12/2026".to_string(),
             p {
-                "O Claudemon é um projeto independente de fã. Esta política descreve quais dados o portal trata, por quê, por quanto tempo e como você pode exercer seus direitos previstos na LGPD."
+                "O Ziken é um projeto independente de fã. Esta política descreve quais dados o portal trata, por quê, por quanto tempo e como você pode exercer seus direitos previstos na LGPD."
             }
             h2 { "Dados tratados" }
             ul {
@@ -54,12 +54,12 @@ pub fn Privacy() -> Element {
 #[component]
 pub fn Terms() -> Element {
     rsx! {
-        document::Title { "Termos de uso · Claudemon" }
+        document::Title { "Termos de uso · Ziken" }
         LegalPage { title: "Termos de uso".to_string(), updated_at: "07/12/2026".to_string(),
-            p { "Ao usar o Claudemon, você concorda com estes termos. Se não concordar, não utilize o portal." }
+            p { "Ao usar o Ziken, você concorda com estes termos. Se não concordar, não utilize o portal." }
             h2 { "Projeto de fã" }
             p {
-                "O Claudemon é um projeto independente, sem vínculo com Nintendo, The Pokémon Company, Creatures Inc. ou Game Freak. Pokémon e nomes relacionados pertencem aos seus respectivos titulares. Dados de PokéAPI, TCGdex e Smogon são atribuídos às fontes originais."
+                "O Ziken é um projeto independente, sem vínculo com Nintendo, The Pokémon Company, Creatures Inc. ou Game Freak. Pokémon e nomes relacionados pertencem aos seus respectivos titulares. Dados de PokéAPI, TCGdex e Smogon são atribuídos às fontes originais."
             }
             h2 { "Conta" }
             ul {
@@ -97,10 +97,10 @@ pub fn Terms() -> Element {
 #[component]
 pub fn Cookies() -> Element {
     rsx! {
-        document::Title { "Política de cookies · Claudemon" }
+        document::Title { "Política de cookies · Ziken" }
         LegalPage { title: "Política de cookies".to_string(), updated_at: "07/12/2026".to_string(),
             p {
-                "Cookies são pequenos arquivos armazenados pelo navegador. O Claudemon usa apenas o necessário para autenticação e segurança."
+                "Cookies são pequenos arquivos armazenados pelo navegador. O Ziken usa apenas o necessário para autenticação e segurança."
             }
             h2 { "Cookies essenciais" }
             ul {
@@ -134,7 +134,7 @@ pub fn Cookies() -> Element {
 #[component]
 pub fn LegalContact() -> Element {
     rsx! {
-        document::Title { "Contato · Claudemon" }
+        document::Title { "Contato · Ziken" }
         LegalPage { title: "Contato".to_string(), updated_at: "07/12/2026".to_string(),
             p {
                 "Para dúvidas sobre o produto, privacidade ou remoção de conteúdo, use o canal público do projeto. Não envie senhas, tokens ou dados sensíveis."
@@ -143,7 +143,7 @@ pub fn LegalContact() -> Element {
             p {
                 "Abra uma issue em "
                 a { href: "https://github.com/ferforastieri/Claudemon/issues", target: "_blank", rel: "noreferrer",
-                    "github.com/ferforastieri/Claudemon/issues"
+                    "Abrir uma issue do Ziken"
                 }
                 ". Para assuntos de privacidade, descreva o pedido sem incluir documentos pessoais; combinaremos um canal seguro se necessário."
             }

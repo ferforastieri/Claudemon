@@ -37,5 +37,5 @@ if [ -z "$apk" ]; then
 fi
 
 mkdir -p "$root/dist"
-cp "$apk" "$root/dist/claudemon.apk"
-echo "APK copiado para dist/claudemon.apk (origem: $apk)"
+cp "$apk" "$root/dist/ziken.apk"
+echo "APK copiado para dist/ziken.apk (origem: $apk)"

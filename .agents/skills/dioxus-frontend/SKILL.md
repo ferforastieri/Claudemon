@@ -1,6 +1,6 @@
 ---
 name: dioxus-frontend
-description: Builds and changes the single Dioxus 0.7 fullstack/native crate for web and Android in Claudemon. Use when editing files under src/ (components, pages, router, api client, rpc/server, services, db, config, CSS, assets, Dioxus.toml), database/schema.sql or scripts/build-web.sh / scripts/build-android.sh.
+description: Builds and changes the single Dioxus 0.7 fullstack/native crate for web and Android in Ziken TVCG. Use when editing files under src/ (components, pages, router, api client, rpc/server, services, db, config, CSS, assets, Dioxus.toml), database/schema.sql or scripts/build-web.sh / scripts/build-android.sh.
 ---
 
 # Dioxus Fullstack + Native (web + Android)
@@ -48,7 +48,7 @@ Backend data lives in PostgreSQL with pgvector using the original schema (`datab
 ```sh
 scripts/verify.sh           # fmt, clippy server/wasm, cargo test --features server, build web
 scripts/build-web.sh        # dx build --platform web --release + copy assets to public/assets
-scripts/build-android.sh    # dx bundle --platform android --renderer native --release --package-types apk -> dist/claudemon.apk
+scripts/build-android.sh    # dx bundle --platform android --renderer native --release --package-types apk -> dist/ziken.apk
 DIOXUS_PUBLIC_PATH="$PWD/public" cargo run --features server # local server (reads .env; IP/PORT default 127.0.0.1:8080)
 cargo fmt --check
 cargo clippy --all-targets --features server -- -D warnings

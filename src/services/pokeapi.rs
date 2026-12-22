@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::services::http::{self, HttpFailure};
@@ -16,6 +18,14 @@ pub struct PokemonAbility {
 pub struct PokemonStat {
     pub name: String,
     pub value: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PokemonMoveInfo {
+    pub name: String,
+    pub level: Option<u32>,
+    pub method: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,6 +63,57 @@ pub async fn fetch_detail(key: &str) -> Result<Option<PokemonDetail>, String> {
         .await
         .ok();
     Ok(Some(detail_from(raw, species)))
+}
+
+pub async fn fetch_moves(key: &str) -> Vec<PokemonMoveInfo> {
+    let url = format!("{BASE_URL}/pokemon/{}", key.trim().to_lowercase());
+    let Ok(client) = reqwest::Client::builder().timeout(Duration::from_secs(8)).build() else {
+        return Vec::new();
+    };
+    let Ok(response) = client.get(&url).send().await else {
+        return Vec::new();
+    };
+    if !response.status().is_success() {
+        return Vec::new();
+    }
+    let Ok(raw) = response.json::<RawPokemon>().await else {
+        return Vec::new();
+    };
+    moves_from(&raw)
+}
+
+fn moves_from(raw: &RawPokemon) -> Vec<PokemonMoveInfo> {
+    let mut by_name: std::collections::HashMap<String, PokemonMoveInfo> = std::collections::HashMap::new();
+    for slot in &raw.moves {
+        let Some(detail) = slot
+            .version_group_details
+            .iter()
+            .max_by_key(|detail| detail.level_learned_at)
+            .or_else(|| slot.version_group_details.first())
+        else {
+            continue;
+        };
+        let name = slot.kind.name.replace('-', " ");
+        let level = (detail.level_learned_at > 0).then_some(detail.level_learned_at);
+        let method = detail.move_learn_method.name.replace('-', " ");
+        let entry = by_name.entry(name.clone()).or_insert_with(|| PokemonMoveInfo {
+            name,
+            level,
+            method: method.clone(),
+        });
+        if level.is_some() && (entry.level.is_none() || level < entry.level) {
+            entry.level = level;
+            entry.method = method;
+        }
+    }
+    let mut moves: Vec<PokemonMoveInfo> = by_name.into_values().collect();
+    moves.sort_by(|left, right| {
+        left.level
+            .unwrap_or(u32::MAX)
+            .cmp(&right.level.unwrap_or(u32::MAX))
+            .then(left.name.cmp(&right.name))
+    });
+    moves
 }
 
 fn detail_from(raw: RawPokemon, species: Option<RawSpecies>) -> PokemonDetail {
@@ -150,6 +211,8 @@ struct RawPokemon {
     types: Vec<RawTypeSlot>,
     abilities: Vec<RawAbilitySlot>,
     stats: Vec<RawStatSlot>,
+    #[serde(default)]
+    moves: Vec<RawMoveSlot>,
     sprites: RawSprites,
 }
 
@@ -188,6 +251,20 @@ struct RawOtherSprites {
 struct RawArtwork {
     front_default: Option<String>,
     front_shiny: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawMoveSlot {
+    #[serde(rename = "move")]
+    kind: RawNamedResource,
+    #[serde(default)]
+    version_group_details: Vec<RawMoveVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawMoveVersion {
+    level_learned_at: u32,
+    move_learn_method: RawNamedResource,
 }
 
 #[derive(Debug, Deserialize)]

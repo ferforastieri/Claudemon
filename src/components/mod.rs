@@ -1,5 +1,6 @@
 pub mod chat;
 pub mod chrome;
+pub mod controls;
 pub mod icons;
 pub mod layout;
 pub mod sprite;
@@ -8,6 +9,7 @@ pub mod ui;
 
 pub use chat::PokedexChat;
 pub use chrome::{PokedexBack, PokedexLegalStrip, PokedexMenuButton, PokedexPage, PokedexPageHead, PokedexTypes};
+pub use controls::{Button, ButtonKind, Input, Select, Textarea};
 pub use layout::AppLayout;
 pub use sprite::{PokedexSprite, PokemonSprite};
 pub use tiles::{Pagination, PokemonTile, PriceHistoryChart, TeamSlots, TradingCardTile};

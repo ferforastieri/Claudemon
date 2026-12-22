@@ -84,7 +84,7 @@ async fn ingest(pool: &PgPool, source_id: i64, feed_url: &str) -> AppResult<Inge
     if !is_safe_public_url(feed_url) {
         return Err(AppError::new(422, "A URL do feed não é pública ou não usa HTTP(S)."));
     }
-    let body = match http::get_text(feed_url, Some("Claudemon News Bot/1.0")).await {
+    let body = match http::get_text(feed_url, Some("Ziken News Bot/1.0")).await {
         Ok(body) => body,
         Err(error) => return Err(error.into()),
     };

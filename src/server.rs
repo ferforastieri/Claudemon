@@ -527,13 +527,34 @@ async fn handle_account_delete(pool: &PgPool, request: &RpcRequest, user: Accoun
 
 async fn handle_home(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
     let user = current_user(pool, request).await?;
-    match user {
-        Some(user) => {
-            let chat = ai_chat::load(pool, user.id).await?;
-            Ok(ok(json!({ "chat": chat, "authenticated": true })))
-        }
-        None => Ok(ok(json!({ "chat": Value::Null, "authenticated": false }))),
-    }
+    let (_, params) = parse_path(&request.path);
+    let conversation_id = params.get("conversation").and_then(|value| value.parse::<i64>().ok());
+    let (chat, authenticated, conversations) = match user {
+        Some(user) => (
+            if conversation_id.is_some() {
+                ai_chat::load_for(pool, user.id, conversation_id).await?
+            } else {
+                None
+            },
+            true,
+            ai_chat::conversations(pool, user.id).await.unwrap_or_default(),
+        ),
+        None => (None, false, Vec::new()),
+    };
+    let trending_cards = cards::featured(pool).await.unwrap_or_default();
+    let trending_teams = competitive::partner_groups(pool).await?;
+    let latest_news = news::listing(pool, "", "", "", 1, 1)
+        .await
+        .ok()
+        .and_then(|listing| listing.items.into_iter().next());
+    Ok(ok(json_body(HomeData {
+        chat,
+        authenticated,
+        trending_cards,
+        trending_teams,
+        latest_news,
+        conversations,
+    })))
 }
 
 async fn handle_session(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
@@ -570,22 +591,24 @@ async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow)
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    if let Err(error) = ai_chat::send(pool, user.id, &message).await {
-        tracing::warn!(error = %error.message, "chat provider failed");
-        return Err(AppError::new(
-            502,
-            "Não foi possível obter resposta do assistente agora. Tente novamente.",
-        ));
-    }
-    let chat = ai_chat::load(pool, user.id).await?;
+    let conversation_id = request.body.get("conversation_id").and_then(Value::as_i64);
+    let id = ai_chat::send(pool, user.id, &message, conversation_id)
+        .await
+        .map_err(|error| {
+            tracing::warn!(error = %error.message, "chat provider failed");
+            AppError::new(
+                502,
+                "Não foi possível obter resposta do assistente agora. Tente novamente.",
+            )
+        })?;
+    let chat = ai_chat::load_for(pool, user.id, Some(id)).await?;
     Ok(ok(json!({ "chat": chat })))
 }
 
 async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
     rate_guard("search", 60, 60)?;
     let query = params.get("q").cloned().unwrap_or_default();
-    let page = parse_page(params);
-    let listing = pokedex::listing(pool, &query, page, 24).await?;
+    let listing = pokedex::listing(pool, &query, 1, 2000).await?;
     Ok(ok(json_body(PokedexIndexData {
         listing,
         q: query.trim().to_string(),
@@ -595,7 +618,10 @@ async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) 
 async fn handle_pokedex_show(pool: &PgPool, name: &str) -> AppResult<RpcResponse> {
     let name = decode_segment(name);
     match pokedex::find(pool, &name).await? {
-        Some(pokemon) => Ok(ok(json_body(PokemonShowData { pokemon }))),
+        Some(pokemon) => {
+            let related_cards = cards::by_name(pool, &pokemon.name).await.unwrap_or_default();
+            Ok(ok(json_body(PokemonShowData { pokemon, related_cards })))
+        }
         None => Err(AppError::new(404, "Pokémon não encontrado.")),
     }
 }
@@ -603,12 +629,27 @@ async fn handle_pokedex_show(pool: &PgPool, name: &str) -> AppResult<RpcResponse
 async fn handle_cards_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
     rate_guard("search", 60, 60)?;
     let query = params.get("q").cloned().unwrap_or_default();
+    let set = params.get("set").cloned().unwrap_or_default();
     let domain = cards::Domain::from_param(params.get("domain").map(String::as_str).unwrap_or("tcg"));
     let page = parse_page(params);
-    let listing = cards::listing(pool, domain, &query, page, 20).await?;
+    let listing = if set.trim().is_empty() {
+        cards::listing(pool, domain, &query, page, 60).await?
+    } else {
+        cards::set_listing(pool, domain, set.trim(), page, 60).await?
+    };
     Ok(ok(json_body(CardsIndexData {
         listing,
         q: query.trim().to_string(),
+    })))
+}
+
+async fn handle_cards_sets(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
+    rate_guard("search", 60, 60)?;
+    let domain = cards::Domain::from_param(params.get("domain").map(String::as_str).unwrap_or("tcg"));
+    let sets = cards::sets(pool, domain).await?;
+    Ok(ok(json_body(CardSetsData {
+        sets,
+        domain: domain.as_str().to_string(),
     })))
 }
 
@@ -1432,7 +1473,15 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResp
         ("POST", "/api/login") => handle_login(pool, &request).await,
         ("POST", "/api/logout") => handle_logout(pool, &request).await,
         ("GET", "/api/pokedex") => handle_pokedex_index(pool, &params).await,
+        ("GET", path) if path.starts_with("/api/resumo/") => {
+            rate_guard("search", 60, 60)?;
+            let pokemon = pokedex::summary(pool, &path[12..])
+                .await?
+                .ok_or_else(|| AppError::new(404, "Pokémon não encontrado."))?;
+            Ok(ok(json_body(pokemon)))
+        }
         ("GET", "/api/cartas") => handle_cards_index(pool, &params).await,
+        ("GET", "/api/cartas/colecoes") => handle_cards_sets(pool, &params).await,
         ("GET", "/api/buscar") => handle_search(pool, &params).await,
         ("GET", "/api/noticias") => handle_news_index(pool, &params).await,
         ("GET", "/api/competitivo") => handle_competitive_index(pool, &params).await,
@@ -1799,7 +1848,7 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
             }
             "rag:index" => sync_rag(&pool).await,
             "schedule:work" => {
-                println!("Claudemon schedule worker iniciado.");
+                println!("Ziken schedule worker iniciado.");
                 let mut last_news_hour = String::new();
                 let mut last_cards_tcg = String::new();
                 let mut last_cards_pocket = String::new();
@@ -1951,6 +2000,34 @@ mod tests {
             .expect("profile");
         assert_eq!(profile.body["user"]["email"], json!(email));
         assert_eq!(profile.body["user"]["is_admin"], json!(false));
+
+        let user_id = profile.body["user"]["id"].as_i64().expect("trainer id");
+        let conversation: i64 = crate::sqlx::query_scalar(
+            "INSERT INTO chat_conversations (user_id, created_at, updated_at) VALUES ($1, now(), now()) RETURNING id",
+        )
+        .bind(user_id)
+        .fetch_one(&pool)
+        .await
+        .expect("create conversation");
+        let home = dispatch_inner(&pool, rpc_request("GET", "/api/home", Value::Null, Some(&token)))
+            .await
+            .expect("new chat");
+        assert!(home.body["chat"].is_null());
+        assert_eq!(home.body["conversations"][0]["id"], conversation);
+        let path = format!("/api/home?conversation={conversation}");
+        let resumed = dispatch_inner(&pool, rpc_request("GET", &path, Value::Null, Some(&token)))
+            .await
+            .expect("resume chat");
+        assert_eq!(resumed.body["chat"]["conversationId"], conversation);
+        let guest = dispatch_inner(&pool, rpc_request("GET", &path, Value::Null, None))
+            .await
+            .expect("guest home");
+        assert!(guest.body["chat"].is_null());
+        assert_eq!(guest.body["conversations"], json!([]));
+        let collections = dispatch_inner(&pool, rpc_request("GET", "/api/cartas/colecoes", Value::Null, None))
+            .await
+            .expect("collections");
+        assert!(collections.body["sets"].is_array());
 
         let wrong = dispatch_inner(
             &pool,

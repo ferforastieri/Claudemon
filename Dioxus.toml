@@ -1,12 +1,12 @@
 [application]
-name = "Claudemon"
+name = "Ziken TVCG"
 default_platform = "web"
 out_dir = "dist"
 asset_dir = "assets"
 android_main_activity = "android/MainActivity.kt"
 
 [web.app]
-title = "Claudemon"
+title = "Ziken TVCG"
 
 [web.watcher]
 index_on_404 = true
@@ -14,8 +14,8 @@ watch_path = ["src", "assets"]
 
 [bundle]
 identifier = "dev.claudemon.app"
-publisher = "Claudemon"
+publisher = "Ziken TVCG"
 icon = ["assets/icon.png"]
 category = "Utilities"
 short_description = "Pokédex, cartas, preços e competitivo Pokémon."
-long_description = "Claudemon reúne Pokédex, cartas e preços, notícias e estatísticas competitivas de Pokémon em um único aplicativo."
+long_description = "Ziken TVCG reúne Pokédex, cartas e preços, notícias e estatísticas competitivas de Pokémon em um único aplicativo."

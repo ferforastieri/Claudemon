@@ -1,5 +1,5 @@
 [Unit]
-Description=Claudemon Dioxus app
+Description=Ziken TVCG Dioxus app
 After=network-online.target postgresql.service
 Wants=network-online.target
 

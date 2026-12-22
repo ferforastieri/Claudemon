@@ -1,4 +1,8 @@
-# Claudemon
+# Ziken TVCG
+
+![Ziken TVCG](assets/brand/ziken-tvcg.svg)
+
+O portal e o assistente usam o nome **Ziken**. Consulte a [identidade visual](DESIGN.md) para os arquivos da marca e as regras de layout. O pacote Cargo se chama `ziken`. Identificadores de instalação, banco, domínio e serviços existentes permanecem compatíveis com a implantação anterior.
 
 Assistente amplo de Pokémon em português: Pokédex, competitivo, TCG e notícias com fontes.
 
@@ -96,7 +100,7 @@ export CLAUDEMON_PORTAL_URL=https://seu-dominio.example
 # padrão do script: aarch64-linux-android (celulares arm64)
 # para emulador x86_64: ANDROID_TARGET=x86_64-linux-android
 rustup target add aarch64-linux-android
-scripts/build-android.sh   # gera dist/claudemon.apk
+scripts/build-android.sh   # gera dist/ziken.apk
 ```
 
 Para desenvolvimento no emulador use `CLAUDEMON_PORTAL_URL=http://10.0.2.2:8000`.

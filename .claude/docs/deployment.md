@@ -4,7 +4,7 @@
 
 - Binário `claudemon` em `/opt/claudemon/claudemon` (servidor fullstack
   gerado por `scripts/build-web.sh --locked` em
-  `target/dx/claudemon/release/web/server`).
+  `target/dx/ziken/release/web/server`).
 - Diretório `public/` ao lado do binário com os assets do build web
   (`scripts/build-web.sh`) e o favicon.
 - PostgreSQL com as extensões `vector` e `pg_trgm`, usuário/banco
@@ -26,7 +26,7 @@ Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
 2. roda `scripts/build-web.sh --locked`: o `dx build --platform web --release`
    compila o cliente WASM, gera os assets e o binário fullstack do servidor
    com o manifesto de assets embutido;
-3. instala `target/dx/claudemon/release/web/server` como
+3. instala `target/dx/ziken/release/web/server` como
    `/opt/claudemon/claudemon`;
 4. chama `/usr/local/sbin/claudemon-deploy` com os secrets de produção
    (o helper instalado pelo `deploy-server.sh`; é o único caminho liberado
@@ -70,7 +70,7 @@ Cadastre/promova o administrador com `./claudemon user:admin email@dominio`.
 
 ```ini
 [Unit]
-Description=Claudemon Dioxus
+Description=Ziken TVCG Dioxus
 After=network-online.target postgresql.service
 Wants=network-online.target
 

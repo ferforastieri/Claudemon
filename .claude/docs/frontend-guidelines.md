@@ -4,8 +4,8 @@ Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 
 ## Estrutura
 
-- Rotas no enum `Route` em `src/main.rs` (`#[derive(Routable)]`). Páginas ficam em `src/pages/`, agrupadas por domínio; componentes reutilizáveis em `src/components/`. CSS em `assets/app.css` (sem Tailwind).
-- `AppLayout` em `src/components/layout.rs` envolve todas as rotas via `#[layout(...)]` e oferece skip link, header, busca global, navegação, footer e aviso de projeto de fã.
+- Rotas no enum `Route` em `src/main.rs` (`#[derive(Routable)]`). Páginas ficam em `src/pages/`, agrupadas por domínio; componentes reutilizáveis em `src/components/`. Editar `assets/app.source.css` e gerar o `assets/app.css` distribuído com a CLI do Tailwind 4.1.18; não há runtime Node.
+- `AppLayout` em `src/components/layout.rs` envolve todas as rotas via `#[layout(...)]` e oferece skip link, header com símbolo e wordmark Ziken, navegação de cinco seções, footer e aviso de projeto de fã. Times ficam em Competitivo, sem busca global.
 - Use `Link` para navegação interna e `use_navigator().push(...)` após mutações. Filtros e paginação vivem na query string e aparecem como campos `Option<String>`/`Option<u32>` no enum `Route`.
 
 ## Dados e formulários
@@ -22,7 +22,7 @@ Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 - Não remova o `:focus-visible` global. Botões só com ícone precisam de `aria_label`.
 - Imagens informativas têm `alt`; decorativas usam `alt: ""` e `aria_hidden: "true"`.
 - Estados vazios usam `EmptyState` com título, descrição e ação opcional.
-- Imagens do banco usam URLs remotas/relativas retornadas pela API; em nativo, `src/api.rs` prefixa caminhos `/media/...` com a URL do portal.
+- Ícones da navegação usam sprites de itens em `assets/brand/`. Imagens do banco usam URLs remotas/relativas retornadas pela API; em nativo, `src/api.rs` prefixa caminhos `/media/...` com a URL do portal.
 
 ## Plataformas
 

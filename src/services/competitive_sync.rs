@@ -65,7 +65,7 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
         return Err(AppError::new(422, "Rating inválido. Use o cutoff numérico, como 1825."));
     }
     let source_url = format!("{BASE_URL}/{month}/chaos/{format}-{rating}.json");
-    let body = match http::get_text(&source_url, Some("Claudemon Competitive Bot/1.0")).await {
+    let body = match http::get_text(&source_url, Some("Ziken Competitive Bot/1.0")).await {
         Ok(body) => body,
         Err(HttpFailure::Status(404)) => {
             return Err(AppError::new(

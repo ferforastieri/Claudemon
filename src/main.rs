@@ -35,18 +35,16 @@ pub struct AppState {
 #[rustfmt::skip]
 pub enum Route {
     #[layout(components::AppLayout)]
-    #[route("/")]
-    Home {},
-    #[route("/pokedex?:q&:page")]
-    PokedexIndex { q: Option<String>, page: Option<u32> },
+    #[route("/?:conversation")]
+    Home { conversation: Option<i64> },
+    #[route("/pokedex")]
+    PokedexIndex {},
     #[route("/pokedex/:pokemon")]
     PokedexShow { pokemon: String },
-    #[route("/cartas?:q&:domain&:page")]
-    CardsIndex { q: Option<String>, domain: Option<String>, page: Option<u32> },
+    #[route("/cartas?:set&:domain&:page")]
+    CardsIndex { set: Option<String>, domain: Option<String>, page: Option<u32> },
     #[route("/cartas/:card")]
     CardsShow { card: String },
-    #[route("/buscar?:q")]
-    SearchIndex { q: Option<String> },
     #[route("/noticias?:source&:from&:to&:page")]
     NewsIndex { source: Option<String>, from: Option<String>, to: Option<String>, page: Option<u32> },
     #[route("/noticias/:slug")]
@@ -145,6 +143,11 @@ fn app() -> Element {
     };
     use_context_provider(|| state);
     let stylesheet = stylesheet_url();
+    let body_font = asset!("/assets/brand/archivo.woff2");
+    let heading_font = asset!("/assets/brand/barlow-condensed.woff2");
+    let fonts = format!(
+        "@font-face{{font-family:Archivo;src:url({body_font});font-weight:100 900;font-display:swap}} @font-face{{font-family:Barlow;src:url({heading_font});font-weight:800;font-display:swap}}"
+    );
 
     use_effect(move || {
         #[cfg(feature = "web")]
@@ -165,6 +168,9 @@ fn app() -> Element {
     });
 
     rsx! {
+        document::Title { "Ziken TVCG" }
+        document::Link { rel: "icon", r#type: "image/svg+xml", href: asset!("/assets/brand/ziken-favicon.svg") }
+        document::Style { "{fonts}" }
         document::Stylesheet { href: stylesheet }
         Router::<Route> {}
     }

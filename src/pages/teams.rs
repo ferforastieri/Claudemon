@@ -21,22 +21,22 @@ pub fn TeamsIndex() -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Meus times · Claudemon" }
+            document::Title { "Meus times · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) if error.is_unauthorized() => rsx! {
-            document::Title { "Meus times · Claudemon" }
+            document::Title { "Meus times · Ziken" }
             ErrorState { title: "Entre para ver seus times".to_string(), description: Some("Faça login para montar e acompanhar seus times.".to_string()) }
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Meus times · Claudemon" }
+            document::Title { "Meus times · Ziken" }
             ErrorState { status: (error.status != 0).then_some(error.status), title: "Não foi possível carregar seus times".to_string(), description: Some(error.message) }
         },
         Some(Ok(data)) => {
             let teams = data.teams;
             let meta = format!("{} {}", teams.len(), if teams.len() == 1 { "TIME" } else { "TIMES" });
             rsx! {
-                document::Title { "Meus times · Claudemon" }
+                document::Title { "Meus times · Ziken" }
                 PokedexPage {
                     title: "TIMES".to_string(),
                     kicker: "FICHAS DE TREINADOR · FORMATO E EVS".to_string(),
@@ -129,11 +129,11 @@ pub fn TeamShow(team: i64) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Time · Claudemon" }
+            document::Title { "Time · Ziken" }
             PageSkeleton {}
         },
         Some(Err(failure)) => rsx! {
-            document::Title { "Time · Claudemon" }
+            document::Title { "Time · Ziken" }
             ErrorState {
                 status: (failure.status != 0).then_some(failure.status),
                 title: if failure.is_not_found() { "Time não encontrado".to_string() } else { "Não foi possível carregar o time".to_string() },
@@ -213,11 +213,11 @@ pub fn PublicTeam(token: String) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Time compartilhado · Claudemon" }
+            document::Title { "Time compartilhado · Ziken" }
             PageSkeleton {}
         },
         Some(Err(failure)) => rsx! {
-            document::Title { "Time compartilhado · Claudemon" }
+            document::Title { "Time compartilhado · Ziken" }
             ErrorState {
                 status: (failure.status != 0).then_some(failure.status),
                 title: if failure.is_not_found() { "Time não encontrado".to_string() } else { "Não foi possível carregar o time".to_string() },
@@ -390,11 +390,11 @@ fn TeamFormPage(team_id: Option<i64>) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Time · Claudemon" }
+            document::Title { "Time · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Time · Claudemon" }
+            document::Title { "Time · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: "Não foi possível carregar o formulário".to_string(),
@@ -479,7 +479,7 @@ fn TeamFormEditor(
     };
 
     rsx! {
-        document::Title { "{page_title} · Claudemon" }
+        document::Title { "{page_title} · Ziken" }
         PokedexPage {
             title: page_title.clone(),
             kicker: "FICHA DE TIME · MOVES, EVS E IVS".to_string(),
@@ -767,11 +767,11 @@ pub fn TeamAnalysis(team: i64) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Análise do time · Claudemon" }
+            document::Title { "Análise do time · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Análise do time · Claudemon" }
+            document::Title { "Análise do time · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: if error.is_not_found() { "Time não encontrado".to_string() } else { "Não foi possível analisar o time".to_string() },

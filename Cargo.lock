@@ -1118,34 +1118,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "claudemon"
-version = "0.1.0"
-dependencies = [
- "android-activity",
- "anyhow",
- "bcrypt",
- "blitz-shell",
- "chrono",
- "dioxus",
- "dotenvy",
- "feed-rs",
- "hex",
- "rand 0.8.8",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sqlx-core",
- "sqlx-postgres",
- "tokio",
- "tracing",
- "url",
- "urlencoding",
- "uuid",
- "web-sys",
-]
-
-[[package]]
 name = "clipboard-win"
 version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9118,6 +9090,34 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "ziken"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "anyhow",
+ "bcrypt",
+ "blitz-shell",
+ "chrono",
+ "dioxus",
+ "dotenvy",
+ "feed-rs",
+ "hex",
+ "rand 0.8.8",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx-core",
+ "sqlx-postgres",
+ "tokio",
+ "tracing",
+ "url",
+ "urlencoding",
+ "uuid",
+ "web-sys",
 ]
 
 [[package]]

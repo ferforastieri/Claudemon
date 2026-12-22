@@ -13,7 +13,11 @@ Assets locais usados na home e nos exemplos do produto. Os mascotes são servido
 
 Fonte: repositório público [PokeAPI/sprites](https://github.com/PokeAPI/sprites), espelho dos sprites oficiais e das artes oficiais.
 
-Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Company, Creatures Inc. e Game Freak. O Claudemon é um projeto de fã independente, sem vínculo com os detentores da marca.
+Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Company, Creatures Inc. e Game Freak. O Ziken TVCG é um projeto de fã independente, sem vínculo com os detentores da marca.
+
+Os itens da navegação são sprites de [PokéAPI/sprites](https://github.com/PokeAPI/sprites/tree/master/sprites/items).
+Archivo e Barlow Condensed foram obtidas via Fontsource. Licenças SIL OFL em `archivo.LICENSE` e `barlow-condensed.LICENSE`.
+O símbolo `ziken.svg`, o favicon `ziken-favicon.svg` e o lockup `ziken-tvcg.svg` foram desenhados para o projeto.
 
 ## Sprites locais por id
 

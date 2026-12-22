@@ -12,7 +12,7 @@ DATABASE_URL="postgres://claudemon:${DB_PASSWORD}@127.0.0.1/claudemon"
 
 install -d -m 0750 -o root -g claudemon /etc/claudemon
 cat > /etc/claudemon/claudemon.env <<ENV
-APP_NAME=Claudemon
+APP_NAME="Ziken TVCG"
 APP_ENV=production
 APP_KEY=${APP_KEY}
 APP_URL=https://claudemon.vira.ia.br
