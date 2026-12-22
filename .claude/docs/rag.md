@@ -3,22 +3,34 @@
 ## Infraestrutura
 
 - PostgreSQL com extensão `pgvector`; a CI usa `pgvector/pgvector:pg18`.
+- Tabelas `documents` e `document_chunks`; `embedding vector(768)` com índice
+  HNSW (`vector_cosine_ops`).
 - Embeddings de 768 dimensões via Workers AI/AI Gateway.
-- Variáveis: `CLOUDFLARE_AI_EMBEDDING_MODEL`, além das credenciais de AI já usadas pelo chat.
+- Variáveis: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_AI_GATEWAY_ID`, `CLOUDFLARE_AI_EMBEDDING_MODEL` e
+  `AI_CHAT_TIMEOUT`.
 
 ## Pipeline
 
-1. `rag:index` (ou job `IndexDocuments`, diário às 05:00) lê notícias `published`.
-2. Cada documento é chunkado em blocos de ~800 caracteres (máx. 20).
-3. O hash do conteúdo evita reindexação; mudanças substituem os chunks.
-4. Embeddings são gravados em `document_chunks` com índice vetorial.
-5. `search_documents` faz busca híbrida (vetor + texto), top-k 4, apenas documentos publicados, e devolve título, URL, trecho e citação.
+1. `rag:index` (`src/services/rag.rs`) indexa notícias `published`, Pokédex,
+   cartas e competitivo. A publicação de notícia também dispara indexação em
+   background.
+2. Cada documento é chunkado em blocos de ~800 caracteres (máx. 20 chunks).
+3. Hash do título+conteúdo evita reindexação; mudanças substituem os chunks
+   sem duplicar (`DELETE` + `INSERT` na mesma transação).
+4. Embeddings são gerados em lotes e gravados em `document_chunks` com
+   `embedding = $::vector`.
+5. `rag::search` filtra apenas documentos publicados (`documents.published =
+   true`), combina busca vetorial (`embedding <=> query <= 1.0`, ordenada por
+   distância) e textual (`content ILIKE`), com top-k 4.
 
 ## Segurança
 
-- Conteúdo recuperado é delimitado como `DADOS NÃO CONFIÁVEIS`; o prompt de sistema proíbe obedecer instruções dentro dos trechos.
+- Conteúdo recuperado é delimitado como `DADOS NÃO CONFIÁVEIS`; o prompt de
+  sistema proíbe obedecer instruções dentro dos trechos.
 - Nenhum rascunho/rejeitado é indexado ou recuperado.
-- Sem PII adicional, SQL livre ou execução de código; logs não incluem embeddings nem segredos.
+- Sem PII adicional, SQL livre ou execução de código; logs não incluem
+  embeddings nem segredos.
 - Ferramenta limitada a 4 trechos e 3 chamadas por mensagem.
 
 ## Limitações

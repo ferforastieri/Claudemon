@@ -3,158 +3,116 @@
 ## Visão geral
 
 ```
-navegador / app Android (Dioxus)
-              │  JSON /api/*
-              ▼
-Laravel for Rust (rotas → handlers → services)
-              │                 │
-              ▼                 ▼
-PostgreSQL + pgvector      PokeAPI / TCGdex / Smogon
+navegador (Dioxus web/wasm)   app Android (Dioxus Native: Blitz/Vello/WGPU)
+             │                              │
+             └──────── server functions ────┘
+                              │  POST /api/rpc
+                              ▼
+              Dioxus fullstack server (Axum, feature server)
+                 │            │               │
+                 ▼            ▼               ▼
+          PostgreSQL      Workers AI      PokéAPI / TCGdex / Smogon
+          (pgvector +     (chat +          (sync por CLI)
+           pg_trgm)        embeddings)
 ```
 
-O frontend é um único código Dioxus em Rust (`frontend/`) compilado para web
-(wasm32) e Android (nativo pelo Dioxus CLI). O backend expõe JSON em `/api/*`;
-as rotas de página apenas servem o shell HTML com metadados de SEO, token CSRF
-e o bundle Dioxus. Não há Inertia, React, Vite, Tailwind, Node ou Tauri.
+Uma única crate Dioxus 0.7 em Rust provê web, backend e Android. O backend é
+compilado com `server` e executado por `dioxus::serve`/`dioxus::server::router`
+(Axum). O cliente web usa `web` (WebAssembly); o Android usa `native`
+(`dioxus/native`, Blitz/Vello/WGPU/Winit) com uma `NativeActivity`. Não há
+Laravel, SQLite, HTML shell separado, Inertia, React, Vite, Tailwind, Node,
+Tauri ou WebView.
 
 ## Layout
 
 | Caminho | Papel |
 |---|---|
-| `src/routes/web.rs` | rotas de página (shell Dioxus) e redirects de autenticação |
-| `src/routes/api.rs` | API JSON em `/api/*` (público e autenticado) |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `pokedex`, `cards`, `search`, `news`, `news_admin`, `competitive`, `teams`, `chat`, `auth`, `passwords`, `verification`, `profile`, `account`, `session`, `pages`) |
-| `src/http/middleware/` | origem canônica e headers de segurança/CSP |
-| `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
-| `src/models/` | models, factories e policies |
-| `database/migrations/` | migrations forward-only |
-| `frontend/src/main.rs` | enum `Route`, `AppState` (sessão/flash) e bootstrap |
-| `frontend/src/api.rs` | HTTP web (gloo-net + cookies) e nativo (reqwest + cookie store) |
-| `frontend/src/types.rs` | DTOs serde espelhando a API JSON |
-| `frontend/src/components/` | layout, chat, tiles, gráficos, formulários e estados |
-| `frontend/src/pages/` | páginas Dioxus por domínio |
-| `frontend/assets/app.css` | CSS responsivo e tokens visuais |
-| `resources/views/app.html` | shell HTML com head, CSRF e entrypoint Dioxus |
-| `scripts/build-web.sh` | build `dx --web --release` + cópia para `public/assets` |
-| `scripts/build-android.sh` | build `dx bundle --platform android` → `dist/claudemon.apk` |
-| `scripts/verify.sh` | portão local (fmt, clippy, testes, frontend web) |
+| `Cargo.toml` | Crate única; features `web`, `native` e `server` |
+| `src/main.rs` | `main`, `Route` (`#[derive(Routable)]`), `AppState`, CLI e lançamento por plataforma |
+| `src/rpc.rs` | Server functions `api_rpc` (`POST /api/rpc`) e `account_export` |
+| `src/server.rs` | Dispatch da API, validação, auth/sessões, times, chat, admin, CLI |
+| `src/db.rs` | Pool PostgreSQL (`DATABASE_URL`) e bootstrap do schema |
+| `src/config.rs` | Configuração de ambiente (IA/Cloudflare, APP_KEY, bcrypt, HTTP) |
+| `src/mail.rs` | E-mails de verificação/reset (Resend ou log) |
+| `src/error.rs` | `AppError` e formato JSON de erros de validação |
+| `src/services/` | Pokédex, cartas, competitivo, notícias, times, dano, busca, IA, embeddings, RAG, ferramentas e sincronizações |
+| `src/api.rs` | Cliente RPC unificado para web/native, token e URLs |
+| `src/types.rs` | DTOs serde compartilhados (camelCase) |
+| `src/format.rs` | Formatação de datas, preços, tipos e rótulos |
+| `src/pages/` | Páginas por domínio |
+| `src/components/` | Layout, chat, ícones, sprites, tiles e primitivos |
+| `database/schema.sql` | Schema PostgreSQL exato (37 tabelas, extensões, índices e constraints) |
+| `assets/` | CSS e marca, empacotados via `asset!` e `dx` |
+| `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` |
+| `Dioxus.toml` / `build.rs` | Configuração Dioxus e injeção de `CLAUDEMON_API_URL` |
+
+## Banco de dados
+
+- PostgreSQL via SQLx (`DATABASE_URL`), com as extensões `vector` e `pg_trgm`.
+- O schema em `database/schema.sql` replica exatamente as migrations antigas:
+  `users`, `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs`,
+  `job_batches`, `job_batch_jobs`, `pokemon*`, `card_*`, `cards`,
+  `news_*`, `competitive_*`, `teams`, `team_pokemon`, `team_format_bans`,
+  `chat_conversations`, `chat_messages`, `documents`, `document_chunks`,
+  `migrations` e sequências/índices/constraints.
+- Em um banco existente (com `public.users`), o app **não** executa DDL nem
+  altera dados. Em banco vazio, `migrate`/primeira inicialização aplica o schema
+  completo.
+- `document_chunks.embedding` é `vector(768)` com índice HNSW
+  (`vector_cosine_ops`); índices `pg_trgm` aceleram as buscas de Pokémon,
+  cartas, notícias e competitivo.
 
 ## Fluxo de uma requisição
 
-1. Uma rota de página em `src/routes/web.rs` valida a sessão (quando privada) e
-   renderiza `pages::shell` com título/descrição via `head::merge`.
-2. O navegador ou o app Android carrega o bundle Dioxus e resolve a rota em
-   `frontend/src/main.rs`.
-3. A página usa `use_resource` para chamar `/api/*` via `frontend/src/api.rs`.
-4. O handler Rust valida `Query<T>`/`Valid<T>`, chama um service e devolve
-   `Json<Value>` em camelCase (ou erro de validação/abort em JSON).
-5. A página renderiza o estado, aplica `document::Title` e navega com
-   `use_navigator` usando o campo `redirect` das mutações.
-
-Não há chamada a APIs externas no cliente: PokéAPI, TCGdex e Smogon são
-sincronizados por commands/jobs no servidor e lidos do PostgreSQL.
+1. O navegador (SSR + hidratação) ou o app Android resolve a rota em `src/main.rs`.
+2. A página chama `api::get/post/put/delete` em `src/api.rs`.
+3. `api.rs` monta um `RpcRequest` (`method`, `path`, `body`, `token`) e invoca a
+   server function Dioxus `api_rpc`; o fullstack transporta a chamada via
+   `POST /api/rpc`.
+4. `src/server.rs` faz o dispatch do caminho lógico `/api/*`, valida a sessão,
+   chama o service em `src/services/` e devolve
+   `RpcResponse { status, body, token, clear_token }`.
+5. `src/api.rs` propaga o token quando recebido, limpa no logout e converte
+   erros para `ApiError` (`status`, `message`, `errors`).
+6. Em clientes nativos, caminhos `/media/...` recebem o prefixo da URL do portal.
 
 ## Autenticação e sessão
 
-Cadastro, login, logout, verificação de e-mail, recuperação de senha e perfil
-usam a sessão do framework. A API devolve `user` em `/api/session`; o frontend
-guarda o token CSRF retornado e o envia em `X-CSRF-TOKEN` nas mutações. Rotas
-protegidas de página redirecionam para `/login`; rotas `/api/*` protegidas
-respondem `401` para clientes JSON. O app Android mantém cookies via
-`reqwest` com cookie store em memória.
+- Senhas são hash bcrypt `$2y$` compatível com os hashes existentes da tabela
+  `users` (`BCRYPT_ROUNDS`, padrão 12).
+- Login/cadastro criam uma linha em `sessions` (token opaco como `id`,
+  `user_id`, `payload`, `last_activity`). O token vai em `RpcResponse.token`,
+  fica em memória e em `localStorage` no web; logout remove a sessão.
+- Recuperação de senha usa a tabela `cache` (chave `password_reset:web:{id}`,
+  token com hash e validade de 60 minutos, janela de reenvio de 60s).
+- Verificação de e-mail gera link assinado com `APP_KEY` e validade de 60
+  minutos; a rota `/verify-email/:id/:hash` confirma pelo cliente autenticado.
+- O primeiro admin é promovido pelo comando `user:admin <email>`.
 
-## Notícias
+## IA, RAG e ferramentas
 
-Fontes RSS/Atom ficam em `news_sources`; a ingestão (`news:sync` e o job
-`IngestNewsSource`) deduplica por URL canônica, normaliza a data de publicação e
-sanitiza o conteúdo com `feed-rs`. Todo artigo entra como `draft`; publicar ou
-rejeitar exige `AdminPolicy` e registra revisor, data e nota em `news_reviews`.
-O primeiro admin é criado por `user:admin <email>`. O painel
-`/admin/noticias` lista rascunhos, histórico e a saúde das execuções. O portal
-público `/noticias` e `/noticias/{slug}` expõe apenas artigos `published`, com
-filtros por fonte/data, fonte original linkada e conteúdo sanitizado.
+- `src/services/embeddings.rs` chama Workers AI/AI Gateway e valida vetores de
+  768 dimensões.
+- `src/services/rag.rs` indexa notícias publicadas, Pokédex, cartas e
+  competitivo em `documents`/`document_chunks`, de forma idempotente por hash;
+  reindexações substituem chunks sem duplicar. A busca combina distância de
+  cosseno (`<=>`) e texto (`ILIKE`).
+- `src/services/ai_chat.rs` mantém conversas em `chat_conversations`/
+  `chat_messages` (histórico de 12 mensagens, até 40 mensagens por conversa),
+  chama o provedor com `tools::definitions()` e executa até 3 ferramentas por
+  mensagem; salva tokens, modelo, citações e ferramentas usadas.
+- `src/services/tools.rs` expõe consultas tipadas a Pokédex, cartas, notícias,
+  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`).
 
-## Competitivo
+## Sincronizações
 
-`competitive:sync <mês> <formato> <rating>` baixa o JSON de caos do Smogon,
-valida mês/formato/rating, calcula SHA-256 do conteúdo e importa snapshots,
-uso por Pokémon e breakdowns (moves, itens, habilidades, parceiros e spreads)
-em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
-alterado substitui as linhas daquele período. `/competitivo` lista períodos e
-filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
-tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
-
-## Acessibilidade e SEO
-
-`AppLayout` no Dioxus oferece skip link para `#main-content`, landmarks e foco
-visível. Formulários usam `FormField` (label + erro associados); estados
-vazios/erro usam `EmptyState`/`ErrorState`; `PageSkeleton` cobre carregamento.
-Metadados de página são renderizados no servidor em `resources/views/app.html`
-via `head::merge` (canonical, OG, Twitter, noindex em áreas privadas) e o
-Dioxus atualiza o título no cliente. `/robots.txt` e `/sitemap.xml` ficam em
-`src/http/handlers/seo.rs`.
-
-## Times
-
-Usuários autenticados criam até seis slots em `/times`, com espécie existente na
-Pokédex, quatro moves, item, habilidade, natureza, EVs (0–252 por stat e até 508
-no total) e IVs (0–31). O formato precisa existir nos snapshots competitivos.
-`TeamPolicy` limita leitura/edição/exclusão ao dono. A validação aplica cláusula
-de espécie, cláusula de item em formatos `vgc`/`doubles` e bans cadastrados em
-`team_format_bans` para o formato. Cada time recebe um token público usado em
-`/times/publico/{token}`, que expõe apenas nome, formato e slots — nunca dados da
-conta.
+Comandos CLI (`cargo run --features server -- <comando>`):
+`pokemon:sync`, `cards:sync [all|tcg|pocket]`, `competitive:sync`, `news:sync`,
+`news:source:add`, `rag:index` e `user:admin`. As sincronizações registram
+execuções nas tabelas `*_sync_runs`/`news_ingestion_runs` e são idempotentes
+por hash/checksum. A publicação de notícia dispara indexação RAG em background.
 
 ## Operação
 
-`deploy/systemd/` traz unidades para app, worker e backup diário; `deploy/Caddyfile`
-é o template HTTPS. O runbook em [`deployment.md`](deployment.md) cobre deploy,
-rollback, restore, cron do scheduler, rotação de segredo e limites atuais.
-Backups usam `scripts/backup-postgres.sh` (pg_dump custom, checksum, retenção) e
-`scripts/restore-postgres.sh` (restore destrutivo em banco separado). O deploy
-Gitea builda os assets web com `scripts/build-web.sh` antes de compilar o
-binário. Observabilidade e alertas não fazem parte desta entrega.
-
-## Segurança
-
-Rate limits ficam nas rotas (`Throttle`) e no login, que conta apenas falhas por
-e-mail + IP. `security_headers` adiciona CSP (com `wasm-unsafe-eval` para o
-Dioxus), `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy,
-Permissions-Policy e HSTS quando `APP_URL` é HTTPS. O body é limitado globalmente
-a 1 MB (2 MB em multipart) e a ingestão de notícias rejeita URLs internas/loopback
-em cadastro e execução. Sessões usam os defaults seguros do framework (HttpOnly,
-SameSite=Lax, Secure conforme `APP_URL`). Detalhes e limites ajustáveis estão em
-[`security.md`](security.md).
-
-## Chat, RAG e avaliações
-
-O chat autenticado usa Workers AI através do AI Gateway (`src/services/ai_chat.rs`),
-com histórico em `chat_conversations`/`chat_messages` e autorização por dono.
-Mensagens são limitadas a 2.000 caracteres, 10 envios/min por usuário e 40
-mensagens por conversa. Ferramentas tipadas (`src/services/tools.rs`) consultam
-Pokédex, cartas, notícias, competitivo e documentos RAG, retornando dados com
-fonte, URL e data; falhas de provedor retornam erro honesto (`502`) sem resposta
-simulada. `documents`/`document_chunks` guardam notícias publicadas chunkadas
-com embeddings de 768 dimensões e índice pgvector; `rag:index` e `IndexDocuments`
-são idempotentes. `evals/assistant_cases.json` e `tests/assistant_eval.rs` rodam
-no CI com provedor fake. Detalhes em [`ai-chat.md`](ai-chat.md), [`rag.md`](rag.md)
-e [`assistant-evals.md`](assistant-evals.md).
-
-## Busca global
-
-`/buscar?q=` consulta Pokémon, cartas, notícias publicadas e competitivo em
-quatro queries agrupadas, com limite de 5 por grupo e links diretos. O termo é
-preservado no cabeçalho; vazio mostra estado inicial e sem correspondência mostra
-sugestões. Índices GIN com `pg_trgm` aceleram os `contains` em `pokemon.name`,
-`cards.name`, `news_articles.title/summary` e `competitive_usage.pokemon_name`.
-Rascunhos/rejeitados nunca aparecem.
-
-## Dano e privacidade
-
-O motor de dano roda em Rust (`src/services/damage.rs`), sem chamada externa por
-request: usa stats da Pokédex, EVs/IVs, natureza, item, habilidade, STAB,
-efetividade, clima/terreno e crítico, de forma determinística (nível 100,
-rolagem de 85%–100% do dano máximo). `/privacidade`, `/termos`, `/cookies` e
-`/contato` são públicas; usuários autenticados exportam dados em
-`/api/account/export` e excluem a conta em `/api/account/delete` confirmando a
-senha e `EXCLUIR`.
+O servidor é um binário Rust (`cargo build --release --features server`) que
+serve a API RPC e os assets do build web. Veja [`deployment.md`](deployment.md).

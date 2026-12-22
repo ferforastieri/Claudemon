@@ -5,6 +5,7 @@ pub mod competitive;
 pub mod competitive_sync;
 pub mod damage;
 pub mod embeddings;
+pub mod http;
 pub mod news;
 pub mod news_ingest;
 pub mod pokeapi;
@@ -16,7 +17,6 @@ pub mod tcgdex;
 pub mod teams;
 pub mod tools;
 
-/// A display-name key for matching Pokémon names regardless of spaces or punctuation.
 pub fn species_key(name: &str) -> String {
     name.chars()
         .filter(|character| character.is_ascii_alphanumeric())

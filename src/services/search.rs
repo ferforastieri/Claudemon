@@ -1,38 +1,19 @@
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use sqlx::{PgPool, Row};
 
-use crate::models::{CompetitiveSnapshot, CompetitiveUsage, NewsArticle, NewsSource, Pokemon};
+use crate::error::AppResult;
 use crate::services::cards::{self, Domain};
-use crate::services::pokedex;
-use crate::services::species_key;
+use crate::services::{pokedex, species_key};
+use crate::types::{GlobalResults, SearchItem};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SearchItem {
-    pub title: String,
-    pub subtitle: String,
-    pub url: String,
-    pub image: Option<String>,
-    pub pokemon_id: Option<i64>,
-}
-
-#[derive(Debug, Clone, Serialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct GlobalResults {
-    pub pokemon: Vec<SearchItem>,
-    pub cards: Vec<SearchItem>,
-    pub news: Vec<SearchItem>,
-    pub competitive: Vec<SearchItem>,
-}
-
-pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
+pub async fn search(pool: &PgPool, query: &str) -> AppResult<GlobalResults> {
     let query = query.trim();
     if query.is_empty() {
         return Ok(GlobalResults::default());
     }
 
-    let pokemon = pokedex::listing(query, 1, 5)
+    let pokemon = pokedex::listing(pool, query, 1, 5)
         .await?
         .items
         .into_iter()
@@ -44,7 +25,7 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
             pokemon_id: Some(i64::from(pokemon.id)),
         })
         .collect();
-    let cards = cards::listing(Domain::Tcg, query, 1, 5)
+    let cards = cards::listing(pool, Domain::Tcg, query, 1, 5)
         .await?
         .items
         .into_iter()
@@ -57,70 +38,79 @@ pub async fn search(query: &str) -> laravel::Result<GlobalResults> {
         })
         .collect();
 
-    let sources: HashMap<i64, String> = NewsSource::query()
-        .get()
+    let pattern = format!("%{query}%");
+    let source_names: HashMap<i64, String> = sqlx::query("SELECT id, name FROM news_sources")
+        .fetch_all(pool)
         .await?
         .into_iter()
-        .map(|source| (source.id, source.name))
+        .map(|row| (row.get("id"), row.get("name")))
         .collect();
-    let news = NewsArticle::query()
-        .filter(NewsArticle::status.eq("published"))
-        .filter(NewsArticle::title.contains(query) | NewsArticle::summary.contains(query))
-        .order_by(NewsArticle::published_at.desc())
-        .limit(5)
-        .get()
-        .await?
-        .into_iter()
-        .map(|article| SearchItem {
-            title: article.title,
-            subtitle: sources
-                .get(&article.source_id)
+    let news = sqlx::query(
+        "SELECT id, source_id, title, slug, summary, image_url, published_at
+         FROM news_articles
+         WHERE status = 'published' AND (title ILIKE $1 OR summary ILIKE $1)
+         ORDER BY published_at DESC LIMIT 5",
+    )
+    .bind(&pattern)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| {
+        let source_id: i64 = row.get("source_id");
+        SearchItem {
+            title: row.get("title"),
+            subtitle: source_names
+                .get(&source_id)
                 .cloned()
                 .unwrap_or_else(|| "Notícia".to_string()),
-            url: format!("/noticias/{}", article.slug),
-            image: article.image_url,
+            url: format!("/noticias/{}", row.get::<String, _>("slug")),
+            image: row.get("image_url"),
             pokemon_id: None,
-        })
-        .collect();
+        }
+    })
+    .collect();
 
-    let usage = CompetitiveUsage::query()
-        .filter(CompetitiveUsage::pokemon_name.contains(query))
-        .order_by(CompetitiveUsage::id.desc())
-        .limit(15)
-        .get()
-        .await?;
-    let snapshot_ids: Vec<i64> = usage
+    let usage_rows = sqlx::query(
+        "SELECT id, snapshot_id, pokemon_name FROM competitive_usage
+         WHERE pokemon_name ILIKE $1 ORDER BY id DESC LIMIT 15",
+    )
+    .bind(&pattern)
+    .fetch_all(pool)
+    .await?;
+    let snapshot_ids: Vec<i64> = usage_rows
         .iter()
-        .map(|usage| usage.snapshot_id)
+        .map(|row| row.get::<i64, _>("snapshot_id"))
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let snapshots: HashMap<i64, CompetitiveSnapshot> = CompetitiveSnapshot::query()
-        .filter(CompetitiveSnapshot::id.is_in(snapshot_ids))
-        .get()
+    let snapshots: HashMap<i64, (String, String, String)> =
+        sqlx::query("SELECT id, format, month, rating FROM competitive_snapshots WHERE id = ANY($1)")
+            .bind(&snapshot_ids)
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|row| (row.get("id"), (row.get("format"), row.get("month"), row.get("rating"))))
+            .collect();
+    let pokemon_ids: HashMap<String, i64> = sqlx::query("SELECT id, name FROM pokemon")
+        .fetch_all(pool)
         .await?
         .into_iter()
-        .map(|snapshot| (snapshot.id, snapshot))
-        .collect();
-    let pokemon_ids: HashMap<String, i64> = Pokemon::query()
-        .get()
-        .await?
-        .into_iter()
-        .map(|pokemon| (species_key(&pokemon.name), pokemon.id))
+        .map(|row| (species_key(&row.get::<String, _>("name")), row.get("id")))
         .collect();
     let mut seen = HashSet::new();
-    let competitive = usage
+    let competitive = usage_rows
         .into_iter()
-        .filter(|usage| seen.insert(usage.pokemon_name.clone()))
+        .filter(|row| seen.insert(row.get::<String, _>("pokemon_name")))
         .take(5)
-        .filter_map(|usage| {
-            let snapshot = snapshots.get(&usage.snapshot_id)?;
-            let pokemon_name = usage.pokemon_name;
-            let pokemon_id = pokemon_ids.get(&species_key(&pokemon_name)).copied();
+        .filter_map(|row| {
+            let snapshot_id: i64 = row.get("snapshot_id");
+            let (format, month, rating) = snapshots.get(&snapshot_id)?.clone();
+            let name: String = row.get("pokemon_name");
+            let pokemon_id = pokemon_ids.get(&species_key(&name)).copied();
             Some(SearchItem {
-                title: pokemon_name,
-                subtitle: format!("{} · {} · {}", snapshot.format, snapshot.month, snapshot.rating),
-                url: format!("/competitivo/{}", usage.id),
+                title: name,
+                subtitle: format!("{format} · {month} · {rating}"),
+                url: format!("/competitivo/{}", row.get::<i64, _>("id")),
                 image: None,
                 pokemon_id,
             })

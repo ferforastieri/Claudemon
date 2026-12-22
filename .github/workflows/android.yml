@@ -11,12 +11,12 @@ permissions:
 
 jobs:
     android:
-        name: Build Android APK
+        name: Build Android native APK
         runs-on: ubuntu-latest
-        timeout-minutes: 45
+        timeout-minutes: 60
         env:
             CLAUDEMON_PORTAL_URL: ${{ vars.CLAUDEMON_PORTAL_URL || 'https://claudemon.vira.ia.br' }}
-            NDK_VERSION: 27.0.12077973
+            NDK_VERSION: 27.1.12297006
         steps:
             - uses: actions/checkout@v7
 
@@ -42,7 +42,7 @@ jobs:
 
             - uses: Swatinem/rust-cache@v2
               with:
-                  workspaces: frontend
+                  workspaces: .
                   cache-on-failure: true
 
             - name: Install Dioxus CLI
@@ -52,7 +52,7 @@ jobs:
                   tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-            - name: Build APK
+            - name: Build native APK
               run: scripts/build-android.sh
 
             - uses: actions/upload-artifact@v4

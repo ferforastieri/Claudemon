@@ -13,8 +13,8 @@ concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    rust:
-        name: Backend Rust
+    verify:
+        name: Backend + Dioxus web
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         runs-on: [self-hosted, linux, x64, claudemon]
         timeout-minutes: 30
@@ -23,7 +23,7 @@ jobs:
                 image: pgvector/pgvector:pg18
                 env:
                     POSTGRES_PASSWORD: password
-                    POSTGRES_DB: laravel
+                    POSTGRES_DB: claudemon
                 ports:
                     - 5432:5432
                 options: >-
@@ -34,43 +34,7 @@ jobs:
         env:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
-            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
-        steps:
-            - uses: actions/checkout@v7
-
-            - uses: dtolnay/rust-toolchain@stable
-              with:
-                  components: rustfmt, clippy
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  cache-on-failure: true
-
-            - uses: taiki-e/install-action@v2
-              with:
-                  tool: cargo-audit
-
-            - name: Audit dependencies
-              run: cargo audit
-
-            - name: Check formatting
-              run: cargo fmt --check
-
-            - name: Lint
-              run: cargo clippy --all-targets -- -D warnings
-
-            - name: Test
-              run: cargo test
-
-    frontend:
-        name: Dioxus frontend
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        runs-on: [self-hosted, linux, x64, claudemon]
-        timeout-minutes: 30
-        env:
-            CARGO_TERM_COLOR: always
-            CARGO_INCREMENTAL: 0
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/claudemon
         steps:
             - uses: actions/checkout@v7
 
@@ -81,7 +45,7 @@ jobs:
 
             - uses: Swatinem/rust-cache@v2
               with:
-                  workspaces: frontend
+                  workspaces: .
                   cache-on-failure: true
 
             - name: Install Dioxus CLI
@@ -97,14 +61,11 @@ jobs:
               with:
                   tool: cargo-audit
 
-            - name: Audit frontend dependencies
-              run: cargo audit --file frontend/Cargo.lock
+            - name: Audit dependencies
+              run: cargo audit
 
-            - name: Check formatting
-              run: cargo fmt --manifest-path frontend/Cargo.toml --check
+            - name: Bootstrap PostgreSQL schema
+              run: cargo run --features server -- migrate
 
-            - name: Lint wasm target
-              run: cargo clippy --manifest-path frontend/Cargo.toml --target wasm32-unknown-unknown --features web -- -D warnings
-
-            - name: Build web assets
-              run: scripts/build-web.sh
+            - name: Verify
+              run: scripts/verify.sh

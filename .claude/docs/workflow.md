@@ -42,8 +42,8 @@ Cada PR entrega uma funcionalidade inteira, não um passo dela:
 
 - **Agrupe.** Correção pequena, ajuste de teste e refatoração entram dentro do PR
   da feature a que pertencem.
-- **API + front da mesma feature no mesmo PR.** Não abra um PR só da API e outro
-  só da tela, salvo quando o tamanho tornar a revisão impossível.
+- **RPC + UI no mesmo PR.** Mudança de API em `src/rpc.rs`/`src/server.rs` e a
+  tela Dioxus correspondente entram juntas.
 - **Sem PR empilhado por padrão.** Empilhar multiplica conflitos; só quando a
   feature for grande demais para um PR revisável.
 - **Manutenção avulsa** (dependências, docs, limpeza) vai num PR periódico de
@@ -63,14 +63,15 @@ Título do PR = Conventional Commit, porque vira a mensagem no `main` com squash
 
 ## 4. Antes de pedir review
 
-- [ ] `scripts/verify.sh` verde (fmt, clippy, testes, lint/build Dioxus web)
+- [ ] `scripts/verify.sh` verde (fmt, clippy servidor/wasm, testes, build web)
 - [ ] `cargo audit` verde quando `Cargo.lock` mudar (a CI roda de qualquer forma)
-- [ ] `scripts/build-android.sh` quando `frontend/` ou o empacotamento Android for tocado
-- [ ] nenhum segredo ou chave Cloudflare no frontend
-- [ ] chamada externa nova passa por um service com cache e teste com fake
+- [ ] `scripts/build-android.sh` quando `src/`, `android/`, `Cargo.toml` ou o
+      empacotamento Android for tocado
+- [ ] nenhum segredo ou chave no repositório/frontend
 - [ ] docs normativas atualizadas se a regra ou o comando mudou
 
-O hook `pre-push` roda `scripts/verify.sh` automaticamente; docs-only passa direto. Mudanças em `frontend/` ou no empacotamento Android também rodam `scripts/build-android.sh`.
+O hook `pre-push` roda `scripts/verify.sh` automaticamente; docs-only passa direto.
+Mudanças no renderer nativo/Android também rodam `scripts/build-android.sh`.
 `git push --no-verify` só em emergência, e a CI ainda vai cobrar o gate.
 
 ## 5. Merge

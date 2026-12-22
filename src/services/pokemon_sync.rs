@@ -1,19 +1,13 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use laravel::db;
-use laravel::model::{create, row, update};
-use laravel::stream::{self, StreamExt};
+use sqlx::{PgPool, Row};
 
-use crate::models::{
-    Ability, ElementType, Pokemon, PokemonAbility as PokemonAbilityRow, PokemonSpecies, PokemonStat as PokemonStatRow,
-    PokemonSyncRun, PokemonType, Stat,
-};
+use crate::db::now_db;
+use crate::error::{AppError, AppResult};
 use crate::services::pokeapi::{self, PokemonDetail};
 
 const SOURCE: &str = "pokeapi";
-const BATCH_SIZE: usize = 50;
-const CONCURRENCY: usize = 8;
 
 #[derive(Debug, Default)]
 pub struct SyncSummary {
@@ -35,222 +29,191 @@ enum Outcome {
     Skipped,
 }
 
-pub async fn run() -> laravel::Result<SyncSummary> {
-    let mut run = create!(PokemonSyncRun {
-        source: SOURCE,
-        status: "running",
-        started_at: laravel::now(),
-        finished_at: None,
-        created_count: 0,
-        updated_count: 0,
-        skipped_count: 0,
-        failed_count: 0,
-        error: None,
-    })
+pub async fn run(pool: &PgPool) -> AppResult<SyncSummary> {
+    let run_id: i64 = sqlx::query_scalar(
+        "INSERT INTO pokemon_sync_runs (source, status, started_at, created_count, updated_count,
+         skipped_count, failed_count)
+         VALUES ($1, 'running', $2, 0, 0, 0, 0) RETURNING id",
+    )
+    .bind(SOURCE)
+    .bind(now_db())
+    .fetch_one(pool)
     .await?;
-
-    match sync_all().await {
+    match sync_all(pool).await {
         Ok(summary) => {
-            update!(run {
-                status: summary.status(),
-                finished_at: Some(laravel::now()),
-                created_count: summary.created as i32,
-                updated_count: summary.updated as i32,
-                skipped_count: summary.skipped as i32,
-                failed_count: summary.failed as i32,
-            })
+            sqlx::query(
+                "UPDATE pokemon_sync_runs SET status = $1, finished_at = $2, created_count = $3,
+                 updated_count = $4, skipped_count = $5, failed_count = $6 WHERE id = $7",
+            )
+            .bind(summary.status())
+            .bind(now_db())
+            .bind(summary.created as i32)
+            .bind(summary.updated as i32)
+            .bind(summary.skipped as i32)
+            .bind(summary.failed as i32)
+            .bind(run_id)
+            .execute(pool)
             .await?;
-
             Ok(summary)
         }
         Err(error) => {
-            let message = error.to_string();
-
-            update!(run {
-                status: "failed",
-                finished_at: Some(laravel::now()),
-                error: Some(message),
-            })
-            .await?;
-
+            sqlx::query("UPDATE pokemon_sync_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3")
+                .bind(now_db())
+                .bind(&error.message)
+                .bind(run_id)
+                .execute(pool)
+                .await?;
             Err(error)
         }
     }
 }
 
-async fn sync_all() -> laravel::Result<SyncSummary> {
-    let names = pokeapi::pokemon_names().await?;
-    let mut catalog = Catalog::load().await?;
+async fn sync_all(pool: &PgPool) -> AppResult<SyncSummary> {
+    let names = pokeapi::pokemon_names()
+        .await
+        .map_err(|message| AppError::new(502, message))?;
+    let mut catalog = Catalog::load(pool).await?;
     let mut summary = SyncSummary::default();
-
-    for batch in names.chunks(BATCH_SIZE) {
-        let batch = batch.to_vec();
-        let fetched = stream::iter(batch)
-            .map(|name| async move {
-                let key = name.clone();
-
-                (name, pokeapi::fetch_detail(&key).await)
-            })
-            .buffered(CONCURRENCY)
-            .collect::<Vec<_>>()
-            .await;
-
-        for (name, result) in fetched {
-            match result {
-                Ok(Some(detail)) => match persist(&detail, &mut catalog).await {
-                    Ok(Outcome::Created) => summary.created += 1,
-                    Ok(Outcome::Updated) => summary.updated += 1,
-                    Ok(Outcome::Skipped) => summary.skipped += 1,
-                    Err(error) => {
-                        summary.failed += 1;
-                        tracing::warn!(pokemon = %name, error = %error, "failed to persist pokemon");
-                    }
-                },
-                Ok(None) => {
-                    summary.failed += 1;
-                    tracing::warn!(pokemon = %name, "pokemon missing from the source");
-                }
+    for name in names {
+        match pokeapi::fetch_detail(&name).await {
+            Ok(Some(detail)) => match persist(pool, &detail, &mut catalog).await {
+                Ok(Outcome::Created) => summary.created += 1,
+                Ok(Outcome::Updated) => summary.updated += 1,
+                Ok(Outcome::Skipped) => summary.skipped += 1,
                 Err(error) => {
                     summary.failed += 1;
-                    tracing::warn!(pokemon = %name, error = %error, "failed to fetch pokemon");
+                    tracing::warn!(pokemon = %name, error = %error.message, "failed to persist pokemon");
                 }
+            },
+            Ok(None) => {
+                summary.failed += 1;
+                tracing::warn!(pokemon = %name, "pokemon missing from the source");
+            }
+            Err(message) => {
+                summary.failed += 1;
+                tracing::warn!(pokemon = %name, error = %message, "failed to fetch pokemon");
             }
         }
     }
-
     Ok(summary)
 }
 
-async fn persist(detail: &PokemonDetail, catalog: &mut Catalog) -> laravel::Result<Outcome> {
+async fn persist(pool: &PgPool, detail: &PokemonDetail, catalog: &mut Catalog) -> AppResult<Outcome> {
     let fingerprint = fingerprint(detail);
-    let existed = Pokemon::find(detail.id as i64).await?;
-
-    if existed
-        .as_ref()
-        .is_some_and(|pokemon| pokemon.content_hash == fingerprint)
-    {
+    let id = i64::from(detail.id);
+    let existing_hash: Option<String> = sqlx::query_scalar("SELECT content_hash FROM pokemon WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    let existed = existing_hash.is_some();
+    if existing_hash.as_deref() == Some(fingerprint.as_str()) {
         return Ok(Outcome::Skipped);
     }
-
-    let updating = existed.is_some();
-    let id = detail.id as i64;
-
-    db::transaction(async |_| {
-        if let Some(mut pokemon) = existed {
-            update!(pokemon {
-                name: detail.name.clone(),
-                image: detail.image.clone(),
-                shiny_image: detail.shiny_image.clone(),
-                height_m: detail.height_m as f64,
-                weight_kg: detail.weight_kg as f64,
-                base_experience: detail.base_experience.map(|value| value as i32),
-                source: SOURCE,
-                source_updated_at: laravel::now(),
-                content_hash: fingerprint.clone(),
-            })
+    let now = now_db();
+    let mut tx = pool.begin().await?;
+    if existed {
+        sqlx::query(
+            "UPDATE pokemon SET name = $1, image = $2, shiny_image = $3, height_m = $4, weight_kg = $5,
+             base_experience = $6, source = $7, source_updated_at = $8, content_hash = $9, updated_at = $8
+             WHERE id = $10",
+        )
+        .bind(&detail.name)
+        .bind(&detail.image)
+        .bind(&detail.shiny_image)
+        .bind(f64::from(detail.height_m))
+        .bind(f64::from(detail.weight_kg))
+        .bind(detail.base_experience.map(|value| value as i32))
+        .bind(SOURCE)
+        .bind(now)
+        .bind(&fingerprint)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            "INSERT INTO pokemon (id, name, image, shiny_image, height_m, weight_kg, base_experience,
+             source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9, $9)",
+        )
+        .bind(id)
+        .bind(&detail.name)
+        .bind(&detail.image)
+        .bind(&detail.shiny_image)
+        .bind(f64::from(detail.height_m))
+        .bind(f64::from(detail.weight_kg))
+        .bind(detail.base_experience.map(|value| value as i32))
+        .bind(SOURCE)
+        .bind(now)
+        .bind(&fingerprint)
+        .execute(&mut *tx)
+        .await?;
+    }
+    let species_exists: i64 = sqlx::query_scalar("SELECT count(*) FROM pokemon_species WHERE pokemon_id = $1")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if species_exists > 0 {
+        sqlx::query("UPDATE pokemon_species SET genus = $1, flavor_text = $2 WHERE pokemon_id = $3")
+            .bind(&detail.genus)
+            .bind(&detail.flavor_text)
+            .bind(id)
+            .execute(&mut *tx)
             .await?;
-        } else {
-            create!(Pokemon {
-                id,
-                name: detail.name.clone(),
-                image: detail.image.clone(),
-                shiny_image: detail.shiny_image.clone(),
-                height_m: detail.height_m as f64,
-                weight_kg: detail.weight_kg as f64,
-                base_experience: detail.base_experience.map(|value| value as i32),
-                source: SOURCE,
-                source_updated_at: laravel::now(),
-                content_hash: fingerprint.clone(),
-            })
+    } else {
+        sqlx::query("INSERT INTO pokemon_species (pokemon_id, genus, flavor_text) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(&detail.genus)
+            .bind(&detail.flavor_text)
+            .execute(&mut *tx)
             .await?;
-        }
-
-        let species = PokemonSpecies::query()
-            .filter(PokemonSpecies::pokemon_id.eq(id))
-            .first()
+    }
+    sqlx::query("DELETE FROM pokemon_types WHERE pokemon_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for (slot, name) in detail.types.iter().enumerate() {
+        let type_id = catalog.type_id(&mut tx, pool, name).await?;
+        sqlx::query("INSERT INTO pokemon_types (pokemon_id, type_id, slot) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(type_id)
+            .bind(slot as i32)
+            .execute(&mut *tx)
             .await?;
-
-        match species {
-            Some(mut species) => {
-                update!(species {
-                    genus: detail.genus.clone(),
-                    flavor_text: detail.flavor_text.clone(),
-                })
-                .await?;
-            }
-            None => {
-                create!(PokemonSpecies {
-                    pokemon_id: id,
-                    genus: detail.genus.clone(),
-                    flavor_text: detail.flavor_text.clone(),
-                })
-                .await?;
-            }
-        }
-
-        PokemonType::query()
-            .filter(PokemonType::pokemon_id.eq(id))
-            .delete()
+    }
+    sqlx::query("DELETE FROM pokemon_abilities WHERE pokemon_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for (slot, ability) in detail.abilities.iter().enumerate() {
+        let ability_id = catalog.ability_id(&mut tx, pool, &ability.name).await?;
+        sqlx::query("INSERT INTO pokemon_abilities (pokemon_id, ability_id, is_hidden, slot) VALUES ($1, $2, $3, $4)")
+            .bind(id)
+            .bind(ability_id)
+            .bind(ability.is_hidden)
+            .bind(slot as i32)
+            .execute(&mut *tx)
             .await?;
-        let mut type_rows = Vec::with_capacity(detail.types.len());
-        for (slot, name) in detail.types.iter().enumerate() {
-            let type_id = catalog.type_id(name).await?;
-            type_rows.push(row!(PokemonType {
-                pokemon_id: id,
-                type_id,
-                slot: slot as i32,
-            }));
-        }
-        if !type_rows.is_empty() {
-            PokemonType::insert(type_rows).await?;
-        }
-
-        PokemonAbilityRow::query()
-            .filter(PokemonAbilityRow::pokemon_id.eq(id))
-            .delete()
+    }
+    sqlx::query("DELETE FROM pokemon_stats WHERE pokemon_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for (sort_order, stat) in detail.stats.iter().enumerate() {
+        let stat_id = catalog.stat_id(&mut tx, pool, &stat.name).await?;
+        sqlx::query("INSERT INTO pokemon_stats (pokemon_id, stat_id, value, sort_order) VALUES ($1, $2, $3, $4)")
+            .bind(id)
+            .bind(stat_id)
+            .bind(stat.value as i32)
+            .bind(sort_order as i32)
+            .execute(&mut *tx)
             .await?;
-        let mut ability_rows = Vec::with_capacity(detail.abilities.len());
-        for (slot, ability) in detail.abilities.iter().enumerate() {
-            let ability_id = catalog.ability_id(&ability.name).await?;
-            ability_rows.push(row!(PokemonAbilityRow {
-                pokemon_id: id,
-                ability_id,
-                is_hidden: ability.is_hidden,
-                slot: slot as i32,
-            }));
-        }
-        if !ability_rows.is_empty() {
-            PokemonAbilityRow::insert(ability_rows).await?;
-        }
-
-        PokemonStatRow::query()
-            .filter(PokemonStatRow::pokemon_id.eq(id))
-            .delete()
-            .await?;
-        let mut stat_rows = Vec::with_capacity(detail.stats.len());
-        for (sort_order, stat) in detail.stats.iter().enumerate() {
-            let stat_id = catalog.stat_id(&stat.name).await?;
-            stat_rows.push(row!(PokemonStatRow {
-                pokemon_id: id,
-                stat_id,
-                value: stat.value as i32,
-                sort_order: sort_order as i32,
-            }));
-        }
-        if !stat_rows.is_empty() {
-            PokemonStatRow::insert(stat_rows).await?;
-        }
-
-        Ok(())
-    })
-    .await?;
-
-    Ok(if updating { Outcome::Updated } else { Outcome::Created })
+    }
+    tx.commit().await?;
+    Ok(if existed { Outcome::Updated } else { Outcome::Created })
 }
 
 fn fingerprint(detail: &PokemonDetail) -> String {
     let mut hasher = DefaultHasher::new();
-
     detail.id.hash(&mut hasher);
     detail.name.hash(&mut hasher);
     detail.image.hash(&mut hasher);
@@ -261,17 +224,14 @@ fn fingerprint(detail: &PokemonDetail) -> String {
     detail.base_experience.hash(&mut hasher);
     detail.genus.hash(&mut hasher);
     detail.flavor_text.hash(&mut hasher);
-
     for ability in &detail.abilities {
         ability.name.hash(&mut hasher);
         ability.is_hidden.hash(&mut hasher);
     }
-
     for stat in &detail.stats {
         stat.name.hash(&mut hasher);
         stat.value.hash(&mut hasher);
     }
-
     format!("{:016x}", hasher.finish())
 }
 
@@ -282,59 +242,74 @@ struct Catalog {
 }
 
 impl Catalog {
-    async fn load() -> laravel::Result<Self> {
+    async fn load(pool: &PgPool) -> AppResult<Self> {
+        let load = async |table: &str| -> AppResult<HashMap<String, i64>> {
+            let sql = format!("SELECT id, name FROM {table}");
+            Ok(sqlx::query(&sql)
+                .fetch_all(pool)
+                .await?
+                .into_iter()
+                .map(|row| (row.get("name"), row.get("id")))
+                .collect())
+        };
         Ok(Self {
-            types: ElementType::query()
-                .get()
-                .await?
-                .into_iter()
-                .map(|kind| (kind.name, kind.id))
-                .collect(),
-            abilities: Ability::query()
-                .get()
-                .await?
-                .into_iter()
-                .map(|ability| (ability.name, ability.id))
-                .collect(),
-            stats: Stat::query()
-                .get()
-                .await?
-                .into_iter()
-                .map(|stat| (stat.name, stat.id))
-                .collect(),
+            types: load("types").await?,
+            abilities: load("abilities").await?,
+            stats: load("stats").await?,
         })
     }
 
-    async fn type_id(&mut self, name: &str) -> laravel::Result<i64> {
+    async fn type_id(
+        &mut self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        pool: &PgPool,
+        name: &str,
+    ) -> AppResult<i64> {
         if let Some(id) = self.types.get(name) {
             return Ok(*id);
         }
-
-        let kind = create!(ElementType { name }).await?;
-        self.types.insert(name.to_string(), kind.id);
-
-        Ok(kind.id)
+        let _ = pool;
+        let id: i64 = sqlx::query_scalar("INSERT INTO types (name) VALUES ($1) RETURNING id")
+            .bind(name)
+            .fetch_one(&mut **tx)
+            .await?;
+        self.types.insert(name.to_string(), id);
+        Ok(id)
     }
 
-    async fn ability_id(&mut self, name: &str) -> laravel::Result<i64> {
+    async fn ability_id(
+        &mut self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        pool: &PgPool,
+        name: &str,
+    ) -> AppResult<i64> {
         if let Some(id) = self.abilities.get(name) {
             return Ok(*id);
         }
-
-        let ability = create!(Ability { name }).await?;
-        self.abilities.insert(name.to_string(), ability.id);
-
-        Ok(ability.id)
+        let _ = pool;
+        let id: i64 = sqlx::query_scalar("INSERT INTO abilities (name) VALUES ($1) RETURNING id")
+            .bind(name)
+            .fetch_one(&mut **tx)
+            .await?;
+        self.abilities.insert(name.to_string(), id);
+        Ok(id)
     }
 
-    async fn stat_id(&mut self, name: &str) -> laravel::Result<i64> {
+    async fn stat_id(
+        &mut self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        pool: &PgPool,
+        name: &str,
+    ) -> AppResult<i64> {
         if let Some(id) = self.stats.get(name) {
             return Ok(*id);
         }
-
-        let stat = create!(Stat { name }).await?;
-        self.stats.insert(name.to_string(), stat.id);
-
-        Ok(stat.id)
+        let _ = pool;
+        let id: i64 = sqlx::query_scalar("INSERT INTO stats (name) VALUES ($1) RETURNING id")
+            .bind(name)
+            .fetch_one(&mut **tx)
+            .await?;
+        self.stats.insert(name.to_string(), id);
+        Ok(id)
     }
 }

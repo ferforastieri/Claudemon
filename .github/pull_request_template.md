@@ -10,9 +10,9 @@ Closes #
 
 <!-- Comandos, testes novos e passo a passo manual. Anexe screenshot/gravação quando mexer em UI. -->
 
-- [ ] `scripts/verify.sh`
+- [ ] `DATABASE_URL=... scripts/verify.sh`
 - [ ] `cargo audit` (quando `Cargo.lock` mudar; a CI também roda)
-- [ ] `scripts/build-android.sh` (quando `frontend/` ou o pipeline Android for tocado)
+- [ ] `scripts/build-android.sh` (quando `src/`, `android/`, `Cargo.toml` ou `Dioxus.toml` forem tocados)
 
 ## Riscos e limitações
 
@@ -25,7 +25,8 @@ Closes #
 ## Checklist
 
 - [ ] A Issue está classificada com `tipo:*` e `área:*`
-- [ ] O PR entrega a funcionalidade completa (API + front + testes), sem passo solto
-- [ ] Nenhum segredo, token ou chave Cloudflare foi exposto no frontend
-- [ ] Chamada externa nova passa por service com cache e teste com fake
+- [ ] O PR entrega a funcionalidade completa (servidor/API + front + testes), sem passo solto
+- [ ] O schema PostgreSQL (`database/schema.sql`) foi preservado sem tabelas/colunas destrutivas
+- [ ] Nenhum segredo, token, chave Cloudflare ou Resend foi exposto no cliente
+- [ ] Regras de servidor novas têm teste ou validação manual registrada
 - [ ] Documentação normativa atualizada se a regra ou o comando mudou

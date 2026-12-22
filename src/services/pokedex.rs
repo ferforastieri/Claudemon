@@ -1,34 +1,52 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use crate::models::{
-    Ability, ElementType, Pokemon, PokemonAbility as PokemonAbilityRow, PokemonSpecies, PokemonStat as PokemonStatRow,
-    PokemonType, Stat,
-};
-use crate::services::pokeapi::{PokemonAbility, PokemonDetail, PokemonListing, PokemonStat, PokemonSummary};
+use sqlx::{PgPool, Row};
+
+use crate::error::{AppError, AppResult};
+use crate::types::{PokemonAbility, PokemonDetail, PokemonListing, PokemonStat, PokemonSummary};
 
 const FEATURED: [i64; 8] = [25, 6, 150, 133, 94, 448, 445, 149];
 
-pub async fn listing(query: &str, page: u32, per_page: u32) -> laravel::Result<PokemonListing> {
+pub async fn listing(pool: &PgPool, query: &str, page: u32, per_page: u32) -> AppResult<PokemonListing> {
     let needle = query.trim().to_lowercase();
     let page = page.max(1);
     let per_page = per_page.max(1);
+    let pattern = format!("%{needle}%");
 
-    let mut builder = Pokemon::query();
-    if !needle.is_empty() {
-        builder = builder.filter(Pokemon::name.contains(&needle));
-    }
+    let total: i64 = if needle.is_empty() {
+        sqlx::query_scalar("SELECT count(*) FROM pokemon")
+            .fetch_one(pool)
+            .await?
+    } else {
+        sqlx::query_scalar("SELECT count(*) FROM pokemon WHERE name ILIKE $1")
+            .bind(&pattern)
+            .fetch_one(pool)
+            .await?
+    };
 
-    let total = builder.clone().count().await?;
-    let rows = builder
-        .order_by(Pokemon::id)
-        .for_page(page as u64, per_page as u64)
-        .get()
-        .await?;
-    let items = summaries(rows).await?;
+    let offset = i64::from(page - 1) * i64::from(per_page);
+    let rows = if needle.is_empty() {
+        sqlx::query("SELECT id, name, image FROM pokemon ORDER BY id LIMIT $1 OFFSET $2")
+            .bind(i64::from(per_page))
+            .bind(offset)
+            .fetch_all(pool)
+            .await?
+    } else {
+        sqlx::query("SELECT id, name, image FROM pokemon WHERE name ILIKE $1 ORDER BY id LIMIT $2 OFFSET $3")
+            .bind(&pattern)
+            .bind(i64::from(per_page))
+            .bind(offset)
+            .fetch_all(pool)
+            .await?
+    };
 
+    let rows: Vec<(i64, String, String)> = rows
+        .into_iter()
+        .map(|row| (row.get("id"), row.get("name"), row.get("image")))
+        .collect();
+    let items = summaries(pool, rows).await?;
     let total = total as u32;
     let total_pages = total.div_ceil(per_page).max(1);
-
     Ok(PokemonListing {
         items,
         page,
@@ -40,182 +58,141 @@ pub async fn listing(query: &str, page: u32, per_page: u32) -> laravel::Result<P
     })
 }
 
-pub async fn find(key: &str) -> laravel::Result<Option<PokemonDetail>> {
+pub async fn find(pool: &PgPool, key: &str) -> AppResult<Option<PokemonDetail>> {
     let key = key.trim();
-    let pokemon = match key.parse::<i64>() {
-        Ok(id) => Pokemon::find(id).await?,
-        Err(_) => {
-            Pokemon::query()
-                .filter(Pokemon::name.eq(key.to_lowercase()))
-                .first()
-                .await?
-        }
+    let row = if let Ok(id) = key.parse::<i64>() {
+        sqlx::query(
+            "SELECT id, name, image, shiny_image, height_m, weight_kg, base_experience FROM pokemon WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+    } else {
+        sqlx::query(
+            "SELECT id, name, image, shiny_image, height_m, weight_kg, base_experience FROM pokemon WHERE name = $1",
+        )
+        .bind(key.to_lowercase())
+        .fetch_optional(pool)
+        .await?
     };
-
-    let Some(pokemon) = pokemon else {
+    let Some(row) = row else {
         return Ok(None);
     };
-
-    let types = types_for(&[pokemon.id]).await?;
-    let species = PokemonSpecies::query()
-        .filter(PokemonSpecies::pokemon_id.eq(pokemon.id))
-        .first()
+    let id: i64 = row.get("id");
+    let types = types_for(pool, &[id]).await?;
+    let species = sqlx::query("SELECT genus, flavor_text FROM pokemon_species WHERE pokemon_id = $1")
+        .bind(id)
+        .fetch_optional(pool)
         .await?;
 
     Ok(Some(PokemonDetail {
-        id: pokemon.id as u32,
-        name: pokemon.name,
-        image: pokemon.image,
-        shiny_image: pokemon.shiny_image,
-        types: types.get(&pokemon.id).cloned().unwrap_or_default(),
-        abilities: abilities_for(pokemon.id).await?,
-        stats: stats_for(pokemon.id).await?,
-        height_m: pokemon.height_m as f32,
-        weight_kg: pokemon.weight_kg as f32,
-        base_experience: pokemon.base_experience.map(|value| value as u32),
-        genus: species.as_ref().and_then(|species| species.genus.clone()),
-        flavor_text: species.as_ref().and_then(|species| species.flavor_text.clone()),
+        id: id as u32,
+        name: row.get("name"),
+        image: row.get("image"),
+        shiny_image: row.get("shiny_image"),
+        types: types.get(&id).cloned().unwrap_or_default(),
+        abilities: abilities_for(pool, id).await?,
+        stats: stats_for(pool, id).await?,
+        height_m: row.get("height_m"),
+        weight_kg: row.get("weight_kg"),
+        base_experience: row.get::<Option<i32>, _>("base_experience").map(|value| value as u32),
+        genus: species.as_ref().and_then(|row| row.get("genus")),
+        flavor_text: species.as_ref().and_then(|row| row.get("flavor_text")),
     }))
 }
 
-pub async fn featured() -> laravel::Result<Vec<PokemonSummary>> {
-    let rows = Pokemon::query()
-        .filter(Pokemon::id.is_in(FEATURED.to_vec()))
-        .get()
-        .await?;
-
-    if rows.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let mut summaries = summaries(rows).await?;
-    let mut by_id: HashMap<u32, PokemonSummary> = summaries.drain(..).map(|summary| (summary.id, summary)).collect();
-
-    Ok(FEATURED.iter().filter_map(|id| by_id.remove(&(*id as u32))).collect())
-}
-
-async fn summaries(rows: Vec<Pokemon>) -> laravel::Result<Vec<PokemonSummary>> {
-    let ids: Vec<i64> = rows.iter().map(|pokemon| pokemon.id).collect();
-    let types = types_for(&ids).await?;
-
+async fn summaries(pool: &PgPool, rows: Vec<(i64, String, String)>) -> AppResult<Vec<PokemonSummary>> {
+    let ids: Vec<i64> = rows.iter().map(|(id, _, _)| *id).collect();
+    let types = types_for(pool, &ids).await?;
     Ok(rows
         .into_iter()
-        .map(|pokemon| PokemonSummary {
-            id: pokemon.id as u32,
-            name: pokemon.name,
-            image: pokemon.image,
-            types: types.get(&pokemon.id).cloned().unwrap_or_default(),
+        .map(|(id, name, image)| PokemonSummary {
+            id: id as u32,
+            name,
+            image,
+            types: types.get(&id).cloned().unwrap_or_default(),
         })
         .collect())
 }
 
-async fn types_for(ids: &[i64]) -> laravel::Result<HashMap<i64, Vec<String>>> {
+async fn types_for(pool: &PgPool, ids: &[i64]) -> AppResult<HashMap<i64, Vec<String>>> {
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-
-    let pivots = PokemonType::query()
-        .filter(PokemonType::pokemon_id.is_in(ids.to_vec()))
-        .order_by(PokemonType::slot)
-        .get()
-        .await?;
-
-    if pivots.is_empty() {
-        return Ok(HashMap::new());
-    }
-
-    let type_ids: Vec<i64> = pivots
-        .iter()
-        .map(|pivot| pivot.type_id)
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect();
-    let names: HashMap<i64, String> = ElementType::query()
-        .filter(ElementType::id.is_in(type_ids))
-        .get()
-        .await?
-        .into_iter()
-        .map(|kind| (kind.id, kind.name))
-        .collect();
-
+    let rows = sqlx::query(
+        "SELECT pt.pokemon_id, t.name
+         FROM pokemon_types pt JOIN types t ON t.id = pt.type_id
+         WHERE pt.pokemon_id = ANY($1)
+         ORDER BY pt.pokemon_id, pt.slot",
+    )
+    .bind(ids)
+    .fetch_all(pool)
+    .await?;
     let mut by_pokemon: HashMap<i64, Vec<String>> = HashMap::new();
-    for pivot in pivots {
-        if let Some(name) = names.get(&pivot.type_id) {
-            by_pokemon.entry(pivot.pokemon_id).or_default().push(name.clone());
-        }
+    for row in rows {
+        by_pokemon
+            .entry(row.get("pokemon_id"))
+            .or_default()
+            .push(row.get("name"));
     }
-
     Ok(by_pokemon)
 }
 
-async fn abilities_for(pokemon_id: i64) -> laravel::Result<Vec<PokemonAbility>> {
-    let pivots = PokemonAbilityRow::query()
-        .filter(PokemonAbilityRow::pokemon_id.eq(pokemon_id))
-        .order_by(PokemonAbilityRow::slot)
-        .get()
-        .await?;
-
-    if pivots.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let ability_ids: Vec<i64> = pivots
-        .iter()
-        .map(|pivot| pivot.ability_id)
-        .collect::<HashSet<_>>()
+async fn abilities_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonAbility>> {
+    let rows = sqlx::query(
+        "SELECT a.name, pa.is_hidden
+         FROM pokemon_abilities pa JOIN abilities a ON a.id = pa.ability_id
+         WHERE pa.pokemon_id = $1
+         ORDER BY pa.slot",
+    )
+    .bind(pokemon_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
         .into_iter()
-        .collect();
-    let names: HashMap<i64, String> = Ability::query()
-        .filter(Ability::id.is_in(ability_ids))
-        .get()
-        .await?
-        .into_iter()
-        .map(|ability| (ability.id, ability.name))
-        .collect();
-
-    Ok(pivots
-        .into_iter()
-        .filter_map(|pivot| {
-            names.get(&pivot.ability_id).map(|name| PokemonAbility {
-                name: name.clone(),
-                is_hidden: pivot.is_hidden,
-            })
+        .map(|row| PokemonAbility {
+            name: row.get("name"),
+            is_hidden: row.get("is_hidden"),
         })
         .collect())
 }
 
-async fn stats_for(pokemon_id: i64) -> laravel::Result<Vec<PokemonStat>> {
-    let pivots = PokemonStatRow::query()
-        .filter(PokemonStatRow::pokemon_id.eq(pokemon_id))
-        .order_by(PokemonStatRow::sort_order)
-        .get()
-        .await?;
-
-    if pivots.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let stat_ids: Vec<i64> = pivots
-        .iter()
-        .map(|pivot| pivot.stat_id)
-        .collect::<HashSet<_>>()
+async fn stats_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonStat>> {
+    let rows = sqlx::query(
+        "SELECT s.name, ps.value
+         FROM pokemon_stats ps JOIN stats s ON s.id = ps.stat_id
+         WHERE ps.pokemon_id = $1
+         ORDER BY ps.sort_order",
+    )
+    .bind(pokemon_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
         .into_iter()
-        .collect();
-    let names: HashMap<i64, String> = Stat::query()
-        .filter(Stat::id.is_in(stat_ids))
-        .get()
-        .await?
-        .into_iter()
-        .map(|stat| (stat.id, stat.name))
-        .collect();
-
-    Ok(pivots
-        .into_iter()
-        .filter_map(|pivot| {
-            names.get(&pivot.stat_id).map(|name| PokemonStat {
-                name: name.clone(),
-                value: pivot.value as u32,
-            })
+        .map(|row| PokemonStat {
+            name: row.get("name"),
+            value: row.get::<i32, _>("value") as u32,
         })
         .collect())
+}
+
+pub async fn featured(pool: &PgPool) -> AppResult<Vec<PokemonSummary>> {
+    let rows = sqlx::query("SELECT id, name, image FROM pokemon WHERE id = ANY($1)")
+        .bind(&FEATURED[..])
+        .fetch_all(pool)
+        .await?;
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<(i64, String, String)> = rows
+        .into_iter()
+        .map(|row| (row.get("id"), row.get("name"), row.get("image")))
+        .collect();
+    let mut summaries = summaries(pool, rows).await?;
+    let mut by_id: HashMap<u32, PokemonSummary> = summaries.drain(..).map(|summary| (summary.id, summary)).collect();
+    Ok(FEATURED.iter().filter_map(|id| by_id.remove(&(*id as u32))).collect())
+}
+
+pub fn ensure_exists_name(name: &str) -> AppError {
+    AppError::field("species", format!("O Pokémon `{name}` não existe na Pokédex."))
 }

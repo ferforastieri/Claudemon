@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
-use laravel::http::client::{self, Backoff, Error};
-use laravel::prelude::*;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::error::AppResult;
+use crate::services::http::{self, HttpFailure};
+
 const BASE_URL: &str = "https://api.tcgdex.net/v2/en";
-const RETRIES: u32 = 3;
 const POCKET_SERIES: &str = "tcgp";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +92,7 @@ pub struct PriceQuote {
     pub updated: Option<String>,
 }
 
-pub async fn sets(domain: Domain) -> laravel::Result<Vec<SetSummary>> {
+pub async fn sets(domain: Domain) -> AppResult<Vec<SetSummary>> {
     let pocket = pocket_sets().await?;
 
     if domain == Domain::Pocket {
@@ -112,7 +113,7 @@ pub async fn sets(domain: Domain) -> laravel::Result<Vec<SetSummary>> {
         .collect())
 }
 
-pub async fn set_detail(id: &str) -> laravel::Result<SetDetail> {
+pub async fn set_detail(id: &str) -> AppResult<SetDetail> {
     let raw: RawSet = request_with_id("/sets/{id}", id).await?;
     let counts = raw.card_count.unwrap_or_default();
 
@@ -135,10 +136,10 @@ pub async fn set_detail(id: &str) -> laravel::Result<SetDetail> {
     })
 }
 
-pub async fn card_detail(id: &str) -> laravel::Result<Option<CardDetail>> {
+pub async fn card_detail(id: &str) -> AppResult<Option<CardDetail>> {
     let raw = match request_with_id::<RawCard>("/cards/{id}", id).await {
         Ok(raw) => raw,
-        Err(Error::Status(response)) if response.status() == 404 => return Ok(None),
+        Err(HttpFailure::Status(404)) => return Ok(None),
         Err(error) => return Err(error.into()),
     };
 
@@ -161,7 +162,7 @@ pub async fn card_detail(id: &str) -> laravel::Result<Option<CardDetail>> {
     }))
 }
 
-async fn pocket_sets() -> laravel::Result<Vec<SetSummary>> {
+async fn pocket_sets() -> AppResult<Vec<SetSummary>> {
     let series: RawSeries = request(&format!("/series/{POCKET_SERIES}")).await?;
 
     Ok(series
@@ -175,21 +176,13 @@ async fn pocket_sets() -> laravel::Result<Vec<SetSummary>> {
         .collect())
 }
 
-async fn request<T: for<'de> Deserialize<'de>>(path: &str) -> Result<T, Error> {
-    client::get(format!("{BASE_URL}{path}"))
-        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
-        .ensure_successful()
-        .await?
-        .json()
+async fn request<T: DeserializeOwned>(path: &str) -> Result<T, HttpFailure> {
+    http::get_json(&format!("{BASE_URL}{path}")).await
 }
 
-async fn request_with_id<T: for<'de> Deserialize<'de>>(path: &str, id: &str) -> Result<T, Error> {
-    client::get(format!("{BASE_URL}{path}"))
-        .url_parameters([("id", id)])
-        .retry(RETRIES, Backoff::exponential(200.milliseconds()))
-        .ensure_successful()
-        .await?
-        .json()
+async fn request_with_id<T: DeserializeOwned>(path: &str, id: &str) -> Result<T, HttpFailure> {
+    let path = path.replace("{id}", id);
+    http::get_json(&format!("{BASE_URL}{path}")).await
 }
 
 fn image_url(base: &str) -> String {

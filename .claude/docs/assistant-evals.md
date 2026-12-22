@@ -14,13 +14,10 @@
 
 ## Execução
 
-```sh
-# CI / suíte padrão: provedor fake, sem rede
-cargo test --test assistant_eval -- --nocapture
-
-# Avaliação real (requer credenciais configuradas)
-cargo test --test assistant_eval -- --ignored --nocapture
-```
+A avaliação real do assistente requer PostgreSQL com pgvector, um banco
+semeado (Pokédex, cartas, notícias e competitivo) e credenciais Cloudflare
+configuradas. O harness fake/automatizado pode ser executado com um provedor
+HTTP de teste (as URLs de API são configuráveis apenas para testes).
 
 ## Métricas e baseline
 
@@ -36,8 +33,8 @@ atualidade = 1,0. O teste falha explicitamente abaixo disso.
 ## Como adicionar casos
 
 1. Acrescente o caso ao JSON com id único.
-2. Garanta que os dados necessários existam no seed do harness.
-3. Rode o harness fake e ajuste baseline apenas com justificativa no PR.
+2. Garanta que os dados necessários existam no banco de teste.
+3. Rode o harness e ajuste baseline apenas com justificativa no PR.
 4. Para casos subjetivos, registre a amostra em `evals/human-review.md`.
 
 ## Revisão humana

@@ -1,9 +1,9 @@
 use std::collections::{BTreeSet, HashMap};
 
-use serde::Serialize;
+use sqlx::{PgPool, Row};
 
-use crate::models::{ElementType, Pokemon, PokemonStat, PokemonType, Stat, StatSpread};
-use crate::services::teams::{SlotView, TeamView};
+use crate::error::{AppError, AppResult};
+use crate::types::{DamageResult, SlotAnalysis, SpeedTier, Spread, TeamAnalysis, TeamSlot, TeamView};
 
 const TYPE_NAMES: [&str; 18] = [
     "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug",
@@ -99,64 +99,13 @@ struct Profile {
     stats: BaseStats,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SlotAnalysis {
-    pub slot: i32,
-    pub species: String,
-    pub pokemon_id: Option<i64>,
-    pub types: Vec<String>,
-    pub weaknesses: Vec<String>,
-    pub resistances: Vec<String>,
-    pub immunities: Vec<String>,
-    pub speed: i32,
-    pub offensive_coverage: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SpeedTier {
-    pub species: String,
-    pub pokemon_id: Option<i64>,
-    pub speed: i32,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TeamAnalysis {
-    pub slots: Vec<SlotAnalysis>,
-    pub speed_tiers: Vec<SpeedTier>,
-    pub coverage: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DamageResult {
-    pub attacker: String,
-    pub defender: String,
-    pub move_name: String,
-    pub move_type: String,
-    pub category: String,
-    pub power: u32,
-    pub effectiveness: f64,
-    pub stab: f64,
-    pub critical: bool,
-    pub damage_min: i32,
-    pub damage_max: i32,
-    pub defender_hp: i32,
-    pub percent_min: f64,
-    pub percent_max: f64,
-    pub ko: bool,
-    pub notes: Vec<String>,
-}
-
-pub async fn analyze(team: &TeamView) -> laravel::Result<TeamAnalysis> {
+pub async fn analyze(pool: &PgPool, team: &TeamView) -> AppResult<TeamAnalysis> {
     let mut slots = Vec::with_capacity(team.slots.len());
     let mut speed_tiers = Vec::with_capacity(team.slots.len());
     let mut team_coverage = BTreeSet::new();
 
     for slot in &team.slots {
-        let profile = profile(&slot.species).await?;
+        let profile = profile(pool, &slot.species).await?;
         let speed = stat(&profile.stats, &slot.evs, &slot.ivs, &slot.nature, StatKind::Spe);
         let mut weaknesses = Vec::new();
         let mut resistances = Vec::new();
@@ -214,21 +163,19 @@ pub async fn analyze(team: &TeamView) -> laravel::Result<TeamAnalysis> {
 }
 
 pub async fn calculate(
-    attacker: &SlotView,
+    pool: &PgPool,
+    attacker: &TeamSlot,
     defender_name: &str,
     move_name: &str,
     weather: &str,
     terrain: &str,
     critical: bool,
-) -> laravel::Result<DamageResult> {
+) -> AppResult<DamageResult> {
     let Some(spec) = move_spec(move_name) else {
-        return Err(laravel::abort_with(
-            422,
-            "Move não suportado pelo cálculo determinístico.",
-        ));
+        return Err(AppError::new(422, "Move não suportado pelo cálculo determinístico."));
     };
-    let attacker_profile = profile(&attacker.species).await?;
-    let defender_profile = profile(defender_name).await?;
+    let attacker_profile = profile(pool, &attacker.species).await?;
+    let defender_profile = profile(pool, defender_name).await?;
     let attack = stat(
         &attacker_profile.stats,
         &attacker.evs,
@@ -416,7 +363,7 @@ enum StatKind {
     Spe,
 }
 
-fn stat(base: &BaseStats, evs: &StatSpread, ivs: &StatSpread, nature: &str, kind: StatKind) -> i32 {
+fn stat(base: &BaseStats, evs: &Spread, ivs: &Spread, nature: &str, kind: StatKind) -> i32 {
     let (base_value, ev, iv, nature_modifier) = match kind {
         StatKind::Atk => (base.atk, evs.atk, ivs.atk, nature_modifier(nature, "atk")),
         StatKind::Spa => (base.spa, evs.spa, ivs.spa, nature_modifier(nature, "spa")),
@@ -462,52 +409,47 @@ fn nature_modifier(nature: &str, stat: &str) -> f64 {
     }
 }
 
-async fn profile(name: &str) -> laravel::Result<Profile> {
-    let Some(pokemon) = Pokemon::query()
-        .filter(Pokemon::name.eq(name.to_lowercase()))
-        .first()
-        .await?
-    else {
-        return Err(laravel::abort_with(
-            422,
-            format!("Pokémon `{name}` não está na Pokédex."),
-        ));
+async fn profile(pool: &PgPool, name: &str) -> AppResult<Profile> {
+    let pokemon = sqlx::query("SELECT id, name FROM pokemon WHERE name = $1")
+        .bind(name.to_lowercase())
+        .fetch_optional(pool)
+        .await?;
+    let Some(pokemon) = pokemon else {
+        return Err(AppError::new(422, format!("Pokémon `{name}` não está na Pokédex.")));
     };
-
-    let types = PokemonType::query()
-        .filter(PokemonType::pokemon_id.eq(pokemon.id))
-        .order_by(PokemonType::slot)
-        .get()
-        .await?;
-    let type_names = ElementType::query().get().await?;
-    let type_map: HashMap<i64, String> = type_names.into_iter().map(|kind| (kind.id, kind.name)).collect();
-    let types = types
-        .into_iter()
-        .filter_map(|slot| type_map.get(&slot.type_id).cloned())
-        .collect::<Vec<_>>();
-
-    let stats = PokemonStat::query()
-        .filter(PokemonStat::pokemon_id.eq(pokemon.id))
-        .get()
-        .await?;
-    let stat_names = Stat::query().get().await?;
-    let stat_map: HashMap<i64, String> = stat_names.into_iter().map(|stat| (stat.id, stat.name)).collect();
-    let values: HashMap<String, i32> = stats
-        .into_iter()
-        .filter_map(|stat| stat_map.get(&stat.stat_id).cloned().map(|name| (name, stat.value)))
-        .collect();
+    let id: i64 = pokemon.get("id");
+    let types = sqlx::query(
+        "SELECT t.name FROM pokemon_types pt JOIN types t ON t.id = pt.type_id
+         WHERE pt.pokemon_id = $1 ORDER BY pt.slot",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| row.get::<String, _>("name"))
+    .collect::<Vec<_>>();
+    let stats = sqlx::query(
+        "SELECT s.name, ps.value FROM pokemon_stats ps JOIN stats s ON s.id = ps.stat_id
+         WHERE ps.pokemon_id = $1",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| (row.get::<String, _>("name"), row.get::<i32, _>("value")))
+    .collect::<HashMap<_, _>>();
 
     Ok(Profile {
-        id: pokemon.id,
-        name: pokemon.name,
+        id,
+        name: pokemon.get("name"),
         types,
         stats: BaseStats {
-            hp: *values.get("hp").unwrap_or(&0),
-            atk: *values.get("attack").unwrap_or(&0),
-            def: *values.get("defense").unwrap_or(&0),
-            spa: *values.get("special-attack").unwrap_or(&0),
-            spd: *values.get("special-defense").unwrap_or(&0),
-            spe: *values.get("speed").unwrap_or(&0),
+            hp: *stats.get("hp").unwrap_or(&0),
+            atk: *stats.get("attack").unwrap_or(&0),
+            def: *stats.get("defense").unwrap_or(&0),
+            spa: *stats.get("special-attack").unwrap_or(&0),
+            spd: *stats.get("special-defense").unwrap_or(&0),
+            spe: *stats.get("speed").unwrap_or(&0),
         },
     })
 }
@@ -538,7 +480,7 @@ mod tests {
             spd: 100,
             spe: 100,
         };
-        let evs = StatSpread {
+        let evs = Spread {
             hp: 0,
             atk: 252,
             def: 0,
@@ -546,7 +488,7 @@ mod tests {
             spd: 4,
             spe: 252,
         };
-        let ivs = StatSpread {
+        let ivs = Spread {
             hp: 31,
             atk: 31,
             def: 31,

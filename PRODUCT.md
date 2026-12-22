@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+web, android
 
 ## Users
 
@@ -24,13 +24,13 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 
 ## Capabilities and Constraints
 
-- Stack existente: Laravel for Rust com API JSON e frontend único Dioxus em Rust (web/Android).
-- Dados públicos de PokéAPI, TCGdex e Smogon; sprites oficiais e pixel derivados do id.
+- Stack: Dioxus 0.7 fullstack em uma única crate Rust — backend Axum/server functions, web em WebAssembly e Android nativo com `dioxus/native` (Blitz/Vello/WGPU/Winit), sem Laravel, SQLite, WebView, Tauri ou React/Inertia.
+- PostgreSQL com pgvector no schema original (37 tabelas, mesmas colunas/índices), `document_chunks.embedding vector(768)` e busca híbrida vetorial/textual.
+- IA com Cloudflare Workers AI/AI Gateway: chat com ferramentas tipadas, RAG sobre notícias publicadas, Pokédex, cartas e competitivo, embeddings de 768 dimensões e citações.
+- Dados públicos de PokéAPI, TCGdex e Smogon sincronizados por comandos CLI; mídia/sprites remotos e marca local em `assets/brand/`.
 - Chat autenticado com limite por conta e histórico; visitante vê o campo, mas é convidado a entrar.
 - Times privados com link público só de leitura; análise determinística de dano.
 - Sem pagamentos, upload de arquivos, marketplace ou venda de cartas.
-- Não alterar autenticação, IA/RAG, pagamentos, SQL sensível ou schema nesta entrega.
-- CSP permite imagens https; mascotes são servidos localmente em `public/brand/`.
 
 ## Brand Commitments
 
@@ -43,9 +43,9 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 
 ## Evidence on Hand
 
-- Sprites locais: `public/brand/255-*`, `256-*`, `257-*`, com fonte em `public/brand/ATTRIBUTION.md`.
-- Dados reais de Pokédex, cartas, notícias, competitivo e times no banco local e nas integrações públicas.
-- Regras e rotas em `src/routes/web.rs`; testes de feature em `tests/`.
+- Sprites locais: `assets/brand/255-*`, `256-*`, `257-*`, com fonte em `assets/brand/ATTRIBUTION.md`.
+- Schema PostgreSQL versionado em `database/schema.sql`; dados reais vêm do banco e das integrações públicas.
+- Rotas em `src/main.rs`; páginas em `src/pages/`; API em `src/rpc.rs` e `src/server.rs`; serviços em `src/services/`.
 - Não existem depoimentos, clientes, preços próprios ou métricas de negócio. Nada disso deve ser inventado.
 
 ## Product Principles
