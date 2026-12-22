@@ -3,8 +3,33 @@ name: Android APK
 on:
     workflow_dispatch:
     push:
+        branches: [main]
         tags:
             - 'v*'
+        paths:
+            - 'src/**'
+            - 'android/**'
+            - 'assets/**'
+            - 'public/favicon.ico'
+            - 'Cargo.toml'
+            - 'Cargo.lock'
+            - 'Dioxus.toml'
+            - 'build.rs'
+            - 'scripts/build-android.sh'
+            - '.github/workflows/android.yml'
+    pull_request:
+        branches: [main]
+        paths:
+            - 'src/**'
+            - 'android/**'
+            - 'assets/**'
+            - 'public/favicon.ico'
+            - 'Cargo.toml'
+            - 'Cargo.lock'
+            - 'Dioxus.toml'
+            - 'build.rs'
+            - 'scripts/build-android.sh'
+            - '.github/workflows/android.yml'
 
 permissions:
     contents: read
@@ -17,6 +42,7 @@ jobs:
         env:
             CLAUDEMON_PORTAL_URL: ${{ vars.CLAUDEMON_PORTAL_URL || 'https://claudemon.vira.ia.br' }}
             NDK_VERSION: 27.1.12297006
+            ANDROID_TARGET: aarch64-linux-android
         steps:
             - uses: actions/checkout@v7
 
@@ -38,7 +64,7 @@ jobs:
 
             - uses: dtolnay/rust-toolchain@stable
               with:
-                  targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+                  targets: aarch64-linux-android
 
             - uses: Swatinem/rust-cache@v2
               with:

@@ -21,8 +21,14 @@ fi
 export CLAUDEMON_PORTAL_URL="${CLAUDEMON_PORTAL_URL:-https://claudemon.vira.ia.br}"
 export CLAUDEMON_API_URL="${CLAUDEMON_API_URL:-$CLAUDEMON_PORTAL_URL}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
+export ANDROID_TARGET="${ANDROID_TARGET:-aarch64-linux-android}"
 
-dx bundle --platform android --renderer native --release --package-types apk "$@"
+bundle_args=(--platform android --renderer native --release --package-types apk)
+if [[ " $* " != *" --target "* ]]; then
+    bundle_args+=(--target "$ANDROID_TARGET")
+fi
+
+dx bundle "${bundle_args[@]}" "$@"
 
 apk="$(find "$CARGO_TARGET_DIR/dx" -type f -name '*.apk' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
 if [ -z "$apk" ]; then

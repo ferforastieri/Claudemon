@@ -96,7 +96,9 @@ export ANDROID_HOME=/caminho/android-sdk
 export NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006
 export JAVA_HOME=/caminho/jdk21
 export CLAUDEMON_PORTAL_URL=https://seu-dominio.example
-rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+# padrão do script: aarch64-linux-android (celulares arm64)
+# para emulador x86_64: ANDROID_TARGET=x86_64-linux-android
+rustup target add aarch64-linux-android
 scripts/build-android.sh   # gera dist/claudemon.apk
 ```
 
