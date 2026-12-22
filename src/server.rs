@@ -527,13 +527,30 @@ async fn handle_account_delete(pool: &PgPool, request: &RpcRequest, user: Accoun
 
 async fn handle_home(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
     let user = current_user(pool, request).await?;
-    match user {
-        Some(user) => {
-            let chat = ai_chat::load(pool, user.id).await?;
-            Ok(ok(json!({ "chat": chat, "authenticated": true })))
-        }
-        None => Ok(ok(json!({ "chat": Value::Null, "authenticated": false }))),
-    }
+    let (_, params) = parse_path(&request.path);
+    let conversation_id = params.get("conversation").and_then(|value| value.parse::<i64>().ok());
+    let (chat, authenticated, conversations) = match user {
+        Some(user) => (
+            ai_chat::load_for(pool, user.id, conversation_id).await?,
+            true,
+            ai_chat::conversations(pool, user.id).await.unwrap_or_default(),
+        ),
+        None => (None, false, Vec::new()),
+    };
+    let trending_cards = cards::featured(pool).await.unwrap_or_default();
+    let trending_teams = teams::trending(pool).await.unwrap_or_default();
+    let latest_news = news::listing(pool, "", "", "", 1, 1)
+        .await
+        .ok()
+        .and_then(|listing| listing.items.into_iter().next());
+    Ok(ok(json_body(HomeData {
+        chat,
+        authenticated,
+        trending_cards,
+        trending_teams,
+        latest_news,
+        conversations,
+    })))
 }
 
 async fn handle_session(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResponse> {
@@ -570,22 +587,22 @@ async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow)
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    if let Err(error) = ai_chat::send(pool, user.id, &message).await {
+    let conversation_id = request.body.get("conversation_id").and_then(Value::as_i64);
+    if let Err(error) = ai_chat::send(pool, user.id, &message, conversation_id).await {
         tracing::warn!(error = %error.message, "chat provider failed");
         return Err(AppError::new(
             502,
             "Não foi possível obter resposta do assistente agora. Tente novamente.",
         ));
     }
-    let chat = ai_chat::load(pool, user.id).await?;
+    let chat = ai_chat::load_for(pool, user.id, conversation_id).await?;
     Ok(ok(json!({ "chat": chat })))
 }
 
 async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
     rate_guard("search", 60, 60)?;
     let query = params.get("q").cloned().unwrap_or_default();
-    let page = parse_page(params);
-    let listing = pokedex::listing(pool, &query, page, 24).await?;
+    let listing = pokedex::listing(pool, &query, 1, 2000).await?;
     Ok(ok(json_body(PokedexIndexData {
         listing,
         q: query.trim().to_string(),
@@ -595,7 +612,10 @@ async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) 
 async fn handle_pokedex_show(pool: &PgPool, name: &str) -> AppResult<RpcResponse> {
     let name = decode_segment(name);
     match pokedex::find(pool, &name).await? {
-        Some(pokemon) => Ok(ok(json_body(PokemonShowData { pokemon }))),
+        Some(pokemon) => {
+            let related_cards = cards::by_name(pool, &pokemon.name).await.unwrap_or_default();
+            Ok(ok(json_body(PokemonShowData { pokemon, related_cards })))
+        }
         None => Err(AppError::new(404, "Pokémon não encontrado.")),
     }
 }
@@ -603,12 +623,27 @@ async fn handle_pokedex_show(pool: &PgPool, name: &str) -> AppResult<RpcResponse
 async fn handle_cards_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
     rate_guard("search", 60, 60)?;
     let query = params.get("q").cloned().unwrap_or_default();
+    let set = params.get("set").cloned().unwrap_or_default();
     let domain = cards::Domain::from_param(params.get("domain").map(String::as_str).unwrap_or("tcg"));
     let page = parse_page(params);
-    let listing = cards::listing(pool, domain, &query, page, 20).await?;
+    let listing = if set.trim().is_empty() {
+        cards::listing(pool, domain, &query, page, 60).await?
+    } else {
+        cards::set_listing(pool, domain, set.trim(), page, 60).await?
+    };
     Ok(ok(json_body(CardsIndexData {
         listing,
         q: query.trim().to_string(),
+    })))
+}
+
+async fn handle_cards_sets(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
+    rate_guard("search", 60, 60)?;
+    let domain = cards::Domain::from_param(params.get("domain").map(String::as_str).unwrap_or("tcg"));
+    let sets = cards::sets(pool, domain).await?;
+    Ok(ok(json_body(CardSetsData {
+        sets,
+        domain: domain.as_str().to_string(),
     })))
 }
 
@@ -1433,6 +1468,7 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResp
         ("POST", "/api/logout") => handle_logout(pool, &request).await,
         ("GET", "/api/pokedex") => handle_pokedex_index(pool, &params).await,
         ("GET", "/api/cartas") => handle_cards_index(pool, &params).await,
+        ("GET", "/api/cartas/colecoes") => handle_cards_sets(pool, &params).await,
         ("GET", "/api/buscar") => handle_search(pool, &params).await,
         ("GET", "/api/noticias") => handle_news_index(pool, &params).await,
         ("GET", "/api/competitivo") => handle_competitive_index(pool, &params).await,

@@ -2,6 +2,7 @@
 @import './fonts.css';
 @import './pokedex.css';
 @import './pokedex-pages.css';
+@import './os.css';
 
 @source '../js';
 
