@@ -43,22 +43,27 @@ jobs:
                     tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   fi
                   cd /opt/claudemon
-                  scripts/build-web.sh
+                  scripts/build-web.sh --locked
 
-            - name: Build application
+            - name: Install application
               run: |
                   source /opt/cargo/env
                   cd /opt/claudemon
-                  cargo build --release --locked --features server
-                  install -m 0755 target/release/claudemon ./claudemon
+                  target_dir="${CARGO_TARGET_DIR:-$PWD/target}"
+                  server_bin="$target_dir/dx/claudemon/release/web/server"
+                  if [ ! -x "$server_bin" ]; then
+                    echo "binário do servidor Dioxus não encontrado em $server_bin" >&2
+                    exit 1
+                  fi
+                  install -m 0755 "$server_bin" ./claudemon
 
             - name: Apply server configuration
               run: |
-                  sudo --preserve-env=APP_KEY,DB_PASSWORD,CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN,CLOUDFLARE_AI_GATEWAY_ID,CLOUDFLARE_TUNNEL_TOKEN,RESEND_API_KEY /usr/local/sbin/claudemon-deploy
+                  sudo --preserve-env=APP_KEY,DB_PASSWORD,CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN,CLOUDFLARE_AI_GATEWAY_ID,CLOUDFLARE_TUNNEL_TOKEN,RESEND_API_KEY /opt/claudemon/scripts/deploy-server.sh
 
             - name: Verify health
               run: |
-                  for attempt in 1 2 3 4 5; do
+                  for attempt in 1 2 3 4 5 6 7 8 9 10; do
                     if curl -fsS --max-time 5 -H 'Host: claudemon.vira.ia.br' \
                         -H 'Content-Type: application/json' \
                         -d '{"request":{"method":"GET","path":"/api/session","body":null}}' \

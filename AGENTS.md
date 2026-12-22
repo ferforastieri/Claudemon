@@ -9,7 +9,7 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - One PR delivers one complete feature, including RPC/server changes, Dioxus UI and tests, and closes its Issue. Use `.github/pull_request_template.md`.
 - Before opening a PR, run the full gate locally: `scripts/verify.sh` (fmt, clippy server, clippy wasm, tests with `--features server`, web build). Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed. The optional `pre-push` hook runs `scripts/verify.sh` after `git config core.hooksPath .githooks`.
 - The Android APK pipeline is `.github/workflows/android.yml` and can be reproduced locally with `scripts/build-android.sh` (requires Android SDK/NDK, JDK 21, Android Rust targets and DX CLI 0.7.10). Run it whenever `src/`, `android/`, `Cargo.toml` or Android packaging changes.
-- Production deploy runs through Gitea Actions (`.gitea/workflows/deploy.yml`) on the Gitea runner labeled `claudemon`; it builds web assets and the `server` release binary and runs `scripts/deploy-server.sh`. Keep `deploy/systemd/*` and `deploy/Caddyfile` consistent with the Dioxus server/worker/backup units.
+- Production deploy runs through Gitea Actions (`.gitea/workflows/deploy.yml`) on the Gitea runner labeled `claudemon`; it runs `scripts/build-web.sh --locked` to build the web assets and the fullstack `server` binary (with the `dx` asset manifest), installs that binary, and runs `/opt/claudemon/scripts/deploy-server.sh`. Keep `deploy/systemd/*` and `deploy/Caddyfile` consistent with the Dioxus server/worker/backup units.
 - The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
 
 ## Project Layout

@@ -2,8 +2,9 @@
 
 ## Pré-requisitos
 
-- Binário `claudemon` em `/opt/claudemon/claudemon` (compilado com
-  `cargo build --release --features server`).
+- Binário `claudemon` em `/opt/claudemon/claudemon` (servidor fullstack
+  gerado por `scripts/build-web.sh --locked` em
+  `target/dx/claudemon/release/web/server`).
 - Diretório `public/` ao lado do binário com os assets do build web
   (`scripts/build-web.sh`) e o favicon.
 - PostgreSQL com as extensões `vector` e `pg_trgm`, usuário/banco
@@ -23,10 +24,13 @@ Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
 `claudemon`. O workflow:
 
 1. atualiza `/opt/claudemon` a partir do espelho Gitea;
-2. gera os assets web com `scripts/build-web.sh`;
-3. compila `cargo build --release --locked --features server` e instala
+2. roda `scripts/build-web.sh --locked`: o `dx build --platform web --release`
+   compila o cliente WASM, gera os assets e o binário fullstack do servidor
+   com o manifesto de assets embutido;
+3. instala `target/dx/claudemon/release/web/server` como
    `/opt/claudemon/claudemon`;
-4. chama `scripts/deploy-server.sh` com os secrets de produção;
+4. chama `/opt/claudemon/scripts/deploy-server.sh` com os secrets de produção
+   (o próprio script se instala em `/usr/local/sbin/claudemon-deploy`);
 5. valida a saúde via `POST /api/rpc` (`/api/session`) em `127.0.0.1:8000`.
 
 O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo

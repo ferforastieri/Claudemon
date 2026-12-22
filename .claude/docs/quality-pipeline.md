@@ -15,7 +15,7 @@ esse comando antes de cada push após `git config core.hooksPath .githooks`.
 |---|---|
 | GitHub CI: Backend + Dioxus web | `cargo audit` · `cargo run --features server -- migrate` · `scripts/verify.sh` (fmt, clippy `--features server`, clippy wasm `--features web`, `cargo test --features server` e `scripts/build-web.sh`) |
 | GitHub CI: Android APK | `scripts/build-android.sh` (Dioxus CLI 0.7.10, `--renderer native`, targets Android, SDK/NDK, JDK) e upload de `dist/claudemon.apk` |
-| Gitea Deploy (main / manual) | atualiza `/opt/claudemon`, `scripts/build-web.sh`, `cargo build --release --locked --features server`, instala binário, `scripts/deploy-server.sh`, health check RPC |
+| Gitea Deploy (main / manual) | atualiza `/opt/claudemon`, `scripts/build-web.sh --locked` (assets + binário fullstack `server` do `dx`), instala binário, `/opt/claudemon/scripts/deploy-server.sh`, health check RPC |
 
 Os testes de servidor usam PostgreSQL real. O workflow do GitHub sobe
 `pgvector/pgvector:pg18` na porta `5432` e aponta

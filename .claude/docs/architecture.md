@@ -114,5 +114,6 @@ por hash/checksum. A publicação de notícia dispara indexação RAG em backgro
 
 ## Operação
 
-O servidor é um binário Rust (`cargo build --release --features server`) que
-serve a API RPC e os assets do build web. Veja [`deployment.md`](deployment.md).
+O servidor é um binário Rust (no deploy, o `server` fullstack gerado por
+`scripts/build-web.sh --locked` com o manifesto de assets do `dx`) que serve a
+API RPC e os assets do build web. Veja [`deployment.md`](deployment.md).

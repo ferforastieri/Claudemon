@@ -89,4 +89,4 @@ runuser -u claudemon -- bash -c "cd '$APP_DIR' && set -a && . /etc/claudemon/cla
 systemctl daemon-reload
 systemctl enable claudemon-app claudemon-worker claudemon-backup.timer cloudflared-claudemon
 systemctl restart claudemon-app claudemon-worker cloudflared-claudemon
-systemctl start claudemon-backup.timer
+systemctl restart claudemon-backup.timer

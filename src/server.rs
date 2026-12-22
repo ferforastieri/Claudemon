@@ -2213,7 +2213,14 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
 
 pub async fn run_cli(args: &[String]) -> bool {
     match run_cli_command(args).await {
-        Ok(handled) => handled,
+        Ok(true) => true,
+        Ok(false) => {
+            eprintln!(
+                "Comando desconhecido: {}",
+                args.get(1).map(String::as_str).unwrap_or("")
+            );
+            std::process::exit(2);
+        }
         Err(error) => {
             eprintln!("{}", error.message);
             std::process::exit(1);
