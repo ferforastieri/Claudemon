@@ -33,7 +33,7 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - `evals/assistant_cases.json` — Assistant evaluation dataset.
 - `scripts/verify.sh` — Local quality gate.
 - `scripts/build-web.sh` — `dx build --platform web --release` and asset copy into `public/assets`.
-- `scripts/build-android.sh` — `dx bundle --platform android --renderer native --release --package-types apk` → `dist/claudemon.apk`.
+- `scripts/build-android.sh` — `dx bundle --platform android --renderer native --release --package-types apk` → `dist/ziken.apk`.
 - `scripts/backup-postgres.sh` / `restore-postgres.sh` — PostgreSQL backup/restore helpers.
 - `Dioxus.toml` / `build.rs` — Dioxus app/bundle config and native API URL injection.
 

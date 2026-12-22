@@ -214,6 +214,36 @@ async fn pokemon_ids(pool: &PgPool) -> AppResult<HashMap<String, i64>> {
         .collect())
 }
 
+// Build examples from public usage statistics. User teams are private by link.
+pub async fn partner_groups(pool: &PgPool) -> AppResult<Vec<crate::types::PartnerGroup>> {
+    let rows = crate::sqlx::query(
+        "WITH leaders AS (
+            SELECT u.id, u.pokemon_name, s.format, p.id AS lead, u.rank
+            FROM competitive_usage u JOIN competitive_snapshots s ON s.id = u.snapshot_id
+            JOIN pokemon p ON p.name = lower(u.pokemon_name)
+            WHERE s.id = (SELECT id FROM competitive_snapshots ORDER BY month DESC, battles DESC, id DESC LIMIT 1)
+            ORDER BY u.rank LIMIT 2
+         )
+         SELECT l.*, array_prepend(l.lead, ARRAY(
+            SELECT p.id FROM competitive_entries e JOIN pokemon p ON p.name = lower(e.name)
+            WHERE e.usage_id = l.id AND e.kind = 'partners' AND p.id <> l.lead
+            ORDER BY e.sort_order LIMIT 5
+         )) AS members FROM leaders l ORDER BY l.rank",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| crate::types::PartnerGroup {
+            usage_id: row.get("id"),
+            name: row.get("pokemon_name"),
+            format: row.get("format"),
+            members: row.get("members"),
+        })
+        .filter(|group| group.members.len() > 1)
+        .collect())
+}
+
 async fn periods(pool: &PgPool) -> AppResult<Vec<CompetitivePeriod>> {
     let rows = crate::sqlx::query(
         "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at

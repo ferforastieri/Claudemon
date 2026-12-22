@@ -1,7 +1,9 @@
 use dioxus::prelude::*;
 
 use crate::api;
-use crate::components::{ErrorState, PageSkeleton, Pagination, PokedexBack, PokedexPage};
+use crate::components::{
+    Button, ButtonKind, ErrorState, Input, PageSkeleton, Pagination, PokedexBack, PokedexPage, Select,
+};
 use crate::format::{format_date, plain_text};
 use crate::types::{NewsFilters, NewsIndexData, NewsShowData, NewsSource};
 
@@ -66,10 +68,9 @@ fn NewsIndexView(listing: crate::types::NewsListing, sources: Vec<NewsSource>, f
                     form { class: "dex-stack", style: "margin-top: 8px", onsubmit: submit,
                         label { class: "dex-field",
                             span { "FONTE" }
-                            select {
+                            Select {
                                 value: "{source}",
-                                class: "dex-select",
-                                onchange: move |event| source.set(event.value()),
+                                onchange: move |value| source.set(value),
                                 option { value: "", "Todas as fontes" }
                                 for item in sources.iter() {
                                     option { key: "{item.id}", value: "{item.slug}", {item.name.clone()} }
@@ -78,29 +79,27 @@ fn NewsIndexView(listing: crate::types::NewsListing, sources: Vec<NewsSource>, f
                         }
                         label { class: "dex-field",
                             span { "DE" }
-                            input {
-                                r#type: "date",
+                            Input {
+                                input_type: "date".to_string(),
                                 value: "{from}",
-                                class: "dex-input",
-                                oninput: move |event| from.set(event.value()),
+                                oninput: move |value| from.set(value),
                             }
                         }
                         label { class: "dex-field",
                             span { "ATÉ" }
-                            input {
-                                r#type: "date",
+                            Input {
+                                input_type: "date".to_string(),
                                 value: "{to}",
-                                class: "dex-input",
-                                oninput: move |event| to.set(event.value()),
+                                oninput: move |value| to.set(value),
                             }
                         }
                         div { class: "dex-inline",
-                            button { r#type: "submit", class: "dex-btn dex-btn-a",
+                            Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "dex-btn dex-btn-a",
                                 span { class: "dex-face", "A" }
                                 "FILTRAR"
                             }
                             if has_filters {
-                                button { r#type: "button", class: "dex-btn", onclick: clear,
+                                Button { kind: ButtonKind::Secondary, class: "dex-btn", onclick: clear,
                                     span { class: "dex-face dex-face-b", "B" }
                                     "LIMPAR"
                                 }
@@ -198,11 +197,11 @@ pub fn NewsIndex(
 
     match snapshot {
         None => rsx! {
-            document::Title { "Notícias · Claudemon" }
+            document::Title { "Notícias · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Notícias · Claudemon" }
+            document::Title { "Notícias · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: "Não foi possível carregar as notícias".to_string(),
@@ -210,7 +209,7 @@ pub fn NewsIndex(
             }
         },
         Some(Ok(data)) => rsx! {
-            document::Title { "Notícias · Claudemon" }
+            document::Title { "Notícias · Ziken" }
             NewsIndexView { listing: data.listing, sources: data.sources, filters: data.filters }
         },
     }
@@ -227,11 +226,11 @@ pub fn NewsShow(slug: String) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Notícia · Claudemon" }
+            document::Title { "Notícia · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Notícia · Claudemon" }
+            document::Title { "Notícia · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: if error.is_not_found() { "Notícia não encontrada".to_string() } else { "Não foi possível carregar a notícia".to_string() },
@@ -270,7 +269,7 @@ pub fn NewsShow(slug: String) -> Element {
                             h1 { class: "dex-section-title", style: "font-size: 18px; margin-top: 6px", {article.title.clone()} }
 
                             if let Some(summary) = summary_text.clone() {
-                                p { class: "dex-prose", style: "font-size: 19px; color: #40584c", {summary} }
+                                p { class: "dex-prose", style: "font-size: 19px", {summary} }
                             }
 
                             if let Some(image) = article.image_url.clone() {

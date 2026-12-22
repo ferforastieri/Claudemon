@@ -12,7 +12,7 @@ Fãs de Pokémon em português do Brasil que consultam a Pokédex, acompanham pr
 
 ## Product Purpose
 
-O Claudemon é um guia de campo independente que reúne dados públicos de Pokémon, cartas, preços, notícias e competitivo em um só lugar, com um assistente que responde usando essa mesma base e mostra as fontes. O sucesso é o treinador encontrar um dado confiável, entender o contexto e agir sem precisar abrir cinco sites.
+O Ziken TVCG é um guia de campo independente que reúne dados públicos de Pokémon, cartas, preços, notícias e competitivo em um só lugar, com um assistente que responde usando essa mesma base e mostra as fontes. O sucesso é o treinador encontrar um dado confiável, entender o contexto e agir sem precisar abrir cinco sites.
 
 ## Positioning
 
@@ -34,11 +34,9 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 
 ## Brand Commitments
 
-- Nome: Claudemon.
-- Linha evolutiva mascote: Torchic, Combusken e Blaziken. Torchic no chat e no estado vazio; Combusken em listas e competitivo; Blaziken em times e detalhes.
-- Paleta: Torchic `#F9A03F` / `#FFD9A0`; Combusken `#E4572E` / `#F7C948`; Blaziken `#B11226` / `#F2B705`; tinta `#1E1611`; papel `#F4E7CE` / `#EFE0C2`.
-- Tipografia já carregada: Instrument Serif para display, Instrument Sans para texto, monoespaçada do sistema para números e rótulos.
-- Mundo visual: caderno de campo / guia de treinador, com papel, pauta, margens, carimbos, fita adesiva, meio-tom e sprites como espécimes catalogados.
+- Nome completo: Ziken TVCG. Usar Ziken na navegação e no assistente.
+- Símbolo em forma de Z e wordmark vetorial próprios. Torchic acompanha o chat.
+- Paleta Torchic e tipografia Archivo / Barlow Condensed conforme [DESIGN.md](DESIGN.md).
 - Aviso de projeto de fã e links legais em todas as páginas, inclusive na home.
 
 ## Evidence on Hand

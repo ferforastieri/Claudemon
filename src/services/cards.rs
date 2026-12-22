@@ -4,7 +4,9 @@ use crate::sqlx::types::Json;
 use crate::sqlx::{PgPool, Row};
 
 use crate::error::AppResult;
-use crate::types::{Card, CardDetail, CardListing, CardPricePoint, CardVariantDetail, CardVariantPrice};
+use crate::types::{
+    Card, CardDetail, CardListing, CardPricePoint, CardSetSummary, CardVariantDetail, CardVariantPrice,
+};
 
 pub const FEATURED_CARDS: [&str; 6] = ["base1-4", "base1-58", "base1-2", "base1-10", "base1-15", "base1-16"];
 
@@ -399,4 +401,123 @@ pub async fn featured(pool: &PgPool) -> AppResult<Vec<Card>> {
     let mut cards = cards_from(pool, rows.iter().map(card_row).collect()).await?;
     let mut by_id: HashMap<String, Card> = cards.drain(..).map(|card| (card.id.clone(), card)).collect();
     Ok(FEATURED_CARDS.iter().filter_map(|id| by_id.remove(*id)).collect())
+}
+
+pub async fn sets(pool: &PgPool, domain: Domain) -> AppResult<Vec<CardSetSummary>> {
+    let rows = crate::sqlx::query(
+        "SELECT s.id, s.domain, s.name, s.release_date, s.logo,
+                count(c.id) AS card_count,
+                COALESCE(s.card_count_total, s.card_count_official, count(c.id)) AS total
+         FROM card_sets s
+         LEFT JOIN cards c ON c.set_id = s.id
+         WHERE s.domain = $1
+         GROUP BY s.id, s.domain, s.name, s.release_date, s.logo, s.card_count_total, s.card_count_official
+         ORDER BY s.release_date DESC NULLS LAST, s.name",
+    )
+    .bind(domain.as_str())
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| CardSetSummary {
+            id: row.get("id"),
+            domain: row.get("domain"),
+            name: row.get("name"),
+            release_date: row.get("release_date"),
+            logo: row.get::<Option<String>, _>("logo").map(|url| {
+                if url.ends_with("/logo") {
+                    format!("{url}.webp")
+                } else {
+                    url
+                }
+            }),
+            card_count: row.get("card_count"),
+            total: row.get("total"),
+        })
+        .collect())
+}
+
+pub async fn set_listing(
+    pool: &PgPool,
+    domain: Domain,
+    set_id: &str,
+    page: u32,
+    per_page: u32,
+) -> AppResult<CardListing> {
+    let page = page.max(1);
+    let per_page = per_page.max(1);
+    let set = crate::sqlx::query("SELECT id, name, release_date FROM card_sets WHERE id = $1 AND domain = $2")
+        .bind(set_id)
+        .bind(domain.as_str())
+        .fetch_optional(pool)
+        .await?;
+    let Some(set) = set else {
+        return Ok(empty_listing(domain, page, per_page, None));
+    };
+    let total: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM cards WHERE set_id = $1")
+        .bind(set_id)
+        .fetch_one(pool)
+        .await?;
+    let rows = crate::sqlx::query(
+        "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
+         FROM cards WHERE set_id = $1
+         ORDER BY number, local_id
+         LIMIT $2 OFFSET $3",
+    )
+    .bind(set_id)
+    .bind(i64::from(per_page))
+    .bind(i64::from(page - 1) * i64::from(per_page))
+    .fetch_all(pool)
+    .await?;
+    let items = cards_from(pool, rows.iter().map(card_row).collect()).await?;
+    let total = total as u32;
+    let total_pages = total.div_ceil(per_page);
+    Ok(CardListing {
+        items,
+        page,
+        per_page,
+        total: Some(total),
+        total_pages: Some(total_pages),
+        has_previous: page > 1,
+        has_next: page < total_pages,
+        set_name: Some(set.get("name")),
+        set_release_date: set.get("release_date"),
+        query: None,
+        domain: domain.as_str().to_string(),
+    })
+}
+
+pub async fn by_name(pool: &PgPool, name: &str) -> AppResult<Vec<Card>> {
+    let rows = crate::sqlx::query(
+        "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
+         FROM cards WHERE lower(name) = lower($1)
+         ORDER BY set_release_date DESC NULLS LAST, number
+         LIMIT 12",
+    )
+    .bind(name.trim())
+    .fetch_all(pool)
+    .await?;
+    cards_from(pool, rows.iter().map(card_row).collect()).await
+}
+
+pub async fn previews_for_names(pool: &PgPool, names: &[String]) -> AppResult<HashMap<String, Card>> {
+    if names.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let lowered: Vec<String> = names.iter().map(|name| name.trim().to_lowercase()).collect();
+    let rows = crate::sqlx::query(
+        "SELECT DISTINCT ON (lower(name))
+                id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
+         FROM cards
+         WHERE lower(name) = ANY($1)
+         ORDER BY lower(name), (image IS NULL), set_release_date DESC NULLS LAST, number",
+    )
+    .bind(&lowered)
+    .fetch_all(pool)
+    .await?;
+    let cards = cards_from(pool, rows.iter().map(card_row).collect()).await?;
+    Ok(cards
+        .into_iter()
+        .map(|card| (card.name.trim().to_lowercase(), card))
+        .collect())
 }

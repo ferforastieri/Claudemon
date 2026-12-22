@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::api;
 use crate::components::layout::use_app_state;
-use crate::components::{AuthPanel, FormField, StatusBanner};
+use crate::components::{AuthPanel, Button, ButtonKind, FormField, StatusBanner};
 use crate::types::MutationResponse;
 
 #[component]
@@ -52,10 +52,10 @@ pub fn Login() -> Element {
     };
 
     rsx! {
-        document::Title { "Entrar · Claudemon" }
+        document::Title { "Entrar · Ziken" }
         AuthPanel {
             title: "Acesse sua ficha".to_string(),
-            subtitle: Some("Use o e-mail e a senha cadastrados para continuar o histórico, os times e a conversa com o Claudemon.".to_string()),
+            subtitle: Some("Use o e-mail e a senha cadastrados para continuar o histórico, os times e a conversa com o Ziken.".to_string()),
             footer: rsx! {
                 "Ainda não tem conta? "
                 Link { class: "link font-semibold", to: "/register", "Criar conta" }
@@ -93,7 +93,7 @@ pub fn Login() -> Element {
                         "Lembrar de mim"
                     }
                 }
-                button { class: "btn btn-primary w-full", r#type: "submit", disabled: processing(),
+                Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "w-full", disabled: processing(),
                     if processing() { "Entrando..." } else { "Entrar" }
                 }
             }
@@ -150,7 +150,7 @@ pub fn Register() -> Element {
     };
 
     rsx! {
-        document::Title { "Criar conta · Claudemon" }
+        document::Title { "Criar conta · Ziken" }
         AuthPanel {
             title: "Abra sua ficha".to_string(),
             subtitle: Some("A conta guarda o chat, os times e o histórico.".to_string()),
@@ -209,7 +209,7 @@ pub fn Register() -> Element {
                     Link { class: "link font-semibold", to: "/privacidade", "Política de privacidade" }
                     "."
                 }
-                button { class: "btn btn-primary w-full", r#type: "submit", disabled: processing(),
+                Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "w-full", disabled: processing(),
                     if processing() { "Criando conta..." } else { "Criar conta" }
                 }
             }

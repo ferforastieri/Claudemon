@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 452 124" width="452" height="124">
+  <title>Ziken TVCG</title>
+  <rect width="452" height="124" rx="14" fill="#ff9858"/>
+  <g transform="translate(14 14)" fill="#171619">
+    <path d="M3 11 37 20 29 4 60 19 58 8 83 27 94 46 74 41 39 70 91 61 72 85 8 92 14 68 49 39 23 39Z"/>
+    <path fill="#ff9858" d="M48 26 73 30 62 35 54 34Z"/>
+    <path fill="#ff5427" d="m44 64 30-23 12 7-20 3 8 3Z M18 78 65 72 24 82Z"/>
+  </g>
+  <g fill="#171619" transform="translate(135 21) skewX(-11)">
+    <path d="M0 0H65L60 15 28 43H57L52 58H0V44L34 15H6Z"/>
+    <path d="M69 0H88L85 12H66ZM66 17H85V58H66Z"/>
+    <path d="M94 0H113V23L135 0H158L130 28 153 58H129L113 36V58H94Z"/>
+    <path d="M161 0H218L214 14H179V22H209L205 35H179V44H215L211 58H161Z"/>
+    <path d="M224 0H242L266 31V0H284V58H266L242 27V58H224Z"/>
+    <path d="M0 72H175L170 77H0Z"/>
+    <path transform="translate(186 66)" d="M0 0H20V5H13V17H7V5H0Z M26 0H32L37 11 42 0H48L40 17H34Z M52 4 56 0H71V5H57L54 8V12L57 15H71V17H56L52 13Z M75 4 79 0H96V5H81L78 8V12L81 15H91V11H85V8H96V13L92 17H79L75 13Z"/>
+  </g>
+</svg>

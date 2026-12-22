@@ -1,109 +1,196 @@
 use dioxus::prelude::*;
 
-fn pixel_class(class: &str) -> String {
+fn icon_class(class: &str) -> String {
     if class.is_empty() {
-        String::new()
+        "os-icon".to_string()
     } else {
-        class.to_string()
+        format!("os-icon {class}")
     }
 }
 
-macro_rules! solid_icon {
-    ($name:ident, $path:expr) => {
+macro_rules! stroke_icon {
+    ($name:ident, $($path:expr),+ $(,)?) => {
         #[component]
         pub fn $name(#[props(default)] class: String) -> Element {
-            let class = pixel_class(&class);
+            let class = icon_class(&class);
             rsx! {
                 svg {
-                    view_box: "0 0 16 16",
-                    width: "16",
-                    height: "16",
+                    view_box: "0 0 24 24",
                     fill: "none",
-                    shape_rendering: "crispEdges",
+                    stroke: "currentColor",
+                    stroke_width: "1.8",
+                    stroke_linecap: "round",
+                    stroke_linejoin: "round",
                     class: "{class}",
-                    path { d: $path, fill: "currentColor" }
+                    $(
+                        path { d: $path }
+                    )+
                 }
             }
         }
     };
 }
 
-solid_icon!(MenuIcon, "M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z");
-solid_icon!(ChevronIcon, "M5 3h2v2H5zM7 5h2v2H7zM9 7h2v2H9zM7 9h2v2H7zM5 11h2v2H5z");
-solid_icon!(
-    CloseIcon,
-    "M3 2h2v2H3zM5 4h2v2H5zM7 6h2v2H7zM9 8h2v2H9zM11 10h2v2h-2zM3 12h2v2H3zM5 10h2v2H5zM9 4h2v2H9zM11 2h2v2h-2z"
-);
-solid_icon!(PlusIcon, "M7 2h2v5h5v2H9v5H7V9H2V7h5z");
-solid_icon!(
-    SearchIcon,
-    "M4 2h6v2H4zM2 4h2v6H2zM4 10h6v2H4zM10 4h2v6h-2zM11 11h2v4h-2z"
-);
-solid_icon!(
-    DexIcon,
-    "M3 1h8v2H3zM2 3h2v10H2zM12 3h2v10h-2zM3 13h8v2H3zM5 5h2v2H5zM9 5h2v2H9zM5 9h2v2H5zM9 9h2v2H9z"
-);
-solid_icon!(
+#[component]
+pub fn BrandMark(#[props(default)] class: String) -> Element {
+    rsx! { img { src: asset!("/assets/brand/ziken.svg"), alt: "", class: "{class}" } }
+}
+
+/* Menu = Poké Ball */
+#[component]
+pub fn MenuIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            circle { cx: "12", cy: "12", r: "8.5" }
+            path { d: "M3.8 12h16.4" }
+            circle { cx: "12", cy: "12", r: "3" }
+        }
+    }
+}
+
+/* Chat = speech bubble with Poké Ball seal */
+stroke_icon!(ChatIcon, "M4 5.5h16v11H9l-4 3v-3H4z", "M8 10h8M8 13h5",);
+
+/* Pokédex device with lens */
+#[component]
+pub fn DexIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            rect { x: "4", y: "3", width: "16", height: "18", rx: "3" }
+            circle { cx: "12", cy: "10", r: "3.2" }
+            path { d: "M7 17h10M8 6.5h.01" }
+        }
+    }
+}
+
+/* Cards = TCG card stack with energy star */
+stroke_icon!(
     CardsIcon,
-    "M4 2h7v2H4zM3 4h2v9H3zM11 4h2v9h-2zM4 13h7v2H4zM6 6h4v2H6zM6 9h4v2H6zM12 2h2v4h-2z"
+    "M7 4h12v16H7z",
+    "M4 7v13a2 2 0 0 0 2 2h9",
+    "M13 8l1.2 2.4 2.6.4-1.9 1.8.5 2.6L13 13.9l-2.4 1.3.5-2.6L9.2 10.8l2.6-.4z",
 );
-solid_icon!(
+
+/* Binder = card album with rings */
+#[component]
+pub fn BinderIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            rect { x: "4", y: "3", width: "16", height: "18", rx: "2.5" }
+            path { d: "M9 3v18M4 9h16M4 15h16" }
+            circle { cx: "16", cy: "6.5", r: "0.8", fill: "currentColor", stroke: "none" }
+        }
+    }
+}
+
+/* Competitive = trophy cup */
+stroke_icon!(
     ChartIcon,
-    "M2 12h2v2H2zM5 9h2v5H5zM8 6h2v8H8zM11 3h2v11h-2zM1 14h14v1H1z"
-);
-solid_icon!(
-    TeamIcon,
-    "M6 2h4v2H6zM4 4h2v2H4zM10 4h2v2h-2zM3 6h2v4H3zM11 6h2v4h-2zM4 10h2v2H4zM10 10h2v2h-2zM6 12h4v2H6zM6 6h4v4H6z"
-);
-solid_icon!(
-    AccountIcon,
-    "M6 2h4v2H6zM5 4h2v2H5zM9 4h2v2H9zM5 6h6v2H5zM5 8h2v3H5zM9 8h2v3H9zM3 11h3v3H3zM10 11h3v3h-3zM6 12h4v2H6z"
-);
-solid_icon!(
-    MailIcon,
-    "M2 3h12v2H2zM2 5h2v2H2zM12 5h2v2h-2zM4 7h2v2H4zM10 7h2v2h-2zM6 9h4v2H6zM2 9h2v4H2zM12 9h2v4h-2zM4 11h8v2H4z"
+    "M8 4h8v2h2v3a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V6h2z",
+    "M6 6H4v2a3 3 0 0 0 3 3M18 6h2v2a3 3 0 0 1-3 3",
+    "M12 13v4M8 20h8M9 17h6",
 );
 
+/* Teams = three Poké Balls */
 #[component]
-pub fn ArrowLeftIcon(#[props(default)] class: String) -> Element {
-    let class = pixel_class(&class);
+pub fn TeamIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
     rsx! {
-        svg { view_box: "0 0 16 16", width: "16", height: "16", fill: "none", shape_rendering: "crispEdges", class: "{class}",
-            path { d: "M7 2H5v2H3v2H1v4h2v2h2v2h2v-2H5v-2H3V8h2V6h2z", fill: "currentColor" }
-            path { d: "M6 7h9v2H6z", fill: "currentColor" }
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.7", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            circle { cx: "8", cy: "8", r: "3" }
+            path { d: "M5 8h6" }
+            circle { cx: "8", cy: "8", r: "1" }
+            circle { cx: "16", cy: "8", r: "3" }
+            path { d: "M13 8h6" }
+            circle { cx: "16", cy: "8", r: "1" }
+            circle { cx: "12", cy: "16", r: "3" }
+            path { d: "M9 16h6" }
+            circle { cx: "12", cy: "16", r: "1" }
         }
     }
 }
 
+/* Account = trainer card */
 #[component]
-pub fn ArrowRightIcon(#[props(default)] class: String) -> Element {
-    let class = pixel_class(&class);
+pub fn AccountIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
     rsx! {
-        svg { view_box: "0 0 16 16", width: "16", height: "16", fill: "none", shape_rendering: "crispEdges", class: "{class}",
-            path { d: "M9 2h2v2h2v2h2v4h-2v2h-2v2H9v-2h2v-2h2V8h-2V6H9z", fill: "currentColor" }
-            path { d: "M1 7h9v2H1z", fill: "currentColor" }
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            rect { x: "3", y: "5", width: "18", height: "14", rx: "2.5" }
+            circle { cx: "8.5", cy: "11", r: "2" }
+            path { d: "M6 16c.6-1.5 1.8-2.2 2.5-2.2S10.4 14.5 11 16M13 10h5M13 13h4" }
         }
     }
 }
 
-#[component]
-pub fn ChatIcon(#[props(default)] class: String) -> Element {
-    let class = pixel_class(&class);
-    rsx! {
-        svg { view_box: "0 0 16 16", width: "16", height: "16", fill: "none", shape_rendering: "crispEdges", class: "{class}",
-            path { d: "M2 2h12v2H2zM2 4h2v7H2zM12 4h2v7h-2zM2 11h4v2H2zM6 13h2v2H6zM4 11h2v2H4z", fill: "currentColor" }
-            path { d: "M5 5h2v2H5zM9 5h2v2H9zM5 8h6v2H5z", fill: "currentColor" }
-        }
-    }
-}
-
+/* News = newspaper with Poké Ball emblem */
 #[component]
 pub fn NewsIcon(#[props(default)] class: String) -> Element {
-    let class = pixel_class(&class);
+    let class = icon_class(&class);
     rsx! {
-        svg { view_box: "0 0 16 16", width: "16", height: "16", fill: "none", shape_rendering: "crispEdges", class: "{class}",
-            path { d: "M2 3h12v10H2z", fill: "none", stroke: "currentColor", stroke_width: "2" }
-            path { d: "M4 5h4v2H4zM4 8h8v1H4zM4 10h8v1H4zM10 5h2v2h-2z", fill: "currentColor" }
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            path { d: "M4 5h16v14H4zM4 9h16" }
+            circle { cx: "8", cy: "13", r: "2.2" }
+            path { d: "M8 10.8v4.4M13 12h4M13 15h4" }
+        }
+    }
+}
+
+/* Search = Poké Ball magnifier */
+#[component]
+pub fn SearchIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            circle { cx: "10.5", cy: "10.5", r: "6.5" }
+            path { d: "M6 10.5h9M16.5 16.5L21 21" }
+            circle { cx: "10.5", cy: "10.5", r: "2.2" }
+        }
+    }
+}
+
+/* AI = Technical Machine disc */
+#[component]
+pub fn TmIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            circle { cx: "12", cy: "12", r: "8" }
+            circle { cx: "12", cy: "12", r: "2.5" }
+            path { d: "M12 4v3M12 17v3M4 12h3M17 12h3" }
+        }
+    }
+}
+
+/* Card scanner = Pokédex camera */
+#[component]
+pub fn ScannerIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            path { d: "M4 8h3l1.5-2h7L17 8h3v11H4z" }
+            circle { cx: "12", cy: "13", r: "3.2" }
+        }
+    }
+}
+
+stroke_icon!(PlusIcon, "M12 5v14M5 12h14");
+stroke_icon!(SendIcon, "M12 19V5M6 11l6-6 6 6");
+stroke_icon!(ChevronIcon, "M9 5l6 7-6 7");
+stroke_icon!(CloseIcon, "M6 6l12 12M18 6L6 18");
+stroke_icon!(ArrowLeftIcon, "M19 12H5M11 6l-6 6 6 6");
+stroke_icon!(ArrowRightIcon, "M5 12h14M13 6l6 6-6 6");
+
+#[component]
+pub fn MailIcon(#[props(default)] class: String) -> Element {
+    let class = icon_class(&class);
+    rsx! {
+        svg { view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round", class: "{class}",
+            rect { x: "3", y: "5", width: "18", height: "14", rx: "2" }
+            path { d: "M4 7l8 6 8-6" }
         }
     }
 }

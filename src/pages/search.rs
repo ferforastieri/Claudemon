@@ -88,11 +88,11 @@ pub fn SearchIndex(#[props(default)] q: Option<String>) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Buscar · Claudemon" }
+            document::Title { "Buscar · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Buscar · Claudemon" }
+            document::Title { "Buscar · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: "Não foi possível concluir a busca".to_string(),
@@ -115,7 +115,7 @@ pub fn SearchIndex(#[props(default)] q: Option<String>) -> Element {
                 .collect();
 
             rsx! {
-                document::Title { "Buscar · Claudemon" }
+                document::Title { "Buscar · Ziken" }
                 PokedexPage {
                     title: "BUSCA".to_string(),
                     kicker: "ÍNDICE DO ARQUIVO · TODAS AS FONTES".to_string(),

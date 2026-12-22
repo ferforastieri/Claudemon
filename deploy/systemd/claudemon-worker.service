@@ -1,5 +1,5 @@
 [Unit]
-Description=Claudemon scheduled tasks worker
+Description=Ziken TVCG scheduled tasks worker
 After=network-online.target postgresql.service
 Wants=network-online.target
 

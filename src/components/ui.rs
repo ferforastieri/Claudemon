@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 use crate::Route;
 use crate::components::chrome::{PokedexMenuButton, PokedexPage};
+use crate::components::controls::Input;
 use crate::format::type_label;
 
 #[component]
@@ -83,7 +84,7 @@ pub fn ErrorState(
 pub fn PageSkeleton() -> Element {
     rsx! {
         div {
-            class: "mx-auto w-full max-w-[78rem] flex-1 px-4 py-8 sm:px-6 lg:px-8",
+            class: "dex-page",
             aria_busy: "true",
             aria_label: "Carregando conteúdo",
             div { class: "animate-pulse bg-paper-deep h-3 w-28" }
@@ -128,19 +129,19 @@ pub fn FormField(
     rsx! {
         label { class: "block", r#for: "{id}",
             span { class: "t-label text-[0.6rem]", {label} }
-            input {
-                id: "{id}",
-                class: "field mt-1",
-                r#type: "{input_type}",
-                name: "{name}",
-                value: "{value}",
-                placeholder: "{placeholder}",
-                autocomplete: "{autocomplete}",
+            Input {
+                id: id.clone(),
+                name,
+                input_type,
+                value,
+                placeholder,
+                autocomplete,
+                class: "mt-1",
                 required,
                 readonly,
-                aria_invalid: has_error.then_some("true"),
-                aria_describedby: if has_error { Some(error_id.clone()) } else { None },
-                oninput: move |event| oninput.call(event.value()),
+                aria_invalid: has_error,
+                aria_describedby: if has_error { error_id.clone() } else { String::new() },
+                oninput: move |value| oninput.call(value),
             }
             if let Some(hint) = hint.filter(|_| error.is_none()) {
                 span { class: "dex-field-hint mt-1 block", {hint} }
@@ -163,13 +164,15 @@ pub fn AuthPanel(
         main { class: "dex-auth-wrap",
             div { class: "dex-auth",
                 div { class: "dex-panel",
-                    div { class: "dex-spread", style: "margin-bottom: 6px",
-                        PokedexMenuButton {}
-                        span { class: "dex-meta", "FICHA DO TREINADOR · ACESSO" }
-                    }
-                    h1 { class: "dex-auth-title", style: "margin-top: 4px", {title} }
-                    if let Some(subtitle) = subtitle {
-                        p { class: "dex-auth-sub", {subtitle} }
+                    div { class: "dex-auth-intro",
+                        div { class: "dex-spread",
+                            PokedexMenuButton {}
+                            Link { to: "/", img { src: asset!("/assets/brand/ziken-tvcg.svg"), width: "176", alt: "Ziken TVCG" } }
+                        }
+                        h1 { class: "dex-auth-title", {title} }
+                        if let Some(subtitle) = subtitle {
+                            p { class: "dex-auth-sub", {subtitle} }
+                        }
                     }
                     div { class: "dex-auth-body", {children} }
                 }
@@ -198,10 +201,10 @@ pub fn LegalPage(title: String, updated_at: String, children: Element) -> Elemen
         ("/contato", "Contato"),
     ];
     let kicker = format!("LEGAL · ATUALIZADO EM {updated_at}");
-    let updated_label = format!("CLAUDEMON · ATUALIZADO EM {updated_at}");
+    let updated_label = format!("ZIKEN · ATUALIZADO EM {updated_at}");
 
     rsx! {
-        PokedexPage { title: "DOCUMENTOS".to_string(), kicker, meta: Some("CLAUDEMON".to_string()),
+        PokedexPage { title: "DOCUMENTOS".to_string(), kicker, meta: Some("ZIKEN".to_string()),
             div { class: "dex-legal-layout",
                 aside { class: "dex-legal-nav",
                     p { class: "dex-meta", "DOCUMENTO" }

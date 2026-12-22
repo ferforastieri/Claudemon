@@ -1,9 +1,10 @@
 use dioxus::prelude::*;
 
 use crate::api;
-use crate::components::icons::{ArrowLeftIcon, ChevronIcon};
-use crate::components::{ErrorState, PageSkeleton, PokedexBack, PokedexPage, PokedexPageHead, PokedexSprite};
-use crate::format::{format_competition_label, format_date, format_delta, format_month, format_number};
+use crate::components::{
+    Button, ButtonKind, ErrorState, PageSkeleton, PokedexBack, PokedexPage, PokedexPageHead, PokedexSprite, Select,
+};
+use crate::format::{format_competition_label, format_date, format_delta, format_month, format_number, title_case};
 use crate::types::{
     CompetitiveDetail, CompetitiveIndexResponse, CompetitivePeriod, CompetitiveShowData, CompetitiveUsageRow,
 };
@@ -41,91 +42,6 @@ fn unique_values(periods: &[CompetitivePeriod], pick: impl Fn(&CompetitivePeriod
 }
 
 #[component]
-fn PokenavMap(selected: Option<CompetitivePeriod>) -> Element {
-    let generation = selected
-        .as_ref()
-        .map(|period| period.generation.to_uppercase())
-        .unwrap_or_else(|| "GEN".to_string());
-    let format = selected
-        .as_ref()
-        .map(|period| format_competition_label(&period.format))
-        .unwrap_or_else(|| "FORMATO".to_string());
-    let rating = selected
-        .as_ref()
-        .map(|period| period.rating.clone())
-        .unwrap_or_else(|| "RATING".to_string());
-    let month = selected
-        .as_ref()
-        .map(|period| format_month(&period.month).to_uppercase())
-        .unwrap_or_else(|| "MÊS".to_string());
-
-    rsx! {
-        figure { class: "dex-map-panel",
-            figcaption { class: "dex-map-title", "MAPA DO RECORTE ATUAL" }
-            div { class: "dex-map",
-                svg {
-                    view_box: "0 0 320 200",
-                    shape_rendering: "crispEdges",
-                    preserve_aspect_ratio: "xMidYMid slice",
-                    class: "dex-map-art",
-                    rect { width: "320", height: "200", fill: "#7ec8f0" }
-                    path {
-                        d: "M0 40h40v-8h24V16h32v16h24v-8h48v24h24v-8h32v24h24v-8h40v32h-24v24h24v24h-32v16h-24v24h-40v-8h-40v16H80v-24H40v-24H16v-32H0z",
-                        fill: "#78c850",
-                    }
-                    path {
-                        d: "M40 48h24v8H40zM96 32h24v8H96zM168 40h24v8h-24zM224 48h24v8h-24zM72 80h24v8H72zM136 88h32v8h-32zM200 96h24v8h-24zM96 120h24v8H96zM160 136h40v8h-40zM232 144h24v8h-24zM48 152h24v8H48z",
-                        fill: "#5aa83c",
-                    }
-                    path {
-                        d: "M0 112h16v8H0zM32 120h24v8H32zM120 56h16v8h-16zM176 72h24v8h-24zM240 88h16v8h-16zM88 168h32v8H88zM184 176h40v8h-40z",
-                        fill: "#3f8f3a",
-                    }
-                    path {
-                        d: "M24 64h96v4H24zM120 64h24v4h-24zM144 64h48v4h-48zM192 64h64v4h-64zM48 104h72v4H48zM120 104h40v4h-40zM160 104h96v4h-96zM64 144h56v4H64zM120 144h72v4h-72zM192 144h72v4h-72z",
-                        fill: "#f0c020",
-                    }
-                    path {
-                        d: "M16 32h112v4H16zM128 32h96v4h-96zM224 32h80v4h-80zM32 176h80v4H32zM112 176h96v4h-96zM208 176h96v4h-96z",
-                        fill: "#e8a020",
-                    }
-                    path {
-                        d: "M48 56h8v8h-8zM112 40h8v8h-8zM184 48h8v8h-8zM232 64h8v8h-8zM80 112h8v8h-8zM152 96h8v8h-8zM208 104h8v8h-8zM104 152h8v8h-8zM176 144h8v8h-8zM248 152h8v8h-8z",
-                        fill: "#e03030",
-                    }
-                    path { d: "M56 48h24v24H56z", fill: "#f8f8f8" }
-                    path { d: "M60 52h16v16H60z", fill: "#e03030" }
-                    path { d: "M66 56h4v8h-4zM62 60h12v4H62z", fill: "#f8f8f8" }
-                    path { d: "M152 88h16v16h-16z", fill: "#f8f8f8" }
-                    path { d: "M156 92h8v8h-8z", fill: "#2060c0" }
-                    path { d: "M156 92h8v4h-8z", fill: "#f8f8f8" }
-                    path { d: "M152 80l8-8 8 8z", fill: "#ffffff" }
-                }
-                span { class: "dex-map-label dex-map-label-gen", {generation} }
-                span { class: "dex-map-label dex-map-label-format", {format} }
-                span { class: "dex-map-label dex-map-label-rating", {rating} }
-                span { class: "dex-map-label dex-map-label-month", {month} }
-                span { class: "dex-map-here", "VOCÊ ESTÁ AQUI" }
-            }
-            div { class: "dex-map-legend",
-                span {
-                    i { class: "dex-legend-dot dex-legend-city", aria_hidden: "true" }
-                    " CIDADE"
-                }
-                span {
-                    i { class: "dex-legend-dot dex-legend-route", aria_hidden: "true" }
-                    " ROTA"
-                }
-                span {
-                    i { class: "dex-legend-dot dex-legend-mark", aria_hidden: "true" }
-                    " RECORTE"
-                }
-            }
-        }
-    }
-}
-
-#[component]
 fn ContactRow(entry: CompetitiveUsageRow) -> Element {
     let delta = format_delta_arrow(entry.delta);
     let delta_class = if entry.delta.is_some_and(|value| value < 0.0) {
@@ -144,7 +60,7 @@ fn ContactRow(entry: CompetitiveUsageRow) -> Element {
                     class: "dex-nav-sprite".to_string(),
                 }
             }
-            span { class: "dex-contact-name", {entry.name.clone()} }
+            Link { class: "dex-contact-name", to: format!("/competitivo/{}", entry.id), {title_case(&entry.name)} }
             span { class: "dex-contact-usage",
                 span { class: "dex-usage-track", aria_hidden: "true",
                     span { style: "width: {width}" }
@@ -263,42 +179,53 @@ fn CompetitiveIndexView(
         div { class: "dex-content-scroll",
             div { class: "dex-nav-page",
                 PokedexPageHead {
-                    title: "POKéNAV".to_string(),
-                    kicker: "NAVEGADOR POKéMON · COMPETITIVO".to_string(),
+                    title: "Competitivo".to_string(),
+                    kicker: "Meta e times".to_string(),
                     meta: Some(meta),
                 }
 
-                nav { class: "dex-nav-tabs", aria_label: "Seções do PokéNav",
+                div { class: "os-teams-hub",
+                    div {
+                        h2 { "Times competitivos" }
+                        p { "Monte um time com EVs, golpes e itens ou veja seus times salvos. " }
+                    }
+                    div { class: "os-teams-actions",
+                        Link { to: "/times/novo", class: "dex-btn dex-btn-a", img { src: asset!("/assets/brand/great-ball.png"), alt: "", class: "os-icon-sm" } "Montar time" }
+                        Link { to: "/times", class: "dex-btn", img { src: asset!("/assets/brand/ultra-ball.png"), alt: "", class: "os-icon-sm" } "Ver meus times" }
+                    }
+                }
+
+                nav { class: "dex-nav-tabs", aria_label: "Seções do Competitivo",
                     button {
                         r#type: "button",
                         class: if active_tab == "map" { "is-active" } else { "" },
                         aria_pressed: if active_tab == "map" { "true" } else { "false" },
                         onclick: move |_| tab.set("map".to_string()),
-                        "MAPA"
+                        "Visão geral"
                     }
                     button {
                         r#type: "button",
                         class: if active_tab == "calls" { "is-active" } else { "" },
                         aria_pressed: if active_tab == "calls" { "true" } else { "false" },
                         onclick: move |_| tab.set("calls".to_string()),
-                        "CHAMADAS"
+                        "Ranking"
                     }
                     button {
                         r#type: "button",
                         class: if active_tab == "condition" { "is-active" } else { "" },
                         aria_pressed: if active_tab == "condition" { "true" } else { "false" },
                         onclick: move |_| tab.set("condition".to_string()),
-                        "CONDIÇÃO"
+                        "Top 10"
                     }
                 }
 
                 div { class: "dex-nav-layout",
-                    section { class: "dex-nav-main", aria_label: "Dados do PokéNav",
+                    section { class: "dex-nav-main", aria_label: "Dados do Competitivo",
                         if active_tab == "map" {
-                            PokenavMap { selected: selected_clone.clone() }
+
                             div { class: "dex-nav-summary",
                                 div {
-                                    p { class: "dex-nav-summary-label", "ROTA ATUAL" }
+                                    p { class: "dex-nav-summary-label", "Período selecionado" }
                                     p { class: "dex-nav-summary-value",
                                         if let Some(period) = selected_clone.clone() {
                                             {format!("{} · {}", format_competition_label(&period.format), format_month(&period.month))}
@@ -320,7 +247,7 @@ fn CompetitiveIndexView(
                                     }
                                 }
                                 div { class: "dex-nav-contacts",
-                                    p { class: "dex-nav-summary-label", "CONTATOS" }
+                                    p { class: "dex-nav-summary-label", "Mais usados" }
                                     ContactList { usage: data.usage.clone(), limit: Some(4) }
                                 }
                             }
@@ -329,9 +256,9 @@ fn CompetitiveIndexView(
                         if active_tab == "calls" {
                             div { class: "dex-calls-panel",
                                 div { class: "dex-calls-head",
-                                    p { class: "dex-nav-summary-label", "MATCH CALL · USO MENSAL" }
+                                    p { class: "dex-nav-summary-label", "Uso mensal" }
                                     p { class: "dex-nav-summary-note",
-                                        "{data.usage.len()} contatos no recorte. A barra representa o uso; a seta, a variação em pontos percentuais."
+                                        "{data.usage.len()} Pokémon no período. A barra representa o uso; a seta, a variação em pontos percentuais."
                                     }
                                 }
                                 ContactList { usage: data.usage.clone() }
@@ -341,7 +268,7 @@ fn CompetitiveIndexView(
                         if active_tab == "condition" {
                             div { class: "dex-condition-panel",
                                 div { class: "dex-calls-head",
-                                    p { class: "dex-nav-summary-label", "CONDIÇÃO · TOP 10" }
+                                    p { class: "dex-nav-summary-label", "Top 10" }
                                     p { class: "dex-nav-summary-note",
                                         "Quanto maior a barra, mais o Pokémon aparece no recorte selecionado."
                                     }
@@ -349,7 +276,7 @@ fn CompetitiveIndexView(
                                 ol { class: "dex-condition-list",
                                     for entry in data.usage.iter().take(10) {
                                         li { key: "{entry.id}",
-                                            span { class: "dex-condition-name", {entry.name.clone()} }
+                                            span { class: "dex-condition-name", {title_case(&entry.name)} }
                                             span { class: "dex-condition-track", aria_hidden: "true",
                                                 span { style: "width: {usage_width(entry.usage)}" }
                                             }
@@ -368,15 +295,15 @@ fn CompetitiveIndexView(
                         }
                     }
 
-                    aside { class: "dex-nav-side", aria_label: "Filtros do PokéNav",
+                    aside { class: "dex-nav-side", aria_label: "Filtros do Competitivo",
                         form { id: "dex-nav-form", class: "dex-nav-filters", onsubmit: submit,
-                            p { class: "dex-nav-side-title", "ROTA" }
+                            p { class: "dex-nav-side-title", "Filtros" }
                             div { class: "dex-nav-field",
                                 label { r#for: "dex-nav-generation", "GERAÇÃO" }
-                                select {
-                                    id: "dex-nav-generation",
+                                Select {
+                                    id: "dex-nav-generation".to_string(),
                                     value: "{generation}",
-                                    onchange: move |event| generation.set(event.value()),
+                                    onchange: move |value| generation.set(value),
                                     option { value: "", "TODOS" }
                                     for value in generations {
                                         option { key: "{value}", value: "{value}", {value.clone()} }
@@ -385,10 +312,10 @@ fn CompetitiveIndexView(
                             }
                             div { class: "dex-nav-field",
                                 label { r#for: "dex-nav-format", "FORMATO" }
-                                select {
-                                    id: "dex-nav-format",
+                                Select {
+                                    id: "dex-nav-format".to_string(),
                                     value: "{format}",
-                                    onchange: move |event| format.set(event.value()),
+                                    onchange: move |value| format.set(value),
                                     option { value: "", "TODOS" }
                                     for value in formats {
                                         option { key: "{value}", value: "{value}", {format_competition_label(&value)} }
@@ -397,10 +324,10 @@ fn CompetitiveIndexView(
                             }
                             div { class: "dex-nav-field",
                                 label { r#for: "dex-nav-month", "MÊS" }
-                                select {
-                                    id: "dex-nav-month",
+                                Select {
+                                    id: "dex-nav-month".to_string(),
                                     value: "{month}",
-                                    onchange: move |event| month.set(event.value()),
+                                    onchange: move |value| month.set(value),
                                     option { value: "", "TODOS" }
                                     for value in months {
                                         option { key: "{value}", value: "{value}", {format_month(&value)} }
@@ -409,10 +336,10 @@ fn CompetitiveIndexView(
                             }
                             div { class: "dex-nav-field",
                                 label { r#for: "dex-nav-rating", "PONTUAÇÃO" }
-                                select {
-                                    id: "dex-nav-rating",
+                                Select {
+                                    id: "dex-nav-rating".to_string(),
                                     value: "{rating}",
-                                    onchange: move |event| rating.set(event.value()),
+                                    onchange: move |value| rating.set(value),
                                     option { value: "", "TODOS" }
                                     for value in ratings {
                                         option { key: "{value}", value: "{value}", {value.clone()} }
@@ -421,11 +348,11 @@ fn CompetitiveIndexView(
                             }
 
                             div { class: "dex-nav-actions",
-                                button { r#type: "submit", class: "dex-nav-action",
+                                Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "dex-nav-action",
                                     span { class: "dex-button-face dex-button-a", "A" }
                                     "FILTRAR"
                                 }
-                                button { r#type: "button", class: "dex-nav-action", onclick: clear,
+                                Button { kind: ButtonKind::Secondary, class: "dex-nav-action", onclick: clear,
                                     span { class: "dex-button-face dex-button-b", "B" }
                                     "LIMPAR"
                                 }
@@ -450,12 +377,6 @@ fn CompetitiveIndexView(
                                     div { dt { "RATING" } dd { "{period.rating}" } }
                                     div { dt { "PERÍODO" } dd { {format_month(&period.month)} } }
                                 }
-                                Link {
-                                    to: format!("/competitivo/{}", period.id),
-                                    class: "dex-action-button dex-action-small",
-                                    ChevronIcon {}
-                                    "ABRIR DETALHE"
-                                }
                             }
                         }
                     }
@@ -463,21 +384,6 @@ fn CompetitiveIndexView(
 
                 p { class: "dex-nav-note",
                     "Dados públicos do Smogon, com amostra e corte em cada recorte. A barra de uso é uma leitura do ranking, não uma previsão."
-                }
-
-                div { class: "dex-nav-bottom",
-                    button { r#type: "submit", form: "dex-nav-form", class: "dex-nav-bottom-action",
-                        span { class: "dex-button-face dex-button-a", "A" }
-                        " FILTRAR"
-                    }
-                    button { r#type: "button", class: "dex-nav-bottom-action", onclick: clear,
-                        span { class: "dex-button-face dex-button-b", "B" }
-                        " LIMPAR"
-                    }
-                    span { class: "dex-nav-bottom-brand",
-                        ArrowLeftIcon {}
-                        " POKéMON NAVIGATOR"
-                    }
                 }
 
             }
@@ -518,11 +424,11 @@ pub fn CompetitiveIndex(
 
     match snapshot {
         None => rsx! {
-            document::Title { "Competitivo · Claudemon" }
+            document::Title { "Competitivo · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Competitivo · Claudemon" }
+            document::Title { "Competitivo · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: "Não foi possível carregar o competitivo".to_string(),
@@ -530,7 +436,7 @@ pub fn CompetitiveIndex(
             }
         },
         Some(Ok(response)) => rsx! {
-            document::Title { "Competitivo · Claudemon" }
+            document::Title { "Competitivo · Ziken" }
             CompetitiveIndexView { data: response.data, filters: response.filters }
         },
     }
@@ -545,11 +451,11 @@ pub fn CompetitiveShow(usage: i64) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Competitivo · Claudemon" }
+            document::Title { "Competitivo · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Competitivo · Claudemon" }
+            document::Title { "Competitivo · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: if error.is_not_found() { "Pokémon não encontrado no competitivo".to_string() } else { "Não foi possível carregar o detalhe".to_string() },
@@ -580,7 +486,7 @@ pub fn CompetitiveShow(usage: i64) -> Element {
                     title,
                     kicker: "POKéNAV · DETALHE DE USO".to_string(),
                     meta: Some(format!("#{}", data.rank)),
-                    PokedexBack { href: back.clone(), "Voltar ao PokéNav" }
+                    PokedexBack { href: back.clone(), "Voltar ao Competitivo" }
 
                     div { class: "dex-panel",
                         div { class: "dex-hero-line",
@@ -636,7 +542,7 @@ pub fn CompetitiveShow(usage: i64) -> Element {
                                     div { class: "dex-list", style: "margin-top: 7px",
                                         for entry in group.entries.iter() {
                                             div { key: "{entry.name}", class: "dex-row",
-                                                span { class: "dex-row-sub", style: "overflow-wrap: anywhere", {entry.name.clone()} }
+                                                span { class: "dex-row-sub", style: "overflow-wrap: anywhere", {title_case(&entry.name)} }
                                                 span { class: "dex-inline",
                                                     span { class: "dex-stat-track", style: "width: 86px", aria_hidden: "true",
                                                         span { class: "dex-stat-bar", style: "width: {entry.percent.clamp(0.0, 100.0):.2}%" }

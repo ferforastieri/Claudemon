@@ -6,11 +6,11 @@ use crate::components::ErrorState;
 pub fn NotFound(#[props(default)] segments: Vec<String>) -> Element {
     let _ = segments;
     rsx! {
-        document::Title { "Página não encontrada · Claudemon" }
+        document::Title { "Página não encontrada · Ziken" }
         ErrorState {
             status: Some(404),
             title: "Página não encontrada".to_string(),
-            description: Some("O endereço que você tentou abrir não existe no Claudemon.".to_string()),
+            description: Some("O endereço que você tentou abrir não existe no Ziken.".to_string()),
         }
     }
 }

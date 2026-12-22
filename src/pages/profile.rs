@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::api;
 use crate::components::layout::use_app_state;
-use crate::components::{AuthPanel, ErrorState, FormField, PageSkeleton, StatusBanner};
+use crate::components::{AuthPanel, Button, ButtonKind, ErrorState, FormField, PageSkeleton, StatusBanner};
 use crate::types::{MutationResponse, ProfileData, User};
 
 #[component]
@@ -20,15 +20,15 @@ pub fn Profile() -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Perfil · Claudemon" }
+            document::Title { "Perfil · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) if error.is_unauthorized() => rsx! {
-            document::Title { "Perfil · Claudemon" }
+            document::Title { "Perfil · Ziken" }
             ErrorState { title: "Entre para acessar o perfil".to_string(), description: Some("Faça login para gerenciar seus dados.".to_string()) }
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Perfil · Claudemon" }
+            document::Title { "Perfil · Ziken" }
             ErrorState { status: (error.status != 0).then_some(error.status), title: "Não foi possível carregar o perfil".to_string(), description: Some(error.message) }
         },
         Some(Ok(data)) => {
@@ -184,12 +184,12 @@ fn ProfileForm(user: User, on_saved: EventHandler<()>, on_deleted: EventHandler<
     let export_url = api::absolute_url("/api/account/export");
 
     rsx! {
-        document::Title { "Perfil · Claudemon" }
+        document::Title { "Perfil · Ziken" }
         AuthPanel {
             title: format!("Ficha de {}", user.name),
             subtitle: Some("Gerencie os dados de acesso e a segurança da conta.".to_string()),
             footer: rsx! {
-                button { class: "link font-semibold text-margin disabled:opacity-60", r#type: "button", onclick: logout, "Sair da conta" }
+                Button { kind: ButtonKind::Ghost, class: "link font-semibold text-margin", disabled: false, onclick: logout, "Sair da conta" }
             },
 
             StatusBanner { message: (state.flash)() }
@@ -235,7 +235,7 @@ fn ProfileForm(user: User, on_saved: EventHandler<()>, on_deleted: EventHandler<
                         required: true,
                         oninput: move |value| profile_password.set(value),
                     }
-                    button { class: "btn btn-primary w-full", r#type: "submit", disabled: profile_processing(),
+                    Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "w-full", disabled: profile_processing(),
                         if profile_processing() { "Salvando..." } else { "Salvar ficha" }
                     }
                 }
@@ -275,7 +275,7 @@ fn ProfileForm(user: User, on_saved: EventHandler<()>, on_deleted: EventHandler<
                         required: true,
                         oninput: move |value| confirmation.set(value),
                     }
-                    button { class: "btn w-full", r#type: "submit", disabled: password_processing(),
+                    Button { kind: ButtonKind::Secondary, button_type: "submit".to_string(), class: "w-full", disabled: password_processing(),
                         if password_processing() { "Salvando..." } else { "Atualizar senha" }
                     }
                 }
@@ -317,7 +317,7 @@ fn ProfileForm(user: User, on_saved: EventHandler<()>, on_deleted: EventHandler<
                             oninput: move |value| delete_confirmation.set(value),
                         }
                     }
-                    button { class: "btn btn-danger mt-3", r#type: "submit", disabled: delete_processing(),
+                    Button { kind: ButtonKind::Danger, button_type: "submit".to_string(), class: "mt-3", disabled: delete_processing(),
                         if delete_processing() { "Excluindo..." } else { "Excluir minha conta" }
                     }
                 }

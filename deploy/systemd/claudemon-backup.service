@@ -1,5 +1,5 @@
 [Unit]
-Description=Claudemon PostgreSQL backup
+Description=Ziken TVCG PostgreSQL backup
 After=network-online.target postgresql.service
 Wants=network-online.target
 

@@ -2,8 +2,8 @@ use dioxus::prelude::*;
 use serde_json::json;
 
 use crate::api;
-use crate::components::icons::{ChevronIcon, MenuIcon};
-use crate::components::layout::use_pokedex_layout;
+use crate::components::controls::{Button, ButtonKind, Input};
+use crate::components::icons::ChevronIcon;
 use crate::components::sprite::brand_pixel;
 use crate::types::{ChatMessageView, ChatResponse, ChatView, Citation};
 
@@ -13,7 +13,7 @@ const SUGGESTIONS: [&str; 3] = [
     "Como montar um time em volta do Blaziken?",
 ];
 
-const GREETING: &str = "Saudações! Sou o Claudemon, seu guia Pokémon. Consulto a Pokédex, cartas, preços e o meta competitivo, sempre com a fonte.";
+const GREETING: &str = "O que você quer saber sobre Pokémon?";
 
 #[component]
 fn MessageText(text: String) -> Element {
@@ -75,10 +75,54 @@ fn Citations(citations: Vec<Citation>) -> Element {
     }
 }
 
+fn cited_species(citations: &[Citation]) -> Option<String> {
+    citations.iter().find_map(|citation| {
+        let name = citation.url.as_deref()?.strip_prefix("/pokedex/")?;
+        (!name.is_empty() && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')).then(|| name.to_string())
+    })
+}
+
+#[component]
+fn SpeciesPanel(name: String) -> Element {
+    use crate::format::{stat_label, title_case, type_label};
+    let data = use_resource(use_reactive!(|(name)| async move {
+        api::get::<crate::types::PokemonDetail>(&format!("/api/resumo/{name}")).await
+    }));
+    let Some(Ok(mon)) = data.read().clone() else {
+        return rsx! {};
+    };
+    let types = mon
+        .types
+        .iter()
+        .map(|kind| type_label(kind))
+        .collect::<Vec<_>>()
+        .join("  /  ");
+    rsx! {
+        Link { class: "species-panel", to: format!("/pokedex/{}", mon.name),
+            div {
+                small { {format!("Pokédex nacional  /  Nº {:04}", mon.id)} }
+                h2 { {title_case(&mon.name)} }
+                b { "{types}" }
+                div { class: "species-stats",
+                    for stat in &mon.stats {
+                        div { key: "{stat.name}", class: "dex-stat-row",
+                            span { {stat_label(&stat.name)} }
+                            span { class: "dex-stat-track", span { class: "dex-stat-bar", style: "width: {stat.value.min(150) * 100 / 150}%" } }
+                            b { "{stat.value}" }
+                        }
+                    }
+                }
+            }
+            img { src: "{mon.image}", alt: "{mon.name}" }
+        }
+    }
+}
+
 #[component]
 fn AssistantRow(message: ChatMessageView, is_last: bool) -> Element {
     let citations = message.citations.clone().unwrap_or_default();
-    let portrait = brand_pixel(257);
+    let portrait = brand_pixel(255);
+    let species = cited_species(&citations);
     rsx! {
         article { class: "dex-msg dex-msg-assistant",
             span { class: "dex-portrait", aria_hidden: "true",
@@ -86,11 +130,12 @@ fn AssistantRow(message: ChatMessageView, is_last: bool) -> Element {
             }
             div { class: "dex-msg-body",
                 p { class: "dex-nameplate",
-                    span { "CLAUDEMON" }
+                    span { "Ziken" }
                     span { class: "dex-nameplate-sub", "ASSISTENTE" }
                 }
                 div { class: "dex-dialogue",
                     MessageText { text: message.content.clone() }
+                    if let Some(name) = species.filter(|_| is_last) { SpeciesPanel { name } }
                     Citations { citations }
                     if is_last {
                         p { class: "dex-dialogue-foot", "Respostas podem conter erros. Confira nas fontes." }
@@ -127,7 +172,7 @@ fn Typing() -> Element {
             }
             div {
                 p { class: "dex-typing-title",
-                    "CLAUDEMON ESTÁ CONSULTANDO"
+                    "ZIKEN ESTÁ CONSULTANDO"
                     span { class: "dex-typing-dots", aria_hidden: "true",
                         span {}
                         span {}
@@ -156,7 +201,7 @@ fn GuestInvite(notice: String) -> Element {
             }
             p { class: "dex-guest-quote", "“{notice}”" }
             p { class: "dex-guest-help",
-                "Entre ou crie uma conta para enviar ao Claudemon e guardar a resposta no histórico."
+                "Entre ou crie uma conta para enviar ao Ziken e guardar a resposta no histórico."
             }
             div { class: "dex-guest-actions",
                 Link { to: "/login", class: "dex-menu-option",
@@ -174,7 +219,7 @@ fn GuestInvite(notice: String) -> Element {
 
 #[component]
 fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
-    let portrait = brand_pixel(255);
+    let portrait = asset!("/assets/brand/255-artwork.png");
     rsx! {
         div { class: "dex-empty",
             div { class: "dex-empty-main",
@@ -183,9 +228,7 @@ fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
                         img { src: "{portrait}", alt: "", width: "96", height: "96" }
                     }
                     div { class: "dex-empty-copy",
-                        p { class: "dex-empty-speaker", "CLAUDEMON" }
-                        h2 { "Como posso ajudar?" }
-                        p { {GREETING} }
+                        h2 { {GREETING} }
                     }
                 }
 
@@ -210,50 +253,17 @@ fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
                 }
             }
 
-            figure { class: "dex-specimen",
-                figcaption { class: "dex-specimen-head", "FICHA Nº 255" }
-                img { src: "{portrait}", alt: "Torchic, o Pokémon inicial do Claudemon", width: "96", height: "96" }
-                div { class: "dex-specimen-name", "TORCHIC" }
-                div { class: "dex-specimen-meta",
-                    span { class: "dex-type dex-type-fire", "FOGO" }
-                    span { class: "dex-specimen-no", "Nº 255" }
-                }
-            }
         }
     }
 }
 
 #[component]
-fn ChatHeader(count: usize) -> Element {
-    let layout = use_pokedex_layout();
-    let expanded = layout.menu_expanded();
-    rsx! {
-        header { class: "dex-chat-head",
-            button {
-                r#type: "button",
-                class: "dex-header-menu",
-                onclick: move |_| layout.open_sidebar.call(()),
-                aria_controls: "dex-menu",
-                aria_expanded: if expanded { "true" } else { "false" },
-                aria_label: "Abrir menu",
-                MenuIcon {}
-                span { "MENU" }
-            }
-            div { class: "dex-chat-title",
-                h1 { class: "dex-title-plaque", "CLAUDEMON" }
-                p { class: "dex-chat-kicker", "ASSISTENTE POKéMON · CONVERSA" }
-            }
-            div { class: "dex-chat-meta",
-                span { class: "dex-led", aria_hidden: "true" }
-                span { "CONVERSA ATIVA" }
-                span { class: "dex-chat-count", {format!("{count:02} MSG")} }
-            }
-        }
-    }
-}
-
-#[component]
-pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
+pub fn PokedexChat(
+    chat: Option<ChatView>,
+    authenticated: bool,
+    #[props(default)] conversation_id: Option<i64>,
+) -> Element {
+    let navigator = use_navigator();
     let mut chat_state = use_signal(|| chat);
     let mut input = use_signal(String::new);
     let mut processing = use_signal(|| false);
@@ -286,24 +296,28 @@ pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
         let current_generation = generation() + 1;
         generation.set(current_generation);
         spawn(async move {
-            let result = api::post::<ChatResponse, _>("/api/chat", &json!({ "message": message })).await;
+            let result = api::post::<ChatResponse, _>(
+                "/api/chat",
+                &json!({ "message": message, "conversation_id": conversation_id }),
+            )
+            .await;
             if generation() != current_generation {
                 return;
             }
             match result {
                 Ok(response) => {
                     if let Some(updated) = response.chat {
+                        if conversation_id.is_none() {
+                            navigator.replace(crate::Route::Home {
+                                conversation: Some(updated.conversation_id),
+                            });
+                        }
                         chat_state.set(Some(updated));
-                    } else if let Ok(shown) = api::get::<ChatResponse>("/api/chat").await {
-                        chat_state.set(shown.chat);
                     }
                     input.set(String::new());
                 }
                 Err(failure) => {
                     error.set(Some(failure.message));
-                    if let Ok(shown) = api::get::<ChatResponse>("/api/chat").await {
-                        chat_state.set(shown.chat);
-                    }
                 }
             }
             if generation() == current_generation {
@@ -332,7 +346,7 @@ pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
 
     rsx! {
         div { class: "dex-chat",
-            ChatHeader { count: messages.len() }
+            h1 { class: "sr-only", "Chat com Ziken" }
 
             div { class: "dex-thread", role: "log", aria_live: "polite", aria_relevant: "additions", aria_label: "Mensagens da conversa", tabindex: "0",
                 div { class: "dex-thread-inner",
@@ -380,49 +394,37 @@ pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
             }
 
             div { class: "dex-composer",
-                if has_messages {
-                    div { class: "dex-quick-questions", aria_label: "Perguntas sugeridas",
-                        for suggestion in SUGGESTIONS {
-                            button {
-                                key: "{suggestion}",
-                                r#type: "button",
-                                onclick: move |_| choose.call(suggestion.to_string()),
-                                ChevronIcon { class: "dex-quick-cursor" }
-                                {suggestion}
-                            }
-                        }
-                    }
-                }
-
                 form { onsubmit: submit,
                     label { r#for: "dex-chat-input", class: "dex-composer-label", "MENSAGEM" }
                     div { class: if processing() { "dex-composer-box is-busy" } else { "dex-composer-box" },
-                        input {
-                            id: "dex-chat-input",
+                        img { class: "os-icon", src: asset!("/assets/brand/rotom-phone.png"), alt: "" }
+                        Input {
+                            id: "dex-chat-input".to_string(),
                             value: "{input}",
-                            placeholder: "Digite sua pergunta…",
-                            maxlength: "2000",
+                            placeholder: "Digite sua pergunta…".to_string(),
+                            maxlength: "2000".to_string(),
                             disabled: processing(),
-                            autocomplete: "off",
-                            oninput: move |event| input.set(event.value()),
+                            autocomplete: "off".to_string(),
+                            oninput: move |value| input.set(value),
                         }
                         span { class: "dex-composer-caret", aria_hidden: "true" }
                         if processing() {
-                            button {
-                                r#type: "button",
+                            Button {
+                                kind: ButtonKind::Secondary,
                                 class: "dex-submit dex-submit-cancel",
                                 onclick: cancel,
                                 span { class: "dex-button-face dex-button-b", "B" }
-                                span { "CANCELAR" }
+                                span { "Cancelar" }
                             }
                         } else {
-                            button {
-                                r#type: "submit",
+                            Button {
+                                kind: ButtonKind::Primary,
+                                button_type: "submit".to_string(),
                                 class: "dex-submit",
                                 disabled: input().trim().is_empty(),
-                                aria_label: "Enviar mensagem",
+                                aria_label: "Enviar mensagem".to_string(),
                                 span { class: "dex-button-face dex-button-a", "A" }
-                                span { "ENVIAR" }
+                                span { "Enviar" }
                             }
                         }
                     }
@@ -433,5 +435,26 @@ pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panel_requires_a_local_species_citation() {
+        let source = |url: &str| Citation {
+            url: Some(url.into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            cited_species(&[source("https://example.org/pokedex/mew"), source("/pokedex/../perfil")]),
+            None
+        );
+        assert_eq!(
+            cited_species(&[source("/cartas/base1-4"), source("/pokedex/mr-mime")]).as_deref(),
+            Some("mr-mime")
+        );
     }
 }

@@ -5,7 +5,9 @@ use serde_json::json;
 
 use crate::api;
 use crate::components::layout::use_app_state;
-use crate::components::{ErrorState, FormField, PageSkeleton, PokedexBack, PokedexPage, StatusBanner};
+use crate::components::{
+    Button, ButtonKind, ErrorState, FormField, PageSkeleton, PokedexBack, PokedexPage, StatusBanner, Textarea,
+};
 use crate::format::{format_date, plain_text};
 use crate::types::{AdminNewsIndexData, AdminNewsShowData, MutationResponse, NewsIngestionRun};
 
@@ -103,11 +105,11 @@ pub fn AdminNewsIndex() -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Moderação de notícias · Claudemon" }
+            document::Title { "Moderação de notícias · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Moderação de notícias · Claudemon" }
+            document::Title { "Moderação de notícias · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: if error.status == 403 { "Acesso restrito a administradores".to_string() } else { "Não foi possível carregar a moderação".to_string() },
@@ -117,7 +119,7 @@ pub fn AdminNewsIndex() -> Element {
         Some(Ok(data)) => {
             let status_message = (state.flash)();
             rsx! {
-                document::Title { "Moderação de notícias · Claudemon" }
+                document::Title { "Moderação de notícias · Ziken" }
                 PokedexPage {
                     title: "ADMIN · NOTÍCIAS".to_string(),
                     kicker: "INGESTÃO E MODERAÇÃO · RASCUNHOS".to_string(),
@@ -242,7 +244,7 @@ pub fn AdminNewsIndex() -> Element {
                                 error: errors().get("site_url").cloned(),
                                 oninput: move |value| site_url.set(value),
                             }
-                            button { r#type: "submit", disabled: processing(), class: "btn btn-primary self-end", "Adicionar" }
+                            Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "btn-primary self-end", disabled: processing(), "Adicionar" }
                         }
                     }
 
@@ -360,11 +362,11 @@ pub fn AdminNewsShow(article: i64) -> Element {
 
     match snapshot {
         None => rsx! {
-            document::Title { "Revisão de notícia · Claudemon" }
+            document::Title { "Revisão de notícia · Ziken" }
             PageSkeleton {}
         },
         Some(Err(error)) => rsx! {
-            document::Title { "Revisão de notícia · Claudemon" }
+            document::Title { "Revisão de notícia · Ziken" }
             ErrorState {
                 status: (error.status != 0).then_some(error.status),
                 title: if error.is_not_found() { "Notícia não encontrada".to_string() } else { "Não foi possível carregar a notícia".to_string() },
@@ -433,35 +435,35 @@ pub fn AdminNewsShow(article: i64) -> Element {
                                         h2 { class: "dex-section-title text-2xl leading-none", "Publicar" }
                                         p { class: "mt-1 text-xs text-ink-soft", "A matéria passa a aparecer no portal público." }
                                         label { r#for: "publish-note", class: "dex-meta", "Nota de revisão (opcional)" }
-                                        textarea {
-                                            id: "publish-note",
-                                            rows: "2",
-                                            class: "field mt-1 text-sm",
+                                        Textarea {
+                                            id: "publish-note".to_string(),
+                                            rows: "2".to_string(),
+                                            class: "mt-1",
                                             value: "{publish_note}",
-                                            oninput: move |event| publish_note.set(event.value()),
+                                            oninput: move |value| publish_note.set(value),
                                         }
                                         if let Some(error) = errors().get("note") {
                                             p { class: "mt-1 text-xs text-margin", role: "alert", {error.clone()} }
                                         }
-                                        button { r#type: "submit", disabled: processing(), class: "btn btn-primary mt-2 w-full", "Publicar notícia" }
+                                        Button { kind: ButtonKind::Primary, button_type: "submit".to_string(), class: "mt-2 w-full", disabled: processing(), "Publicar notícia" }
                                     }
 
                                     form { onsubmit: reject, class: "paper-sheet p-4",
                                         h2 { class: "dex-section-title text-2xl leading-none text-margin", "Rejeitar" }
                                         p { class: "mt-1 text-xs text-ink-soft", "A matéria não será publicada. Explique o motivo." }
                                         label { r#for: "reject-note", class: "dex-meta", "Motivo da rejeição" }
-                                        textarea {
-                                            id: "reject-note",
-                                            rows: "2",
+                                        Textarea {
+                                            id: "reject-note".to_string(),
+                                            rows: "2".to_string(),
                                             required: true,
-                                            class: "field mt-1 text-sm",
+                                            class: "mt-1",
                                             value: "{reject_note}",
-                                            oninput: move |event| reject_note.set(event.value()),
+                                            oninput: move |value| reject_note.set(value),
                                         }
                                         if let Some(error) = errors().get("note") {
                                             p { class: "mt-1 text-xs text-margin", role: "alert", {error.clone()} }
                                         }
-                                        button { r#type: "submit", disabled: processing(), class: "btn btn-danger mt-2 w-full", "Rejeitar notícia" }
+                                        Button { kind: ButtonKind::Danger, button_type: "submit".to_string(), class: "mt-2 w-full", disabled: processing(), "Rejeitar notícia" }
                                     }
                                 }
                             }
