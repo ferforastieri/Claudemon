@@ -29,8 +29,11 @@ Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
    com o manifesto de assets embutido;
 3. instala `target/dx/claudemon/release/web/server` como
    `/opt/claudemon/claudemon`;
-4. chama `/opt/claudemon/scripts/deploy-server.sh` com os secrets de produção
-   (o próprio script se instala em `/usr/local/sbin/claudemon-deploy`);
+4. chama `/usr/local/sbin/claudemon-deploy` com os secrets de produção
+   (o helper instalado pelo `deploy-server.sh`; é o único caminho liberado
+   no sudoers do CT 133). Se o helper ainda for o antigo, ele mesmo instala
+   o novo `deploy-server.sh` no fim da execução e o workflow o chama de novo
+   para aplicar o env/units novos na mesma rodada;
 5. valida a saúde via `POST /api/rpc` (`/api/session`) em `127.0.0.1:8000`.
 
 O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo
