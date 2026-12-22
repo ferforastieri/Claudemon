@@ -1,6 +1,6 @@
+use crate::sqlx::{PgPool, Row};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sqlx::{PgPool, Row};
 
 use crate::db::{format_timestamp, now_db};
 use crate::error::{AppError, AppResult};
@@ -208,7 +208,7 @@ pub async fn execute(pool: &PgPool, name: &str, arguments: Value) -> AppResult<T
         "published_news" => {
             let args: NewsSearch = parse(arguments)?;
             let pattern = format!("%{}%", args.query.trim());
-            let articles = sqlx::query(
+            let articles = crate::sqlx::query(
                 "SELECT a.title, a.slug, a.summary, a.published_at, a.url, s.name AS source_name
                  FROM news_articles a LEFT JOIN news_sources s ON s.id = a.source_id
                  WHERE a.status = 'published' AND ($1 = '%%' OR a.title ILIKE $1)
@@ -281,7 +281,7 @@ pub async fn execute(pool: &PgPool, name: &str, arguments: Value) -> AppResult<T
         }
         "competitive_stats" => {
             let args: CompetitiveStats = parse(arguments)?;
-            let snapshot = sqlx::query(
+            let snapshot = crate::sqlx::query(
                 "SELECT id, format, month, rating, source_url FROM competitive_snapshots
                  WHERE ($1 = '' OR format = $1) AND ($2 = '' OR rating = $2)
                  ORDER BY month DESC LIMIT 1",
@@ -292,7 +292,7 @@ pub async fn execute(pool: &PgPool, name: &str, arguments: Value) -> AppResult<T
             .await?
             .ok_or_else(|| AppError::new(404, "Nenhum snapshot competitivo disponível."))?;
             let snapshot_id: i64 = snapshot.get("id");
-            let usage = sqlx::query(
+            let usage = crate::sqlx::query(
                 "SELECT pokemon_name, usage, raw_count, rank FROM competitive_usage
                  WHERE snapshot_id = $1 AND pokemon_name = $2 LIMIT 1",
             )

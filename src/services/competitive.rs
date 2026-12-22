@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
+use crate::sqlx::{PgPool, Row};
 use chrono::NaiveDateTime;
-use sqlx::{PgPool, Row};
 
 use crate::db::format_timestamp;
 use crate::error::AppResult;
@@ -23,7 +23,7 @@ struct SnapshotRow {
 }
 
 impl SnapshotRow {
-    fn from_row(row: &sqlx::postgres::PgRow) -> Self {
+    fn from_row(row: &crate::sqlx::postgres::PgRow) -> Self {
         Self {
             id: row.get("id"),
             generation: row.get("generation"),
@@ -61,7 +61,7 @@ pub async fn index(
 ) -> AppResult<CompetitiveIndexData> {
     let periods = periods(pool).await?;
 
-    let selected = sqlx::query(
+    let selected = crate::sqlx::query(
         "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
          FROM competitive_snapshots
          WHERE ($1 = '' OR generation = $1)
@@ -90,7 +90,7 @@ pub async fn index(
         Some(previous) => usage_map(pool, previous.id).await?,
         None => HashMap::new(),
     };
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, pokemon_name, rank, usage, raw_count FROM competitive_usage
          WHERE snapshot_id = $1 ORDER BY rank",
     )
@@ -122,7 +122,7 @@ pub async fn index(
 }
 
 pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetail>> {
-    let usage = sqlx::query(
+    let usage = crate::sqlx::query(
         "SELECT id, snapshot_id, pokemon_name, rank, usage, raw_count FROM competitive_usage WHERE id = $1",
     )
     .bind(id)
@@ -132,7 +132,7 @@ pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetai
         return Ok(None);
     };
     let snapshot_id: i64 = usage.get("snapshot_id");
-    let snapshot = sqlx::query(
+    let snapshot = crate::sqlx::query(
         "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
          FROM competitive_snapshots WHERE id = $1",
     )
@@ -145,14 +145,14 @@ pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetai
     let snapshot = SnapshotRow::from_row(&snapshot);
     let previous = previous_snapshot(pool, &snapshot).await?;
     let pokemon_name: String = usage.get("pokemon_name");
-    let pokemon_id = sqlx::query("SELECT id, name FROM pokemon")
+    let pokemon_id = crate::sqlx::query("SELECT id, name FROM pokemon")
         .fetch_all(pool)
         .await?
         .into_iter()
         .find(|row| species_key(&row.get::<String, _>("name")) == species_key(&pokemon_name))
         .map(|row| row.get::<i64, _>("id"));
     let delta = match previous {
-        Some(previous) => sqlx::query_scalar::<_, f64>(
+        Some(previous) => crate::sqlx::query_scalar::<_, f64>(
             "SELECT usage FROM competitive_usage WHERE snapshot_id = $1 AND pokemon_name = $2 LIMIT 1",
         )
         .bind(previous.id)
@@ -163,7 +163,7 @@ pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetai
         None => None,
     };
 
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT kind, name, percent FROM competitive_entries
          WHERE usage_id = $1 ORDER BY kind, sort_order",
     )
@@ -206,7 +206,7 @@ pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetai
 }
 
 async fn pokemon_ids(pool: &PgPool) -> AppResult<HashMap<String, i64>> {
-    Ok(sqlx::query("SELECT id, name FROM pokemon")
+    Ok(crate::sqlx::query("SELECT id, name FROM pokemon")
         .fetch_all(pool)
         .await?
         .into_iter()
@@ -215,7 +215,7 @@ async fn pokemon_ids(pool: &PgPool) -> AppResult<HashMap<String, i64>> {
 }
 
 async fn periods(pool: &PgPool) -> AppResult<Vec<CompetitivePeriod>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
          FROM competitive_snapshots ORDER BY month DESC, format, rating",
     )
@@ -225,7 +225,7 @@ async fn periods(pool: &PgPool) -> AppResult<Vec<CompetitivePeriod>> {
 }
 
 async fn previous_snapshot(pool: &PgPool, snapshot: &SnapshotRow) -> AppResult<Option<SnapshotRow>> {
-    let row = sqlx::query(
+    let row = crate::sqlx::query(
         "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
          FROM competitive_snapshots
          WHERE format = $1 AND rating = $2 AND month < $3
@@ -241,7 +241,7 @@ async fn previous_snapshot(pool: &PgPool, snapshot: &SnapshotRow) -> AppResult<O
 
 async fn usage_map(pool: &PgPool, snapshot_id: i64) -> AppResult<HashMap<String, f64>> {
     Ok(
-        sqlx::query("SELECT pokemon_name, usage FROM competitive_usage WHERE snapshot_id = $1")
+        crate::sqlx::query("SELECT pokemon_name, usage FROM competitive_usage WHERE snapshot_id = $1")
             .bind(snapshot_id)
             .fetch_all(pool)
             .await?

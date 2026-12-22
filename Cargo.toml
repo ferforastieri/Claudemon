@@ -11,7 +11,8 @@ web = ["dioxus/web", "dep:web-sys"]
 native = ["dioxus/native"]
 server = [
     "dioxus/server",
-    "dep:sqlx",
+    "dep:sqlx-core",
+    "dep:sqlx-postgres",
     "dep:reqwest",
     "dep:bcrypt",
     "dep:feed-rs",
@@ -33,7 +34,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 urlencoding = "2"
 web-sys = { version = "0.3", features = ["Window", "Document", "Location", "Storage", "HtmlElement", "Element"], optional = true }
-sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "chrono", "json"], optional = true }
+sqlx-core = { version = "0.8", default-features = false, features = ["_rt-tokio", "chrono", "json"], optional = true }
+sqlx-postgres = { version = "0.8", default-features = false, features = ["chrono", "json"], optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 bcrypt = { version = "0.19", optional = true }
 feed-rs = { version = "3.1.0", features = ["sanitize"], optional = true }

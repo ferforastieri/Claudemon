@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::sqlx::{PgPool, Row};
 use chrono::{NaiveDateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
-use sqlx::{PgPool, Row};
 
 use crate::config::{app_key, app_url};
 use crate::db::{db, format_optional_timestamp, format_timestamp, now_db};
@@ -46,7 +46,7 @@ impl AccountRow {
     }
 }
 
-fn account_from_row(row: &sqlx::postgres::PgRow) -> AccountRow {
+fn account_from_row(row: &crate::sqlx::postgres::PgRow) -> AccountRow {
     AccountRow {
         id: row.get("id"),
         name: row.get("name"),
@@ -164,7 +164,7 @@ fn verify_password(password: &str, hash: &str) -> bool {
 async fn create_session(pool: &PgPool, user_id: i64) -> AppResult<String> {
     let token = crate::db::random_token();
     let now = now_db();
-    sqlx::query(
+    crate::sqlx::query(
         "INSERT INTO sessions (id, user_id, ip_address, user_agent, payload, last_activity)
          VALUES ($1, $2, NULL, NULL, $3, $4)",
     )
@@ -182,9 +182,9 @@ async fn user_for_token(pool: &PgPool, token: Option<&str>) -> AppResult<Option<
         return Ok(None);
     };
     let sql = format!("SELECT {USER_COLUMNS} FROM users u INNER JOIN sessions s ON s.user_id = u.id WHERE s.id = $1");
-    let row = sqlx::query(&sql).bind(token).fetch_optional(pool).await?;
+    let row = crate::sqlx::query(&sql).bind(token).fetch_optional(pool).await?;
     if row.is_some() {
-        let _ = sqlx::query("UPDATE sessions SET last_activity = $1 WHERE id = $2")
+        let _ = crate::sqlx::query("UPDATE sessions SET last_activity = $1 WHERE id = $2")
             .bind(now_db())
             .bind(token)
             .execute(pool)
@@ -332,7 +332,7 @@ async fn handle_register(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcRe
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    let duplicate: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE lower(email) = $1")
+    let duplicate: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM users WHERE lower(email) = $1")
         .bind(&email)
         .fetch_one(pool)
         .await?;
@@ -343,7 +343,7 @@ async fn handle_register(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcRe
     }
     let hash = hash_password(password)?;
     let now = now_db();
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO users (name, email, email_verified_at, password, remember_token, created_at, updated_at, is_admin)
          VALUES ($1, $2, NULL, $3, NULL, $4, $4, false) RETURNING id",
     )
@@ -403,7 +403,7 @@ async fn handle_login(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcRespo
         ));
     }
     let sql = format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1");
-    let row = sqlx::query(&sql).bind(&email).fetch_optional(pool).await?;
+    let row = crate::sqlx::query(&sql).bind(&email).fetch_optional(pool).await?;
     let user = match row {
         Some(row) if verify_password(password, &row.get::<String, _>("password")) => account_from_row(&row),
         _ => {
@@ -425,7 +425,7 @@ async fn handle_logout(pool: &PgPool, request: &RpcRequest) -> AppResult<RpcResp
         .map(str::trim)
         .filter(|token| !token.is_empty())
     {
-        sqlx::query("DELETE FROM sessions WHERE id = $1")
+        crate::sqlx::query("DELETE FROM sessions WHERE id = $1")
             .bind(token)
             .execute(pool)
             .await?;
@@ -453,7 +453,7 @@ async fn handle_forgot_password(pool: &PgPool, request: &RpcRequest) -> AppResul
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    let user = sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
+    let user = crate::sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
         .bind(&email)
         .fetch_optional(pool)
         .await?;
@@ -503,7 +503,7 @@ async fn issue_reset_token(pool: &PgPool, user: &AccountRow, key: &str, now: Nai
 }
 
 async fn cache_get(pool: &PgPool, key: &str) -> AppResult<Option<Value>> {
-    let row = sqlx::query("SELECT value, expiration FROM cache WHERE key = $1")
+    let row = crate::sqlx::query("SELECT value, expiration FROM cache WHERE key = $1")
         .bind(key)
         .fetch_optional(pool)
         .await?;
@@ -520,7 +520,7 @@ async fn cache_get(pool: &PgPool, key: &str) -> AppResult<Option<Value>> {
 }
 
 async fn cache_put(pool: &PgPool, key: &str, value: &Value, expiration: NaiveDateTime) -> AppResult<()> {
-    sqlx::query(
+    crate::sqlx::query(
         "INSERT INTO cache (key, value, expiration) VALUES ($1, $2, $3)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value, expiration = excluded.expiration",
     )
@@ -533,7 +533,7 @@ async fn cache_put(pool: &PgPool, key: &str, value: &Value, expiration: NaiveDat
 }
 
 async fn cache_forget(pool: &PgPool, key: &str) -> AppResult<bool> {
-    let result = sqlx::query("DELETE FROM cache WHERE key = $1")
+    let result = crate::sqlx::query("DELETE FROM cache WHERE key = $1")
         .bind(key)
         .execute(pool)
         .await?;
@@ -554,7 +554,7 @@ async fn reset_user(pool: &PgPool, email: &str, token: &str) -> AppResult<Option
     if email.trim().is_empty() || token.trim().is_empty() {
         return Ok(None);
     }
-    let row = sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
+    let row = crate::sqlx::query(&format!("SELECT {USER_COLUMNS} FROM users u WHERE lower(u.email) = $1"))
         .bind(email.trim().to_lowercase())
         .fetch_optional(pool)
         .await?;
@@ -627,13 +627,13 @@ async fn handle_reset_password(pool: &PgPool, request: &RpcRequest) -> AppResult
     cache_forget(pool, &key).await?;
     let hash = hash_password(password)?;
     let now = now_db();
-    sqlx::query("UPDATE users SET password = $1, remember_token = NULL, updated_at = $2 WHERE id = $3")
+    crate::sqlx::query("UPDATE users SET password = $1, remember_token = NULL, updated_at = $2 WHERE id = $3")
         .bind(&hash)
         .bind(now)
         .bind(user.id)
         .execute(pool)
         .await?;
-    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+    crate::sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(user.id)
         .execute(pool)
         .await?;
@@ -676,7 +676,7 @@ async fn handle_verify_confirm(
     }
     if user.email_verified_at.is_none() {
         let now = now_db();
-        sqlx::query("UPDATE users SET email_verified_at = $1, updated_at = $1 WHERE id = $2")
+        crate::sqlx::query("UPDATE users SET email_verified_at = $1, updated_at = $1 WHERE id = $2")
             .bind(now)
             .bind(user.id)
             .execute(pool)
@@ -727,11 +727,12 @@ async fn handle_profile_update(pool: &PgPool, request: &RpcRequest, user: Accoun
         add_error(&mut errors, "profile_current_password", "A senha atual está incorreta.");
     }
     if !email.is_empty() && is_email(&email) {
-        let duplicate: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE lower(email) = $1 AND id <> $2")
-            .bind(&email)
-            .bind(user.id)
-            .fetch_one(pool)
-            .await?;
+        let duplicate: i64 =
+            crate::sqlx::query_scalar("SELECT count(*) FROM users WHERE lower(email) = $1 AND id <> $2")
+                .bind(&email)
+                .bind(user.id)
+                .fetch_one(pool)
+                .await?;
         if duplicate > 0 {
             add_error(&mut errors, "email", "Este e-mail já está em uso.");
         }
@@ -741,13 +742,15 @@ async fn handle_profile_update(pool: &PgPool, request: &RpcRequest, user: Accoun
     }
     let now = now_db();
     if user.email != email {
-        sqlx::query("UPDATE users SET name = $1, email = $2, email_verified_at = NULL, updated_at = $3 WHERE id = $4")
-            .bind(&name)
-            .bind(&email)
-            .bind(now)
-            .bind(user.id)
-            .execute(pool)
-            .await?;
+        crate::sqlx::query(
+            "UPDATE users SET name = $1, email = $2, email_verified_at = NULL, updated_at = $3 WHERE id = $4",
+        )
+        .bind(&name)
+        .bind(&email)
+        .bind(now)
+        .bind(user.id)
+        .execute(pool)
+        .await?;
         let updated = AccountRow {
             name,
             email,
@@ -760,7 +763,7 @@ async fn handle_profile_update(pool: &PgPool, request: &RpcRequest, user: Accoun
             "status": "Perfil atualizado. Enviamos um link para confirmar o novo e-mail.",
         })))
     } else {
-        sqlx::query("UPDATE users SET name = $1, updated_at = $2 WHERE id = $3")
+        crate::sqlx::query("UPDATE users SET name = $1, updated_at = $2 WHERE id = $3")
             .bind(&name)
             .bind(now)
             .bind(user.id)
@@ -799,7 +802,7 @@ async fn handle_profile_password(pool: &PgPool, request: &RpcRequest, user: Acco
         return Err(validation(errors));
     }
     let hash = hash_password(password)?;
-    sqlx::query("UPDATE users SET password = $1, remember_token = NULL, updated_at = $2 WHERE id = $3")
+    crate::sqlx::query("UPDATE users SET password = $1, remember_token = NULL, updated_at = $2 WHERE id = $3")
         .bind(&hash)
         .bind(now_db())
         .bind(user.id)
@@ -830,7 +833,7 @@ async fn handle_account_delete(pool: &PgPool, request: &RpcRequest, user: Accoun
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    sqlx::query("DELETE FROM users WHERE id = $1")
+    crate::sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user.id)
         .execute(pool)
         .await?;
@@ -1436,7 +1439,7 @@ async fn handle_public_team(pool: &PgPool, token: &str) -> AppResult<RpcResponse
     }
 }
 
-fn article_from_row(row: &sqlx::postgres::PgRow) -> AdminArticle {
+fn article_from_row(row: &crate::sqlx::postgres::PgRow) -> AdminArticle {
     AdminArticle {
         id: row.get("id"),
         title: row.get("title"),
@@ -1452,7 +1455,7 @@ fn article_from_row(row: &sqlx::postgres::PgRow) -> AdminArticle {
 }
 
 async fn handle_admin_index(pool: &PgPool) -> AppResult<RpcResponse> {
-    let sources = sqlx::query(
+    let sources = crate::sqlx::query(
         "SELECT id, name, slug, feed_url, site_url, language, active, last_fetched_at, created_at, updated_at
          FROM news_sources ORDER BY name",
     )
@@ -1461,7 +1464,7 @@ async fn handle_admin_index(pool: &PgPool) -> AppResult<RpcResponse> {
     .into_iter()
     .map(|row| news::news_source(&row))
     .collect::<Vec<_>>();
-    let drafts = sqlx::query(
+    let drafts = crate::sqlx::query(
         "SELECT a.id, a.title, a.slug, a.url, a.status, COALESCE(s.name, 'Fonte removida') AS source_name,
          a.published_at, a.summary, a.review_note, a.reviewed_at
          FROM news_articles a LEFT JOIN news_sources s ON s.id = a.source_id
@@ -1472,7 +1475,7 @@ async fn handle_admin_index(pool: &PgPool) -> AppResult<RpcResponse> {
     .iter()
     .map(article_from_row)
     .collect();
-    let recent = sqlx::query(
+    let recent = crate::sqlx::query(
         "SELECT a.id, a.title, a.slug, a.url, a.status, COALESCE(s.name, 'Fonte removida') AS source_name,
          a.published_at, a.summary, a.review_note, a.reviewed_at
          FROM news_articles a LEFT JOIN news_sources s ON s.id = a.source_id
@@ -1484,7 +1487,7 @@ async fn handle_admin_index(pool: &PgPool) -> AppResult<RpcResponse> {
     .iter()
     .map(article_from_row)
     .collect();
-    let runs = sqlx::query(
+    let runs = crate::sqlx::query(
         "SELECT id, source_id, status, started_at, finished_at, items_found, created_count,
          skipped_count, failed_count, error
          FROM news_ingestion_runs ORDER BY started_at DESC LIMIT 30",
@@ -1514,7 +1517,7 @@ async fn handle_admin_index(pool: &PgPool) -> AppResult<RpcResponse> {
 }
 
 async fn handle_admin_show(pool: &PgPool, article_id: i64) -> AppResult<RpcResponse> {
-    let row = sqlx::query(
+    let row = crate::sqlx::query(
         "SELECT id, source_id, title, slug, url, summary, content, image_url, author, published_at,
          status, review_note, reviewed_at
          FROM news_articles WHERE id = $1",
@@ -1526,7 +1529,7 @@ async fn handle_admin_show(pool: &PgPool, article_id: i64) -> AppResult<RpcRespo
         return Err(AppError::new(404, "Notícia não encontrada."));
     };
     let source_id: i64 = row.get("source_id");
-    let source_row = sqlx::query(
+    let source_row = crate::sqlx::query(
         "SELECT id, name, slug, feed_url, site_url, language, active, last_fetched_at, created_at, updated_at
          FROM news_sources WHERE id = $1",
     )
@@ -1535,7 +1538,7 @@ async fn handle_admin_show(pool: &PgPool, article_id: i64) -> AppResult<RpcRespo
     .await?
     .ok_or_else(|| AppError::new(404, "Fonte não encontrada."))?;
     let source = news::news_source(&source_row);
-    let reviews = sqlx::query(
+    let reviews = crate::sqlx::query(
         "SELECT r.decision, r.note, COALESCE(u.name, 'Usuário #' || r.reviewer_id) AS reviewer_name, r.created_at
          FROM news_reviews r LEFT JOIN users u ON u.id = r.reviewer_id
          WHERE r.article_id = $1 ORDER BY r.created_at DESC",
@@ -1596,7 +1599,7 @@ async fn handle_admin_decision(
     if !errors.is_empty() {
         return Err(validation(errors));
     }
-    let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE id = $1")
+    let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE id = $1")
         .bind(article_id)
         .fetch_one(pool)
         .await?;
@@ -1607,7 +1610,7 @@ async fn handle_admin_decision(
     let status = if publish { "published" } else { "rejected" };
     let note_value = if note.is_empty() { None } else { Some(note.as_str()) };
     let mut tx = pool.begin().await?;
-    sqlx::query(
+    crate::sqlx::query(
         "UPDATE news_articles SET status = $1, reviewed_by = $2, reviewed_at = $3, review_note = $4, updated_at = $3
          WHERE id = $5",
     )
@@ -1618,7 +1621,7 @@ async fn handle_admin_decision(
     .bind(article_id)
     .execute(&mut *tx)
     .await?;
-    sqlx::query(
+    crate::sqlx::query(
         "INSERT INTO news_reviews (article_id, reviewer_id, decision, note, created_at)
          VALUES ($1, $2, $3, $4, $5)",
     )
@@ -1692,7 +1695,7 @@ async fn handle_admin_source_add(pool: &PgPool, request: &RpcRequest) -> AppResu
     let mut slug = base.clone();
     let mut attempt = 2;
     loop {
-        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
+        let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
             .bind(&slug)
             .fetch_one(pool)
             .await?;
@@ -1703,7 +1706,7 @@ async fn handle_admin_source_add(pool: &PgPool, request: &RpcRequest) -> AppResu
         attempt += 1;
     }
     let now = now_db();
-    sqlx::query(
+    crate::sqlx::query(
         "INSERT INTO news_sources (name, slug, feed_url, site_url, language, active, last_fetched_at, created_at, updated_at)
          VALUES ($1, $2, $3, $4, 'pt-BR', true, NULL, $5, $5)",
     )
@@ -1718,7 +1721,7 @@ async fn handle_admin_source_add(pool: &PgPool, request: &RpcRequest) -> AppResu
 }
 
 async fn handle_admin_retry(pool: &PgPool, source_id: i64) -> AppResult<RpcResponse> {
-    let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE id = $1")
+    let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE id = $1")
         .bind(source_id)
         .fetch_one(pool)
         .await?;
@@ -1938,7 +1941,7 @@ async fn account_export_inner(pool: &PgPool, token: Option<String>) -> AppResult
     let Some(user) = user_for_token(pool, token.as_deref()).await? else {
         return Err(AppError::unauthorized());
     };
-    let reviews = sqlx::query(
+    let reviews = crate::sqlx::query(
         "SELECT id, article_id, reviewer_id, decision, note, created_at
          FROM news_reviews WHERE reviewer_id = $1 ORDER BY created_at",
     )
@@ -1967,12 +1970,12 @@ async fn account_export_inner(pool: &PgPool, token: Option<String>) -> AppResult
 
 async fn sync_news_sources(pool: &PgPool, slug: Option<&str>) -> AppResult<()> {
     let rows = if let Some(slug) = slug {
-        sqlx::query("SELECT id, name FROM news_sources WHERE slug = $1")
+        crate::sqlx::query("SELECT id, name FROM news_sources WHERE slug = $1")
             .bind(slug)
             .fetch_all(pool)
             .await?
     } else {
-        sqlx::query("SELECT id, name FROM news_sources WHERE active = true ORDER BY name")
+        crate::sqlx::query("SELECT id, name FROM news_sources WHERE active = true ORDER BY name")
             .fetch_all(pool)
             .await?
     };
@@ -2113,7 +2116,7 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
                     let mut slug = base.clone();
                     let mut attempt = 2;
                     loop {
-                        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
+                        let count: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
                             .bind(&slug)
                             .fetch_one(&pool)
                             .await?;
@@ -2124,7 +2127,7 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
                         attempt += 1;
                     }
                     let now = now_db();
-                    sqlx::query(
+                    crate::sqlx::query(
                     "INSERT INTO news_sources (name, slug, feed_url, site_url, language, active, created_at, updated_at)
                      VALUES ($1, $2, $3, $4, 'pt-BR', true, $5, $5)",
                 )
@@ -2187,11 +2190,12 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
             }
             "user:admin" => {
                 let email = args.get(2).cloned().unwrap_or_default().trim().to_lowercase();
-                let result = sqlx::query("UPDATE users SET is_admin = true, updated_at = $1 WHERE lower(email) = $2")
-                    .bind(now_db())
-                    .bind(&email)
-                    .execute(&pool)
-                    .await?;
+                let result =
+                    crate::sqlx::query("UPDATE users SET is_admin = true, updated_at = $1 WHERE lower(email) = $2")
+                        .bind(now_db())
+                        .bind(&email)
+                        .execute(&pool)
+                        .await?;
                 if result.rows_affected() == 0 {
                     Err(AppError::new(404, "Usuário não encontrado."))
                 } else {
@@ -2220,7 +2224,7 @@ pub async fn run_cli(args: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::postgres::PgPoolOptions;
+    use crate::sqlx::postgres::PgPoolOptions;
 
     fn rpc_request(method: &str, path: &str, body: Value, token: Option<&str>) -> RpcRequest {
         RpcRequest {
@@ -2329,7 +2333,7 @@ mod tests {
         .expect("session");
         assert_eq!(session.body["authenticated"], json!(false));
 
-        sqlx::query("DELETE FROM users WHERE email = $1")
+        crate::sqlx::query("DELETE FROM users WHERE email = $1")
             .bind(&email)
             .execute(&pool)
             .await

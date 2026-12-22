@@ -61,8 +61,8 @@ impl AppError {
     }
 }
 
-impl From<sqlx::Error> for AppError {
-    fn from(error: sqlx::Error) -> Self {
+impl From<crate::sqlx::Error> for AppError {
+    fn from(error: crate::sqlx::Error) -> Self {
         Self::internal(error)
     }
 }

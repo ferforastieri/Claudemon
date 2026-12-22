@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 
+use crate::sqlx::{PgPool, Row};
 use chrono::{NaiveDate, NaiveDateTime};
-use sqlx::{PgPool, Row};
 
 use crate::db::format_timestamp;
 use crate::error::AppResult;
 use crate::types::{ArticleDetail, ArticleSummary, NewsListing, NewsSource};
 
 pub async fn sources(pool: &PgPool) -> AppResult<Vec<NewsSource>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, name, slug, feed_url, site_url, language, active, last_fetched_at, created_at, updated_at
          FROM news_sources WHERE active = true ORDER BY name",
     )
@@ -17,7 +17,7 @@ pub async fn sources(pool: &PgPool) -> AppResult<Vec<NewsSource>> {
     Ok(rows.iter().map(news_source).collect())
 }
 
-pub fn news_source(row: &sqlx::postgres::PgRow) -> NewsSource {
+pub fn news_source(row: &crate::sqlx::postgres::PgRow) -> NewsSource {
     NewsSource {
         id: row.get("id"),
         name: row.get("name"),
@@ -46,7 +46,7 @@ pub async fn listing(
     let per_page = per_page.max(1);
     let mut source_id: Option<i64> = None;
     if !source.trim().is_empty() {
-        let found: Option<i64> = sqlx::query_scalar("SELECT id FROM news_sources WHERE slug = $1")
+        let found: Option<i64> = crate::sqlx::query_scalar("SELECT id FROM news_sources WHERE slug = $1")
             .bind(source.trim())
             .fetch_optional(pool)
             .await?;
@@ -58,7 +58,7 @@ pub async fn listing(
     let from_ts = parse_start(from);
     let to_ts = parse_end(to);
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = crate::sqlx::query_scalar(
         "SELECT count(*) FROM news_articles
          WHERE status = 'published'
            AND ($1::bigint IS NULL OR source_id = $1)
@@ -71,7 +71,7 @@ pub async fn listing(
     .fetch_one(pool)
     .await?;
 
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, source_id, title, slug, summary, image_url, published_at
          FROM news_articles
          WHERE status = 'published'
@@ -122,7 +122,7 @@ pub async fn listing(
 }
 
 pub async fn detail(pool: &PgPool, slug: &str) -> AppResult<Option<ArticleDetail>> {
-    let row = sqlx::query(
+    let row = crate::sqlx::query(
         "SELECT id, source_id, title, slug, url, summary, content, image_url, author, published_at
          FROM news_articles WHERE slug = $1 AND status = 'published' LIMIT 1",
     )
@@ -133,7 +133,7 @@ pub async fn detail(pool: &PgPool, slug: &str) -> AppResult<Option<ArticleDetail
         return Ok(None);
     };
     let source_id: i64 = row.get("source_id");
-    let source = sqlx::query(
+    let source = crate::sqlx::query(
         "SELECT id, name, slug, feed_url, site_url, language, active, last_fetched_at, created_at, updated_at
          FROM news_sources WHERE id = $1",
     )
@@ -146,7 +146,7 @@ pub async fn detail(pool: &PgPool, slug: &str) -> AppResult<Option<ArticleDetail
     let source_url: Option<String> = source.get("site_url");
     let feed_url: String = source.get("feed_url");
     let article_id: i64 = row.get("id");
-    let related_rows = sqlx::query(
+    let related_rows = crate::sqlx::query(
         "SELECT id, source_id, title, slug, summary, image_url, published_at
          FROM news_articles
          WHERE status = 'published' AND source_id = $1 AND id <> $2
@@ -179,7 +179,7 @@ pub async fn detail(pool: &PgPool, slug: &str) -> AppResult<Option<ArticleDetail
     }))
 }
 
-fn summary_from_row(row: sqlx::postgres::PgRow, names: &HashMap<i64, (String, String)>) -> ArticleSummary {
+fn summary_from_row(row: crate::sqlx::postgres::PgRow, names: &HashMap<i64, (String, String)>) -> ArticleSummary {
     let source_id: i64 = row.get("source_id");
     let (source_name, source_slug) = names
         .get(&source_id)
@@ -198,7 +198,7 @@ fn summary_from_row(row: sqlx::postgres::PgRow, names: &HashMap<i64, (String, St
 }
 
 async fn source_names(pool: &PgPool) -> AppResult<HashMap<i64, (String, String)>> {
-    Ok(sqlx::query("SELECT id, name, slug FROM news_sources")
+    Ok(crate::sqlx::query("SELECT id, name, slug FROM news_sources")
         .fetch_all(pool)
         .await?
         .into_iter()

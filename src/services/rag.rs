@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
+use crate::sqlx::types::Json;
+use crate::sqlx::{PgPool, Row};
 use chrono::NaiveDateTime;
 use sha2::{Digest, Sha256};
-use sqlx::types::Json;
-use sqlx::{PgPool, Row};
 
 use crate::db::now_db;
 use crate::error::AppResult;
@@ -63,7 +63,7 @@ impl IndexCounts {
 }
 
 pub async fn index_published_news(pool: &PgPool) -> AppResult<IndexSummary> {
-    let articles = sqlx::query(
+    let articles = crate::sqlx::query(
         "SELECT id, title, url, content, summary FROM news_articles
          WHERE status = 'published' ORDER BY published_at DESC LIMIT $1",
     )
@@ -85,11 +85,12 @@ pub async fn index_published_news(pool: &PgPool) -> AppResult<IndexSummary> {
             continue;
         }
         let hash = checksum(&format!("{title}\n{content}"));
-        let existing =
-            sqlx::query("SELECT id, content_hash, indexed_at FROM documents WHERE kind = 'news' AND source_id = $1")
-                .bind(id.to_string())
-                .fetch_optional(pool)
-                .await?;
+        let existing = crate::sqlx::query(
+            "SELECT id, content_hash, indexed_at FROM documents WHERE kind = 'news' AND source_id = $1",
+        )
+        .bind(id.to_string())
+        .fetch_optional(pool)
+        .await?;
         if let Some(row) = &existing {
             let stored_hash: String = row.get("content_hash");
             let indexed_at: Option<NaiveDateTime> = row.get("indexed_at");
@@ -117,7 +118,7 @@ pub async fn index_published_news(pool: &PgPool) -> AppResult<IndexSummary> {
         let document_id: i64 = match existing {
             Some(row) => {
                 let document_id: i64 = row.get("id");
-                sqlx::query(
+                crate::sqlx::query(
                     "UPDATE documents SET title = $1, url = $2, language = 'pt-BR', published = true,
                      content_hash = $3, indexed_at = $4, updated_at = $4 WHERE id = $5",
                 )
@@ -131,7 +132,7 @@ pub async fn index_published_news(pool: &PgPool) -> AppResult<IndexSummary> {
                 document_id
             }
             None => {
-                sqlx::query_scalar(
+                crate::sqlx::query_scalar(
                     "INSERT INTO documents (kind, source_id, title, url, language, published, content_hash,
                  indexed_at, created_at, updated_at)
                  VALUES ('news', $1, $2, $3, 'pt-BR', true, $4, $5, $5, $5) RETURNING id",
@@ -145,12 +146,12 @@ pub async fn index_published_news(pool: &PgPool) -> AppResult<IndexSummary> {
                 .await?
             }
         };
-        sqlx::query("DELETE FROM document_chunks WHERE document_id = $1")
+        crate::sqlx::query("DELETE FROM document_chunks WHERE document_id = $1")
             .bind(document_id)
             .execute(&mut *tx)
             .await?;
         for (index, (chunk, vector)) in chunks.iter().zip(vectors.iter()).enumerate() {
-            sqlx::query(
+            crate::sqlx::query(
                 "INSERT INTO document_chunks (document_id, chunk_index, content, embedding, checksum, created_at)
                  VALUES ($1, $2, $3, $4::vector, $5, $6)",
             )
@@ -207,12 +208,13 @@ async fn index_documents(pool: &PgPool, documents: Vec<IndexDoc>) -> AppResult<I
                 continue;
             }
             let hash = checksum(&format!("{}\n{}", document.title, document.content));
-            let existing =
-                sqlx::query("SELECT id, content_hash, indexed_at FROM documents WHERE kind = $1 AND source_id = $2")
-                    .bind(document.kind)
-                    .bind(&document.source_id)
-                    .fetch_optional(pool)
-                    .await?;
+            let existing = crate::sqlx::query(
+                "SELECT id, content_hash, indexed_at FROM documents WHERE kind = $1 AND source_id = $2",
+            )
+            .bind(document.kind)
+            .bind(&document.source_id)
+            .fetch_optional(pool)
+            .await?;
             if let Some(row) = &existing {
                 let stored_hash: String = row.get("content_hash");
                 let indexed_at: Option<NaiveDateTime> = row.get("indexed_at");
@@ -260,7 +262,7 @@ async fn index_documents(pool: &PgPool, documents: Vec<IndexDoc>) -> AppResult<I
             let document_id: i64 = match existing {
                 Some(row) => {
                     let document_id: i64 = row.get("id");
-                    sqlx::query(
+                    crate::sqlx::query(
                         "UPDATE documents SET title = $1, url = $2, language = 'pt-BR', published = true,
                          content_hash = $3, indexed_at = $4, updated_at = $4 WHERE id = $5",
                     )
@@ -274,7 +276,7 @@ async fn index_documents(pool: &PgPool, documents: Vec<IndexDoc>) -> AppResult<I
                     document_id
                 }
                 None => {
-                    sqlx::query_scalar(
+                    crate::sqlx::query_scalar(
                         "INSERT INTO documents (kind, source_id, title, url, language, published, content_hash,
                      indexed_at, created_at, updated_at)
                      VALUES ($1, $2, $3, $4, 'pt-BR', true, $5, $6, $6, $6) RETURNING id",
@@ -289,12 +291,12 @@ async fn index_documents(pool: &PgPool, documents: Vec<IndexDoc>) -> AppResult<I
                     .await?
                 }
             };
-            sqlx::query("DELETE FROM document_chunks WHERE document_id = $1")
+            crate::sqlx::query("DELETE FROM document_chunks WHERE document_id = $1")
                 .bind(document_id)
                 .execute(&mut *tx)
                 .await?;
             for (index, (chunk, vector)) in chunks.iter().zip(document_vectors.iter()).enumerate() {
-                sqlx::query(
+                crate::sqlx::query(
                     "INSERT INTO document_chunks (document_id, chunk_index, content, embedding, checksum, created_at)
                      VALUES ($1, $2, $3, $4::vector, $5, $6)",
                 )
@@ -328,10 +330,10 @@ impl Clone for IndexDoc {
 }
 
 async fn pokemon_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
-    let pokemon = sqlx::query("SELECT id, name, height_m, weight_kg FROM pokemon ORDER BY id")
+    let pokemon = crate::sqlx::query("SELECT id, name, height_m, weight_kg FROM pokemon ORDER BY id")
         .fetch_all(pool)
         .await?;
-    let species_rows = sqlx::query("SELECT pokemon_id, genus, flavor_text FROM pokemon_species")
+    let species_rows = crate::sqlx::query("SELECT pokemon_id, genus, flavor_text FROM pokemon_species")
         .fetch_all(pool)
         .await?;
     let species: HashMap<i64, (Option<String>, Option<String>)> = species_rows
@@ -344,7 +346,7 @@ async fn pokemon_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
     )
     .await?;
     let ability_map = {
-        let rows = sqlx::query(
+        let rows = crate::sqlx::query(
             "SELECT pa.pokemon_id, a.name, pa.is_hidden FROM pokemon_abilities pa
              JOIN abilities a ON a.id = pa.ability_id ORDER BY pa.pokemon_id, pa.slot",
         )
@@ -410,17 +412,18 @@ async fn pokemon_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
 
 async fn grouped_names(pool: &PgPool, sql: &str) -> AppResult<HashMap<i64, Vec<String>>> {
     let mut map: HashMap<i64, Vec<String>> = HashMap::new();
-    for row in sqlx::query(sql).fetch_all(pool).await? {
+    for row in crate::sqlx::query(sql).fetch_all(pool).await? {
         map.entry(row.get("pokemon_id")).or_default().push(row.get("name"));
     }
     Ok(map)
 }
 
 async fn card_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
-    let cards = sqlx::query("SELECT id, name, set_name, domain, rarity, category, types, hp FROM cards ORDER BY name")
-        .fetch_all(pool)
-        .await?;
-    let price_rows = sqlx::query("SELECT card_id, currency, amount FROM card_prices")
+    let cards =
+        crate::sqlx::query("SELECT id, name, set_name, domain, rarity, category, types, hp FROM cards ORDER BY name")
+            .fetch_all(pool)
+            .await?;
+    let price_rows = crate::sqlx::query("SELECT card_id, currency, amount FROM card_prices")
         .fetch_all(pool)
         .await?;
     let mut latest: HashMap<(String, String), f64> = HashMap::new();
@@ -474,7 +477,7 @@ async fn card_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
 
 async fn competitive_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
     let snapshots: HashMap<i64, (String, String, String, String, i64)> =
-        sqlx::query("SELECT id, format, generation, month, rating, battles FROM competitive_snapshots")
+        crate::sqlx::query("SELECT id, format, generation, month, rating, battles FROM competitive_snapshots")
             .fetch_all(pool)
             .await?
             .into_iter()
@@ -491,12 +494,14 @@ async fn competitive_documents(pool: &PgPool) -> AppResult<Vec<IndexDoc>> {
                 )
             })
             .collect();
-    let usage = sqlx::query("SELECT id, snapshot_id, pokemon_name, rank, usage FROM competitive_usage ORDER BY rank")
-        .fetch_all(pool)
-        .await?;
-    let entry_rows = sqlx::query("SELECT usage_id, kind, name, percent FROM competitive_entries ORDER BY sort_order")
-        .fetch_all(pool)
-        .await?;
+    let usage =
+        crate::sqlx::query("SELECT id, snapshot_id, pokemon_name, rank, usage FROM competitive_usage ORDER BY rank")
+            .fetch_all(pool)
+            .await?;
+    let entry_rows =
+        crate::sqlx::query("SELECT usage_id, kind, name, percent FROM competitive_entries ORDER BY sort_order")
+            .fetch_all(pool)
+            .await?;
     let mut entries_by_usage: HashMap<i64, BTreeMap<String, Vec<String>>> = HashMap::new();
     for row in entry_rows {
         entries_by_usage
@@ -557,7 +562,7 @@ pub async fn search(
         .ok_or_else(|| crate::error::AppError::new(502, "Embedding da busca ausente."))?;
     let kind = kind.trim();
     let language = language.trim();
-    let documents = sqlx::query(
+    let documents = crate::sqlx::query(
         "SELECT id, title, url FROM documents
          WHERE published = true AND ($1 = '' OR kind = $1) AND ($2 = '' OR language = $2)",
     )
@@ -574,7 +579,7 @@ pub async fn search(
         .map(|row| (row.get("id"), (row.get("title"), row.get("url"))))
         .collect();
     let vec_text = vector_text(&vector);
-    let vector_rows = sqlx::query(
+    let vector_rows = crate::sqlx::query(
         "WITH q AS (SELECT $2::vector AS v)
          SELECT c.id, c.document_id, c.chunk_index, c.content,
                 (c.embedding <=> (SELECT v FROM q)) AS distance
@@ -589,7 +594,7 @@ pub async fn search(
     .bind(limit)
     .fetch_all(pool)
     .await?;
-    let text_rows = sqlx::query(
+    let text_rows = crate::sqlx::query(
         "SELECT id, document_id, chunk_index, content FROM document_chunks
          WHERE document_id = ANY($1) AND content ILIKE '%' || $2 || '%' LIMIT $3",
     )

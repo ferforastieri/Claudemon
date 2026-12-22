@@ -1,8 +1,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use crate::sqlx::types::Json;
+use crate::sqlx::{PgPool, Row};
 use chrono::Utc;
-use sqlx::types::Json;
-use sqlx::{PgPool, Row};
 
 use crate::db::now_db;
 use crate::error::AppResult;
@@ -41,7 +41,7 @@ struct CardOutcome {
 }
 
 pub async fn run(pool: &PgPool, domain: Domain) -> AppResult<SyncSummary> {
-    let run_id: i64 = sqlx::query_scalar(
+    let run_id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO card_sync_runs (domain, status, started_at, sets_created, sets_updated, cards_created,
          cards_updated, cards_skipped, snapshots_created, failed_count)
          VALUES ($1, 'running', $2, 0, 0, 0, 0, 0, 0, 0) RETURNING id",
@@ -52,7 +52,7 @@ pub async fn run(pool: &PgPool, domain: Domain) -> AppResult<SyncSummary> {
     .await?;
     match sync_domain(pool, domain).await {
         Ok(summary) => {
-            sqlx::query(
+            crate::sqlx::query(
                 "UPDATE card_sync_runs SET status = $1, finished_at = $2, sets_created = $3,
                  sets_updated = $4, cards_created = $5, cards_updated = $6, cards_skipped = $7,
                  snapshots_created = $8, failed_count = $9 WHERE id = $10",
@@ -72,12 +72,14 @@ pub async fn run(pool: &PgPool, domain: Domain) -> AppResult<SyncSummary> {
             Ok(summary)
         }
         Err(error) => {
-            sqlx::query("UPDATE card_sync_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3")
-                .bind(now_db())
-                .bind(&error.message)
-                .bind(run_id)
-                .execute(pool)
-                .await?;
+            crate::sqlx::query(
+                "UPDATE card_sync_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3",
+            )
+            .bind(now_db())
+            .bind(&error.message)
+            .bind(run_id)
+            .execute(pool)
+            .await?;
             Err(error)
         }
     }
@@ -145,7 +147,7 @@ async fn sync_domain(pool: &PgPool, domain: Domain) -> AppResult<SyncSummary> {
 
 async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResult<SetOutcome> {
     let hash = set_hash(domain, set);
-    let existing = sqlx::query("SELECT content_hash FROM card_sets WHERE id = $1")
+    let existing = crate::sqlx::query("SELECT content_hash FROM card_sets WHERE id = $1")
         .bind(&set.id)
         .fetch_optional(pool)
         .await?;
@@ -156,7 +158,7 @@ async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResul
             if existing_hash == hash {
                 return Ok(SetOutcome::Skipped);
             }
-            sqlx::query(
+            crate::sqlx::query(
                 "UPDATE card_sets SET domain = $1, name = $2, series_id = $3, release_date = $4, logo = $5,
                  card_count_official = $6, card_count_total = $7, source = $8, source_updated_at = $9,
                  content_hash = $10, updated_at = $9 WHERE id = $11",
@@ -177,7 +179,7 @@ async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResul
             Ok(SetOutcome::Updated)
         }
         None => {
-            sqlx::query(
+            crate::sqlx::query(
                 "INSERT INTO card_sets (id, domain, name, series_id, release_date, logo, card_count_official,
                  card_count_total, source, source_updated_at, content_hash, created_at, updated_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $10, $10)",
@@ -207,7 +209,7 @@ async fn persist_card(
     set_release_date: &Option<String>,
 ) -> AppResult<CardOutcome> {
     let hash = card_hash(card, set_release_date);
-    let existing = sqlx::query("SELECT content_hash FROM cards WHERE id = $1")
+    let existing = crate::sqlx::query("SELECT content_hash FROM cards WHERE id = $1")
         .bind(&card.id)
         .fetch_optional(pool)
         .await?;
@@ -224,7 +226,7 @@ async fn persist_card(
             if existing_hash == hash {
                 skipped = true;
             } else {
-                sqlx::query(
+                crate::sqlx::query(
                     "UPDATE cards SET set_id = $1, set_name = $2, set_release_date = $3, domain = $4,
                      local_id = $5, number = $6, name = $7, image = $8, rarity = $9, category = $10,
                      hp = $11, types = $12, source = $13, source_updated_at = $14, content_hash = $15,
@@ -252,7 +254,7 @@ async fn persist_card(
             }
         }
         None => {
-            sqlx::query(
+            crate::sqlx::query(
                 "INSERT INTO cards (id, set_id, set_name, set_release_date, domain, local_id, number, name,
                  image, rarity, category, hp, types, source, source_updated_at, content_hash, created_at, updated_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $15, $15)",
@@ -279,21 +281,21 @@ async fn persist_card(
         }
     }
 
-    sqlx::query("UPDATE card_variants SET active = false WHERE card_id = $1")
+    crate::sqlx::query("UPDATE card_variants SET active = false WHERE card_id = $1")
         .bind(&card.id)
         .execute(&mut *tx)
         .await?;
     let mut snapshots = 0;
     for variant in &card.variants {
         let existing_id: Option<i64> =
-            sqlx::query_scalar("SELECT id FROM card_variants WHERE card_id = $1 AND variant_key = $2 LIMIT 1")
+            crate::sqlx::query_scalar("SELECT id FROM card_variants WHERE card_id = $1 AND variant_key = $2 LIMIT 1")
                 .bind(&card.id)
                 .bind(&variant.key)
                 .fetch_optional(&mut *tx)
                 .await?;
         let variant_id = match existing_id {
             Some(id) => {
-                sqlx::query(
+                crate::sqlx::query(
                     "UPDATE card_variants SET source_variant_id = $1, kind = $2, subtype = $3, size = $4,
                      stamp = $5, active = true WHERE id = $6",
                 )
@@ -307,7 +309,7 @@ async fn persist_card(
                 .await?;
                 id
             }
-            None => sqlx::query_scalar(
+            None => crate::sqlx::query_scalar(
                 "INSERT INTO card_variants (card_id, variant_key, source_variant_id, kind, subtype, size, stamp, active)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING id",
             )
@@ -323,7 +325,7 @@ async fn persist_card(
         };
         for quote in &variant.prices {
             let observed_on = observed_on(quote.updated.as_deref());
-            let existing_price = sqlx::query(
+            let existing_price = crate::sqlx::query(
                 "SELECT id, amount, source_updated FROM card_prices
                  WHERE variant_id = $1 AND source = $2 AND currency = $3 AND observed_on = $4 LIMIT 1",
             )
@@ -339,7 +341,7 @@ async fn persist_card(
                     let source_updated: Option<String> = row.get("source_updated");
                     if amount != quote.amount || source_updated != quote.updated {
                         let id: i64 = row.get("id");
-                        sqlx::query("UPDATE card_prices SET amount = $1, source_updated = $2 WHERE id = $3")
+                        crate::sqlx::query("UPDATE card_prices SET amount = $1, source_updated = $2 WHERE id = $3")
                             .bind(quote.amount)
                             .bind(&quote.updated)
                             .bind(id)
@@ -348,7 +350,7 @@ async fn persist_card(
                     }
                 }
                 None => {
-                    sqlx::query(
+                    crate::sqlx::query(
                         "INSERT INTO card_prices (card_id, variant_id, source, currency, amount, observed_on, source_updated)
                          VALUES ($1, $2, $3, $4, $5, $6, $7)",
                     )

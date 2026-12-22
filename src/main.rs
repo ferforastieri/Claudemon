@@ -22,6 +22,8 @@ pub mod rpc;
 pub mod server;
 #[cfg(feature = "server")]
 pub mod services;
+#[cfg(feature = "server")]
+pub mod sqlx;
 pub mod types;
 
 #[derive(Clone, Copy, PartialEq)]

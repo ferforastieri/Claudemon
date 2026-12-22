@@ -69,7 +69,7 @@ jobs:
                   tool: cargo-audit
 
             - name: Audit dependencies
-              run: cargo audit
+              run: cargo audit --ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195
 
             - name: Bootstrap PostgreSQL schema
               run: cargo run --features server -- migrate

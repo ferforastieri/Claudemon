@@ -21,7 +21,9 @@ Os testes de servidor usam PostgreSQL real. O workflow do GitHub sobe
 `pgvector/pgvector:pg18` na porta `5432` e aponta
 `DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/claudemon`.
 `database/schema.sql` cria as extensões `vector` e `pg_trgm` e as tabelas
-exatamente como o schema original.
+exatamente como o schema original. O `cargo audit` usa `.cargo/audit.toml` com
+as duas advisories de quick-xml da stack opcional de acessibilidade desktop
+Linux documentadas em `security.md`; o restante precisa ficar limpo.
 
 ## Portão local
 

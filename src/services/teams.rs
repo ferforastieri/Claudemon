@@ -1,8 +1,8 @@
 use std::collections::{BTreeSet, HashMap};
 
+use crate::sqlx::types::Json;
+use crate::sqlx::{PgPool, Row};
 use chrono::NaiveDateTime;
-use sqlx::types::Json;
-use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::db::{format_timestamp, now_db};
@@ -39,7 +39,7 @@ pub fn new_public_token() -> String {
 }
 
 pub async fn list(pool: &PgPool, user_id: i64) -> AppResult<Vec<TeamSummary>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT t.id, t.name, t.format, t.public_token, t.updated_at,
                 (SELECT count(*) FROM team_pokemon p WHERE p.team_id = t.id) AS slot_count
          FROM teams t WHERE t.user_id = $1 ORDER BY t.updated_at DESC",
@@ -74,7 +74,7 @@ pub async fn view(pool: &PgPool, team: &TeamView) -> AppResult<TeamView> {
 }
 
 pub async fn view_by_id(pool: &PgPool, team_id: i64) -> AppResult<Option<TeamView>> {
-    let row = sqlx::query("SELECT id, name, format, public_token, user_id FROM teams WHERE id = $1")
+    let row = crate::sqlx::query("SELECT id, name, format, public_token, user_id FROM teams WHERE id = $1")
         .bind(team_id)
         .fetch_optional(pool)
         .await?;
@@ -92,7 +92,7 @@ pub async fn view_by_id(pool: &PgPool, team_id: i64) -> AppResult<Option<TeamVie
 }
 
 pub async fn view_for_request(pool: &PgPool, team_id: i64) -> AppResult<Option<(TeamView, i64)>> {
-    let row = sqlx::query("SELECT id, name, format, public_token, user_id FROM teams WHERE id = $1")
+    let row = crate::sqlx::query("SELECT id, name, format, public_token, user_id FROM teams WHERE id = $1")
         .bind(team_id)
         .fetch_optional(pool)
         .await?;
@@ -114,7 +114,7 @@ pub async fn view_for_request(pool: &PgPool, team_id: i64) -> AppResult<Option<(
 }
 
 pub async fn public_view(pool: &PgPool, token: &str) -> AppResult<Option<PublicTeam>> {
-    let row = sqlx::query("SELECT id, name, format FROM teams WHERE public_token = $1")
+    let row = crate::sqlx::query("SELECT id, name, format FROM teams WHERE public_token = $1")
         .bind(token)
         .fetch_optional(pool)
         .await?;
@@ -130,10 +130,11 @@ pub async fn public_view(pool: &PgPool, token: &str) -> AppResult<Option<PublicT
 }
 
 pub async fn options(pool: &PgPool) -> AppResult<TeamOptions> {
-    let formats = sqlx::query_scalar::<_, String>("SELECT DISTINCT format FROM competitive_snapshots ORDER BY format")
-        .fetch_all(pool)
-        .await?;
-    let pokemon = sqlx::query("SELECT id, name FROM pokemon ORDER BY name")
+    let formats =
+        crate::sqlx::query_scalar::<_, String>("SELECT DISTINCT format FROM competitive_snapshots ORDER BY format")
+            .fetch_all(pool)
+            .await?;
+    let pokemon = crate::sqlx::query("SELECT id, name FROM pokemon ORDER BY name")
         .fetch_all(pool)
         .await?
         .into_iter()
@@ -164,7 +165,7 @@ pub async fn options(pool: &PgPool) -> AppResult<TeamOptions> {
 }
 
 pub async fn banned(pool: &PgPool, format: &str) -> AppResult<Vec<BanRow>> {
-    let rows = sqlx::query("SELECT kind, name FROM team_format_bans WHERE format = $1")
+    let rows = crate::sqlx::query("SELECT kind, name FROM team_format_bans WHERE format = $1")
         .bind(format)
         .fetch_all(pool)
         .await?;
@@ -178,7 +179,7 @@ pub async fn banned(pool: &PgPool, format: &str) -> AppResult<Vec<BanRow>> {
 }
 
 pub async fn format_exists(pool: &PgPool, format: &str) -> AppResult<bool> {
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM competitive_snapshots WHERE format = $1")
+    let count: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM competitive_snapshots WHERE format = $1")
         .bind(format)
         .fetch_one(pool)
         .await?;
@@ -186,7 +187,7 @@ pub async fn format_exists(pool: &PgPool, format: &str) -> AppResult<bool> {
 }
 
 pub async fn pokemon_exists(pool: &PgPool, name: &str) -> AppResult<bool> {
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM pokemon WHERE lower(name) = lower($1)")
+    let count: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM pokemon WHERE lower(name) = lower($1)")
         .bind(name.trim())
         .fetch_one(pool)
         .await?;
@@ -196,7 +197,7 @@ pub async fn pokemon_exists(pool: &PgPool, name: &str) -> AppResult<bool> {
 pub async fn create(pool: &PgPool, user_id: i64, draft: &TeamDraft) -> AppResult<i64> {
     let now = now_db();
     let mut tx = pool.begin().await?;
-    let team_id: i64 = sqlx::query_scalar(
+    let team_id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO teams (user_id, name, format, public_token, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $5) RETURNING id",
     )
@@ -214,14 +215,14 @@ pub async fn create(pool: &PgPool, user_id: i64, draft: &TeamDraft) -> AppResult
 
 pub async fn update(pool: &PgPool, team_id: i64, draft: &TeamDraft) -> AppResult<()> {
     let mut tx = pool.begin().await?;
-    sqlx::query("UPDATE teams SET name = $1, format = $2, updated_at = $3 WHERE id = $4")
+    crate::sqlx::query("UPDATE teams SET name = $1, format = $2, updated_at = $3 WHERE id = $4")
         .bind(&draft.name)
         .bind(&draft.format)
         .bind(now_db())
         .bind(team_id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM team_pokemon WHERE team_id = $1")
+    crate::sqlx::query("DELETE FROM team_pokemon WHERE team_id = $1")
         .bind(team_id)
         .execute(&mut *tx)
         .await?;
@@ -231,7 +232,7 @@ pub async fn update(pool: &PgPool, team_id: i64, draft: &TeamDraft) -> AppResult
 }
 
 pub async fn delete(pool: &PgPool, team_id: i64) -> AppResult<()> {
-    sqlx::query("DELETE FROM teams WHERE id = $1")
+    crate::sqlx::query("DELETE FROM teams WHERE id = $1")
         .bind(team_id)
         .execute(pool)
         .await?;
@@ -239,12 +240,12 @@ pub async fn delete(pool: &PgPool, team_id: i64) -> AppResult<()> {
 }
 
 async fn write_slots(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tx: &mut crate::sqlx::Transaction<'_, crate::sqlx::Postgres>,
     team_id: i64,
     slots: &[SlotDraft],
 ) -> AppResult<()> {
     for (index, slot) in slots.iter().enumerate() {
-        sqlx::query(
+        crate::sqlx::query(
             "INSERT INTO team_pokemon (team_id, slot, species, ability, item, nature, moves, evs, ivs)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         )
@@ -264,13 +265,13 @@ async fn write_slots(
 }
 
 async fn slots(pool: &PgPool, team_id: i64) -> AppResult<Vec<TeamSlot>> {
-    let pokemon_ids: HashMap<String, i64> = sqlx::query("SELECT id, name FROM pokemon")
+    let pokemon_ids: HashMap<String, i64> = crate::sqlx::query("SELECT id, name FROM pokemon")
         .fetch_all(pool)
         .await?
         .into_iter()
         .map(|row| (species_key(&row.get::<String, _>("name")), row.get("id")))
         .collect();
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT slot, species, ability, item, nature, moves, evs, ivs
          FROM team_pokemon WHERE team_id = $1 ORDER BY slot",
     )
@@ -301,7 +302,7 @@ async fn slots(pool: &PgPool, team_id: i64) -> AppResult<Vec<TeamSlot>> {
 
 async fn entries(pool: &PgPool, kind: &str) -> AppResult<Vec<String>> {
     Ok(
-        sqlx::query_scalar("SELECT DISTINCT name FROM competitive_entries WHERE kind = $1 ORDER BY name")
+        crate::sqlx::query_scalar("SELECT DISTINCT name FROM competitive_entries WHERE kind = $1 ORDER BY name")
             .bind(kind)
             .fetch_all(pool)
             .await?,

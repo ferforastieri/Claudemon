@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use crate::sqlx::{PgPool, Row};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use sqlx::{PgPool, Row};
 
 use crate::db::now_db;
 use crate::error::{AppError, AppResult};
@@ -76,13 +76,14 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
         Err(error) => return Err(error.into()),
     };
     let checksum = hex::encode(Sha256::digest(body.as_bytes()));
-    let existing =
-        sqlx::query("SELECT id, checksum FROM competitive_snapshots WHERE format = $1 AND month = $2 AND rating = $3")
-            .bind(format)
-            .bind(month)
-            .bind(rating)
-            .fetch_optional(pool)
-            .await?;
+    let existing = crate::sqlx::query(
+        "SELECT id, checksum FROM competitive_snapshots WHERE format = $1 AND month = $2 AND rating = $3",
+    )
+    .bind(format)
+    .bind(month)
+    .bind(rating)
+    .fetch_optional(pool)
+    .await?;
     if let Some(row) = &existing {
         let stored: String = row.get("checksum");
         if stored == checksum {
@@ -104,11 +105,11 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
     let snapshot_id: i64 = match existing {
         Some(row) => {
             let id: i64 = row.get("id");
-            sqlx::query("DELETE FROM competitive_usage WHERE snapshot_id = $1")
+            crate::sqlx::query("DELETE FROM competitive_usage WHERE snapshot_id = $1")
                 .bind(id)
                 .execute(&mut *tx)
                 .await?;
-            sqlx::query(
+            crate::sqlx::query(
                 "UPDATE competitive_snapshots SET generation = $1, cutoff = $2, battles = $3, source_url = $4,
                  checksum = $5, fetched_at = $6, updated_at = $6 WHERE id = $7",
             )
@@ -124,7 +125,7 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
             id
         }
         None => {
-            sqlx::query_scalar(
+            crate::sqlx::query_scalar(
                 "INSERT INTO competitive_snapshots (generation, format, month, rating, cutoff, battles,
              source_url, checksum, fetched_at, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $9) RETURNING id",
@@ -145,7 +146,7 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
     let mut entry_count = 0;
     for (rank, (name, pokemon)) in pokemon.iter().enumerate() {
         let usage: f64 = pokemon.usage * 100.0;
-        let usage_id: i64 = sqlx::query_scalar(
+        let usage_id: i64 = crate::sqlx::query_scalar(
             "INSERT INTO competitive_usage (snapshot_id, pokemon_name, rank, usage, raw_count)
              VALUES ($1, $2, $3, $4, $5) RETURNING id",
         )
@@ -170,7 +171,7 @@ pub async fn run(pool: &PgPool, month: &str, format: &str, rating: &str) -> AppR
             values.sort_by(|left, right| right.1.total_cmp(left.1).then_with(|| left.0.cmp(right.0)));
             for (index, (name, percent)) in values.into_iter().enumerate() {
                 let value = if usage > 0.0 { *percent / usage } else { 0.0 };
-                sqlx::query(
+                crate::sqlx::query(
                     "INSERT INTO competitive_entries (usage_id, kind, name, percent, sort_order)
                      VALUES ($1, $2, $3, $4, $5)",
                 )

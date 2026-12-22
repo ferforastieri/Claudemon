@@ -1,8 +1,8 @@
+use crate::sqlx::PgPool;
+use crate::sqlx::postgres::PgPoolOptions;
 use anyhow::Context;
 use chrono::{NaiveDateTime, SecondsFormat, Utc};
 use dioxus::fullstack::Lazy;
-use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
 
 pub static DB: Lazy<PgPool> = Lazy::new(|| async {
     let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://postgres@127.0.0.1/claudemon".to_string());
@@ -16,12 +16,12 @@ pub static DB: Lazy<PgPool> = Lazy::new(|| async {
 });
 
 pub async fn ensure_schema(pool: &PgPool) -> anyhow::Result<()> {
-    let existing: Option<String> = sqlx::query_scalar("SELECT to_regclass('public.users')::text")
+    let existing: Option<String> = crate::sqlx::query_scalar("SELECT to_regclass('public.users')::text")
         .fetch_one(pool)
         .await
         .context("failed to inspect PostgreSQL schema")?;
     if existing.is_none() {
-        sqlx::raw_sql(include_str!("../database/schema.sql"))
+        crate::sqlx::raw_sql(include_str!("../database/schema.sql"))
             .execute(pool)
             .await
             .context("failed to create PostgreSQL schema")?;

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use sqlx::{PgPool, Row};
+use crate::sqlx::{PgPool, Row};
 
 use crate::db::now_db;
 use crate::error::{AppError, AppResult};
@@ -30,7 +30,7 @@ enum Outcome {
 }
 
 pub async fn run(pool: &PgPool) -> AppResult<SyncSummary> {
-    let run_id: i64 = sqlx::query_scalar(
+    let run_id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO pokemon_sync_runs (source, status, started_at, created_count, updated_count,
          skipped_count, failed_count)
          VALUES ($1, 'running', $2, 0, 0, 0, 0) RETURNING id",
@@ -41,7 +41,7 @@ pub async fn run(pool: &PgPool) -> AppResult<SyncSummary> {
     .await?;
     match sync_all(pool).await {
         Ok(summary) => {
-            sqlx::query(
+            crate::sqlx::query(
                 "UPDATE pokemon_sync_runs SET status = $1, finished_at = $2, created_count = $3,
                  updated_count = $4, skipped_count = $5, failed_count = $6 WHERE id = $7",
             )
@@ -57,12 +57,14 @@ pub async fn run(pool: &PgPool) -> AppResult<SyncSummary> {
             Ok(summary)
         }
         Err(error) => {
-            sqlx::query("UPDATE pokemon_sync_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3")
-                .bind(now_db())
-                .bind(&error.message)
-                .bind(run_id)
-                .execute(pool)
-                .await?;
+            crate::sqlx::query(
+                "UPDATE pokemon_sync_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3",
+            )
+            .bind(now_db())
+            .bind(&error.message)
+            .bind(run_id)
+            .execute(pool)
+            .await?;
             Err(error)
         }
     }
@@ -101,7 +103,7 @@ async fn sync_all(pool: &PgPool) -> AppResult<SyncSummary> {
 async fn persist(pool: &PgPool, detail: &PokemonDetail, catalog: &mut Catalog) -> AppResult<Outcome> {
     let fingerprint = fingerprint(detail);
     let id = i64::from(detail.id);
-    let existing_hash: Option<String> = sqlx::query_scalar("SELECT content_hash FROM pokemon WHERE id = $1")
+    let existing_hash: Option<String> = crate::sqlx::query_scalar("SELECT content_hash FROM pokemon WHERE id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -112,7 +114,7 @@ async fn persist(pool: &PgPool, detail: &PokemonDetail, catalog: &mut Catalog) -
     let now = now_db();
     let mut tx = pool.begin().await?;
     if existed {
-        sqlx::query(
+        crate::sqlx::query(
             "UPDATE pokemon SET name = $1, image = $2, shiny_image = $3, height_m = $4, weight_kg = $5,
              base_experience = $6, source = $7, source_updated_at = $8, content_hash = $9, updated_at = $8
              WHERE id = $10",
@@ -130,7 +132,7 @@ async fn persist(pool: &PgPool, detail: &PokemonDetail, catalog: &mut Catalog) -
         .execute(&mut *tx)
         .await?;
     } else {
-        sqlx::query(
+        crate::sqlx::query(
             "INSERT INTO pokemon (id, name, image, shiny_image, height_m, weight_kg, base_experience,
              source, source_updated_at, content_hash, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $9, $9)",
@@ -148,65 +150,69 @@ async fn persist(pool: &PgPool, detail: &PokemonDetail, catalog: &mut Catalog) -
         .execute(&mut *tx)
         .await?;
     }
-    let species_exists: i64 = sqlx::query_scalar("SELECT count(*) FROM pokemon_species WHERE pokemon_id = $1")
+    let species_exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM pokemon_species WHERE pokemon_id = $1")
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
     if species_exists > 0 {
-        sqlx::query("UPDATE pokemon_species SET genus = $1, flavor_text = $2 WHERE pokemon_id = $3")
+        crate::sqlx::query("UPDATE pokemon_species SET genus = $1, flavor_text = $2 WHERE pokemon_id = $3")
             .bind(&detail.genus)
             .bind(&detail.flavor_text)
             .bind(id)
             .execute(&mut *tx)
             .await?;
     } else {
-        sqlx::query("INSERT INTO pokemon_species (pokemon_id, genus, flavor_text) VALUES ($1, $2, $3)")
+        crate::sqlx::query("INSERT INTO pokemon_species (pokemon_id, genus, flavor_text) VALUES ($1, $2, $3)")
             .bind(id)
             .bind(&detail.genus)
             .bind(&detail.flavor_text)
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query("DELETE FROM pokemon_types WHERE pokemon_id = $1")
+    crate::sqlx::query("DELETE FROM pokemon_types WHERE pokemon_id = $1")
         .bind(id)
         .execute(&mut *tx)
         .await?;
     for (slot, name) in detail.types.iter().enumerate() {
         let type_id = catalog.type_id(&mut tx, pool, name).await?;
-        sqlx::query("INSERT INTO pokemon_types (pokemon_id, type_id, slot) VALUES ($1, $2, $3)")
+        crate::sqlx::query("INSERT INTO pokemon_types (pokemon_id, type_id, slot) VALUES ($1, $2, $3)")
             .bind(id)
             .bind(type_id)
             .bind(slot as i32)
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query("DELETE FROM pokemon_abilities WHERE pokemon_id = $1")
+    crate::sqlx::query("DELETE FROM pokemon_abilities WHERE pokemon_id = $1")
         .bind(id)
         .execute(&mut *tx)
         .await?;
     for (slot, ability) in detail.abilities.iter().enumerate() {
         let ability_id = catalog.ability_id(&mut tx, pool, &ability.name).await?;
-        sqlx::query("INSERT INTO pokemon_abilities (pokemon_id, ability_id, is_hidden, slot) VALUES ($1, $2, $3, $4)")
-            .bind(id)
-            .bind(ability_id)
-            .bind(ability.is_hidden)
-            .bind(slot as i32)
-            .execute(&mut *tx)
-            .await?;
+        crate::sqlx::query(
+            "INSERT INTO pokemon_abilities (pokemon_id, ability_id, is_hidden, slot) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(id)
+        .bind(ability_id)
+        .bind(ability.is_hidden)
+        .bind(slot as i32)
+        .execute(&mut *tx)
+        .await?;
     }
-    sqlx::query("DELETE FROM pokemon_stats WHERE pokemon_id = $1")
+    crate::sqlx::query("DELETE FROM pokemon_stats WHERE pokemon_id = $1")
         .bind(id)
         .execute(&mut *tx)
         .await?;
     for (sort_order, stat) in detail.stats.iter().enumerate() {
         let stat_id = catalog.stat_id(&mut tx, pool, &stat.name).await?;
-        sqlx::query("INSERT INTO pokemon_stats (pokemon_id, stat_id, value, sort_order) VALUES ($1, $2, $3, $4)")
-            .bind(id)
-            .bind(stat_id)
-            .bind(stat.value as i32)
-            .bind(sort_order as i32)
-            .execute(&mut *tx)
-            .await?;
+        crate::sqlx::query(
+            "INSERT INTO pokemon_stats (pokemon_id, stat_id, value, sort_order) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(id)
+        .bind(stat_id)
+        .bind(stat.value as i32)
+        .bind(sort_order as i32)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(if existed { Outcome::Updated } else { Outcome::Created })
@@ -245,7 +251,7 @@ impl Catalog {
     async fn load(pool: &PgPool) -> AppResult<Self> {
         let load = async |table: &str| -> AppResult<HashMap<String, i64>> {
             let sql = format!("SELECT id, name FROM {table}");
-            Ok(sqlx::query(&sql)
+            Ok(crate::sqlx::query(&sql)
                 .fetch_all(pool)
                 .await?
                 .into_iter()
@@ -261,7 +267,7 @@ impl Catalog {
 
     async fn type_id(
         &mut self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut crate::sqlx::Transaction<'_, crate::sqlx::Postgres>,
         pool: &PgPool,
         name: &str,
     ) -> AppResult<i64> {
@@ -269,7 +275,7 @@ impl Catalog {
             return Ok(*id);
         }
         let _ = pool;
-        let id: i64 = sqlx::query_scalar("INSERT INTO types (name) VALUES ($1) RETURNING id")
+        let id: i64 = crate::sqlx::query_scalar("INSERT INTO types (name) VALUES ($1) RETURNING id")
             .bind(name)
             .fetch_one(&mut **tx)
             .await?;
@@ -279,7 +285,7 @@ impl Catalog {
 
     async fn ability_id(
         &mut self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut crate::sqlx::Transaction<'_, crate::sqlx::Postgres>,
         pool: &PgPool,
         name: &str,
     ) -> AppResult<i64> {
@@ -287,7 +293,7 @@ impl Catalog {
             return Ok(*id);
         }
         let _ = pool;
-        let id: i64 = sqlx::query_scalar("INSERT INTO abilities (name) VALUES ($1) RETURNING id")
+        let id: i64 = crate::sqlx::query_scalar("INSERT INTO abilities (name) VALUES ($1) RETURNING id")
             .bind(name)
             .fetch_one(&mut **tx)
             .await?;
@@ -297,7 +303,7 @@ impl Catalog {
 
     async fn stat_id(
         &mut self,
-        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        tx: &mut crate::sqlx::Transaction<'_, crate::sqlx::Postgres>,
         pool: &PgPool,
         name: &str,
     ) -> AppResult<i64> {
@@ -305,7 +311,7 @@ impl Catalog {
             return Ok(*id);
         }
         let _ = pool;
-        let id: i64 = sqlx::query_scalar("INSERT INTO stats (name) VALUES ($1) RETURNING id")
+        let id: i64 = crate::sqlx::query_scalar("INSERT INTO stats (name) VALUES ($1) RETURNING id")
             .bind(name)
             .fetch_one(&mut **tx)
             .await?;

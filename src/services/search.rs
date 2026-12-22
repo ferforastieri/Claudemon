@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use sqlx::{PgPool, Row};
+use crate::sqlx::{PgPool, Row};
 
 use crate::error::AppResult;
 use crate::services::cards::{self, Domain};
@@ -39,13 +39,13 @@ pub async fn search(pool: &PgPool, query: &str) -> AppResult<GlobalResults> {
         .collect();
 
     let pattern = format!("%{query}%");
-    let source_names: HashMap<i64, String> = sqlx::query("SELECT id, name FROM news_sources")
+    let source_names: HashMap<i64, String> = crate::sqlx::query("SELECT id, name FROM news_sources")
         .fetch_all(pool)
         .await?
         .into_iter()
         .map(|row| (row.get("id"), row.get("name")))
         .collect();
-    let news = sqlx::query(
+    let news = crate::sqlx::query(
         "SELECT id, source_id, title, slug, summary, image_url, published_at
          FROM news_articles
          WHERE status = 'published' AND (title ILIKE $1 OR summary ILIKE $1)
@@ -70,7 +70,7 @@ pub async fn search(pool: &PgPool, query: &str) -> AppResult<GlobalResults> {
     })
     .collect();
 
-    let usage_rows = sqlx::query(
+    let usage_rows = crate::sqlx::query(
         "SELECT id, snapshot_id, pokemon_name FROM competitive_usage
          WHERE pokemon_name ILIKE $1 ORDER BY id DESC LIMIT 15",
     )
@@ -84,14 +84,14 @@ pub async fn search(pool: &PgPool, query: &str) -> AppResult<GlobalResults> {
         .into_iter()
         .collect();
     let snapshots: HashMap<i64, (String, String, String)> =
-        sqlx::query("SELECT id, format, month, rating FROM competitive_snapshots WHERE id = ANY($1)")
+        crate::sqlx::query("SELECT id, format, month, rating FROM competitive_snapshots WHERE id = ANY($1)")
             .bind(&snapshot_ids)
             .fetch_all(pool)
             .await?
             .into_iter()
             .map(|row| (row.get("id"), (row.get("format"), row.get("month"), row.get("rating"))))
             .collect();
-    let pokemon_ids: HashMap<String, i64> = sqlx::query("SELECT id, name FROM pokemon")
+    let pokemon_ids: HashMap<String, i64> = crate::sqlx::query("SELECT id, name FROM pokemon")
         .fetch_all(pool)
         .await?
         .into_iter()

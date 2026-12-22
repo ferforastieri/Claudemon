@@ -57,3 +57,13 @@ em uma futura camada de egress.
 
 `cargo audit` roda no CI e o Dependabot abre atualizações semanais. Nunca
 versione `.env` ou tokens.
+
+
+## Auditoria de dependências
+
+O `cargo audit` roda no CI. As duas advisories `RUSTSEC-2026-0194` e
+`RUSTSEC-2026-0195` (quick-xml 0.30) estão ignoradas em `.cargo/audit.toml`
+porque vêm apenas de `zbus_xml` no stack opcional de acessibilidade desktop
+Linux (o XML é do D-Bus do sistema, não de entrada do usuário) e não são
+compiladas no servidor, web ou Android. O SQLx usa apenas o driver PostgreSQL
+(`sqlx-core` + `sqlx-postgres`), sem drivers SQLite/MySQL no lockfile.

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use sqlx::{PgPool, Row};
+use crate::sqlx::{PgPool, Row};
 
 use crate::error::{AppError, AppResult};
 use crate::types::{PokemonAbility, PokemonDetail, PokemonListing, PokemonStat, PokemonSummary};
@@ -14,11 +14,11 @@ pub async fn listing(pool: &PgPool, query: &str, page: u32, per_page: u32) -> Ap
     let pattern = format!("%{needle}%");
 
     let total: i64 = if needle.is_empty() {
-        sqlx::query_scalar("SELECT count(*) FROM pokemon")
+        crate::sqlx::query_scalar("SELECT count(*) FROM pokemon")
             .fetch_one(pool)
             .await?
     } else {
-        sqlx::query_scalar("SELECT count(*) FROM pokemon WHERE name ILIKE $1")
+        crate::sqlx::query_scalar("SELECT count(*) FROM pokemon WHERE name ILIKE $1")
             .bind(&pattern)
             .fetch_one(pool)
             .await?
@@ -26,13 +26,13 @@ pub async fn listing(pool: &PgPool, query: &str, page: u32, per_page: u32) -> Ap
 
     let offset = i64::from(page - 1) * i64::from(per_page);
     let rows = if needle.is_empty() {
-        sqlx::query("SELECT id, name, image FROM pokemon ORDER BY id LIMIT $1 OFFSET $2")
+        crate::sqlx::query("SELECT id, name, image FROM pokemon ORDER BY id LIMIT $1 OFFSET $2")
             .bind(i64::from(per_page))
             .bind(offset)
             .fetch_all(pool)
             .await?
     } else {
-        sqlx::query("SELECT id, name, image FROM pokemon WHERE name ILIKE $1 ORDER BY id LIMIT $2 OFFSET $3")
+        crate::sqlx::query("SELECT id, name, image FROM pokemon WHERE name ILIKE $1 ORDER BY id LIMIT $2 OFFSET $3")
             .bind(&pattern)
             .bind(i64::from(per_page))
             .bind(offset)
@@ -61,14 +61,14 @@ pub async fn listing(pool: &PgPool, query: &str, page: u32, per_page: u32) -> Ap
 pub async fn find(pool: &PgPool, key: &str) -> AppResult<Option<PokemonDetail>> {
     let key = key.trim();
     let row = if let Ok(id) = key.parse::<i64>() {
-        sqlx::query(
+        crate::sqlx::query(
             "SELECT id, name, image, shiny_image, height_m, weight_kg, base_experience FROM pokemon WHERE id = $1",
         )
         .bind(id)
         .fetch_optional(pool)
         .await?
     } else {
-        sqlx::query(
+        crate::sqlx::query(
             "SELECT id, name, image, shiny_image, height_m, weight_kg, base_experience FROM pokemon WHERE name = $1",
         )
         .bind(key.to_lowercase())
@@ -80,7 +80,7 @@ pub async fn find(pool: &PgPool, key: &str) -> AppResult<Option<PokemonDetail>> 
     };
     let id: i64 = row.get("id");
     let types = types_for(pool, &[id]).await?;
-    let species = sqlx::query("SELECT genus, flavor_text FROM pokemon_species WHERE pokemon_id = $1")
+    let species = crate::sqlx::query("SELECT genus, flavor_text FROM pokemon_species WHERE pokemon_id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -119,7 +119,7 @@ async fn types_for(pool: &PgPool, ids: &[i64]) -> AppResult<HashMap<i64, Vec<Str
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT pt.pokemon_id, t.name
          FROM pokemon_types pt JOIN types t ON t.id = pt.type_id
          WHERE pt.pokemon_id = ANY($1)
@@ -139,7 +139,7 @@ async fn types_for(pool: &PgPool, ids: &[i64]) -> AppResult<HashMap<i64, Vec<Str
 }
 
 async fn abilities_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonAbility>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT a.name, pa.is_hidden
          FROM pokemon_abilities pa JOIN abilities a ON a.id = pa.ability_id
          WHERE pa.pokemon_id = $1
@@ -158,7 +158,7 @@ async fn abilities_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonA
 }
 
 async fn stats_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonStat>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT s.name, ps.value
          FROM pokemon_stats ps JOIN stats s ON s.id = ps.stat_id
          WHERE ps.pokemon_id = $1
@@ -177,7 +177,7 @@ async fn stats_for(pool: &PgPool, pokemon_id: i64) -> AppResult<Vec<PokemonStat>
 }
 
 pub async fn featured(pool: &PgPool) -> AppResult<Vec<PokemonSummary>> {
-    let rows = sqlx::query("SELECT id, name, image FROM pokemon WHERE id = ANY($1)")
+    let rows = crate::sqlx::query("SELECT id, name, image FROM pokemon WHERE id = ANY($1)")
         .bind(&FEATURED[..])
         .fetch_all(pool)
         .await?;

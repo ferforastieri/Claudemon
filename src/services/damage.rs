@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use sqlx::{PgPool, Row};
+use crate::sqlx::{PgPool, Row};
 
 use crate::error::{AppError, AppResult};
 use crate::types::{DamageResult, SlotAnalysis, SpeedTier, Spread, TeamAnalysis, TeamSlot, TeamView};
@@ -410,7 +410,7 @@ fn nature_modifier(nature: &str, stat: &str) -> f64 {
 }
 
 async fn profile(pool: &PgPool, name: &str) -> AppResult<Profile> {
-    let pokemon = sqlx::query("SELECT id, name FROM pokemon WHERE name = $1")
+    let pokemon = crate::sqlx::query("SELECT id, name FROM pokemon WHERE name = $1")
         .bind(name.to_lowercase())
         .fetch_optional(pool)
         .await?;
@@ -418,7 +418,7 @@ async fn profile(pool: &PgPool, name: &str) -> AppResult<Profile> {
         return Err(AppError::new(422, format!("Pokémon `{name}` não está na Pokédex.")));
     };
     let id: i64 = pokemon.get("id");
-    let types = sqlx::query(
+    let types = crate::sqlx::query(
         "SELECT t.name FROM pokemon_types pt JOIN types t ON t.id = pt.type_id
          WHERE pt.pokemon_id = $1 ORDER BY pt.slot",
     )
@@ -428,7 +428,7 @@ async fn profile(pool: &PgPool, name: &str) -> AppResult<Profile> {
     .into_iter()
     .map(|row| row.get::<String, _>("name"))
     .collect::<Vec<_>>();
-    let stats = sqlx::query(
+    let stats = crate::sqlx::query(
         "SELECT s.name, ps.value FROM pokemon_stats ps JOIN stats s ON s.id = ps.stat_id
          WHERE ps.pokemon_id = $1",
     )

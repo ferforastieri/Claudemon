@@ -1,8 +1,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::net::IpAddr;
 
+use crate::sqlx::{PgPool, Row};
 use feed_rs::parser;
-use sqlx::{PgPool, Row};
 use url::Url;
 
 use crate::db::now_db;
@@ -24,15 +24,16 @@ impl IngestSummary {
 }
 
 pub async fn run_source(pool: &PgPool, source_id: i64) -> AppResult<IngestSummary> {
-    let source =
-        sqlx::query("SELECT id, name, slug, feed_url, site_url, language, active FROM news_sources WHERE id = $1")
-            .bind(source_id)
-            .fetch_optional(pool)
-            .await?
-            .ok_or_else(|| AppError::new(404, "Fonte de notícias não encontrada."))?;
+    let source = crate::sqlx::query(
+        "SELECT id, name, slug, feed_url, site_url, language, active FROM news_sources WHERE id = $1",
+    )
+    .bind(source_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::new(404, "Fonte de notícias não encontrada."))?;
     let slug: String = source.get("slug");
     let feed_url: String = source.get("feed_url");
-    let run_id: i64 = sqlx::query_scalar(
+    let run_id: i64 = crate::sqlx::query_scalar(
         "INSERT INTO news_ingestion_runs (source_id, status, started_at, items_found, created_count,
          skipped_count, failed_count) VALUES ($1, 'running', $2, 0, 0, 0, 0) RETURNING id",
     )
@@ -44,7 +45,7 @@ pub async fn run_source(pool: &PgPool, source_id: i64) -> AppResult<IngestSummar
     match ingest(pool, source_id, &feed_url).await {
         Ok(summary) => {
             let now = now_db();
-            sqlx::query(
+            crate::sqlx::query(
                 "UPDATE news_ingestion_runs SET status = $1, finished_at = $2, items_found = $3,
                  created_count = $4, skipped_count = $5, failed_count = $6 WHERE id = $7",
             )
@@ -57,7 +58,7 @@ pub async fn run_source(pool: &PgPool, source_id: i64) -> AppResult<IngestSummar
             .bind(run_id)
             .execute(pool)
             .await?;
-            sqlx::query("UPDATE news_sources SET last_fetched_at = $1, updated_at = $1 WHERE id = $2")
+            crate::sqlx::query("UPDATE news_sources SET last_fetched_at = $1, updated_at = $1 WHERE id = $2")
                 .bind(now)
                 .bind(source_id)
                 .execute(pool)
@@ -66,12 +67,14 @@ pub async fn run_source(pool: &PgPool, source_id: i64) -> AppResult<IngestSummar
             Ok(summary)
         }
         Err(error) => {
-            sqlx::query("UPDATE news_ingestion_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3")
-                .bind(now_db())
-                .bind(&error.message)
-                .bind(run_id)
-                .execute(pool)
-                .await?;
+            crate::sqlx::query(
+                "UPDATE news_ingestion_runs SET status = 'failed', finished_at = $1, error = $2 WHERE id = $3",
+            )
+            .bind(now_db())
+            .bind(&error.message)
+            .bind(run_id)
+            .execute(pool)
+            .await?;
             Err(error)
         }
     }
@@ -105,7 +108,7 @@ async fn ingest(pool: &PgPool, source_id: i64, feed_url: &str) -> AppResult<Inge
             summary.failed += 1;
             continue;
         };
-        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE url = $1")
+        let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE url = $1")
             .bind(&url)
             .fetch_one(pool)
             .await?;
@@ -151,7 +154,7 @@ async fn ingest(pool: &PgPool, source_id: i64, feed_url: &str) -> AppResult<Inge
         let content_hash = content_hash(&url, &title, content_html.as_deref());
         let slug = unique_slug(pool, &title, &content_hash).await?;
         let now = now_db();
-        let result = sqlx::query(
+        let result = crate::sqlx::query(
             "INSERT INTO news_articles (source_id, title, slug, url, summary, content, image_url, author,
              published_at, status, content_hash, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, $11)",
@@ -279,7 +282,7 @@ pub fn slugify(value: &str) -> String {
 async fn unique_slug(pool: &PgPool, title: &str, hash: &str) -> AppResult<String> {
     let base = slugify(title);
     let mut slug = base.clone();
-    let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE slug = $1")
+    let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE slug = $1")
         .bind(&slug)
         .fetch_one(pool)
         .await?;
@@ -289,7 +292,7 @@ async fn unique_slug(pool: &PgPool, title: &str, hash: &str) -> AppResult<String
     }
     let mut attempt = 2;
     loop {
-        let exists: i64 = sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE slug = $1")
+        let exists: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM news_articles WHERE slug = $1")
             .bind(&slug)
             .fetch_one(pool)
             .await?;

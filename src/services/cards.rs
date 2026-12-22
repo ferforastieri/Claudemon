@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
-use sqlx::types::Json;
-use sqlx::{PgPool, Row};
+use crate::sqlx::types::Json;
+use crate::sqlx::{PgPool, Row};
 
 use crate::error::AppResult;
 use crate::types::{Card, CardDetail, CardListing, CardPricePoint, CardVariantDetail, CardVariantPrice};
@@ -46,7 +46,7 @@ struct CardRow {
     types: Vec<String>,
 }
 
-fn card_row(row: &sqlx::postgres::PgRow) -> CardRow {
+fn card_row(row: &crate::sqlx::postgres::PgRow) -> CardRow {
     let types: Json<Vec<String>> = row.get("types");
     CardRow {
         id: row.get("id"),
@@ -69,7 +69,7 @@ pub async fn listing(pool: &PgPool, domain: Domain, query: &str, page: u32, per_
     let per_page = per_page.max(1);
 
     if query.is_empty() {
-        let set = sqlx::query(
+        let set = crate::sqlx::query(
             "SELECT id, name, release_date FROM card_sets
              WHERE domain = $1 AND release_date IS NOT NULL
              ORDER BY release_date DESC LIMIT 1",
@@ -81,11 +81,11 @@ pub async fn listing(pool: &PgPool, domain: Domain, query: &str, page: u32, per_
             return Ok(empty_listing(domain, page, per_page, None));
         };
         let set_id: String = set.get("id");
-        let total: i64 = sqlx::query_scalar("SELECT count(*) FROM cards WHERE set_id = $1")
+        let total: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM cards WHERE set_id = $1")
             .bind(&set_id)
             .fetch_one(pool)
             .await?;
-        let rows = sqlx::query(
+        let rows = crate::sqlx::query(
             "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
              FROM cards WHERE set_id = $1
              ORDER BY number, local_id
@@ -116,12 +116,12 @@ pub async fn listing(pool: &PgPool, domain: Domain, query: &str, page: u32, per_
     }
 
     let pattern = format!("%{}%", query.to_lowercase());
-    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM cards WHERE domain = $1 AND name ILIKE $2")
+    let total: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM cards WHERE domain = $1 AND name ILIKE $2")
         .bind(domain.as_str())
         .bind(&pattern)
         .fetch_one(pool)
         .await?;
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
          FROM cards WHERE domain = $1 AND name ILIKE $2
          ORDER BY set_release_date DESC, number
@@ -181,7 +181,7 @@ async fn price_rows(pool: &PgPool, card_ids: &[String]) -> AppResult<Vec<PriceRo
     if card_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT card_id, variant_id, source, currency, amount, observed_on
          FROM card_prices WHERE card_id = ANY($1)",
     )
@@ -249,7 +249,7 @@ async fn cards_from(pool: &PgPool, rows: Vec<CardRow>) -> AppResult<Vec<Card>> {
 }
 
 pub async fn detail(pool: &PgPool, id: &str) -> AppResult<Option<CardDetail>> {
-    let row = sqlx::query(
+    let row = crate::sqlx::query(
         "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
          FROM cards WHERE id = $1",
     )
@@ -261,7 +261,7 @@ pub async fn detail(pool: &PgPool, id: &str) -> AppResult<Option<CardDetail>> {
     };
     let card = card_row(&row);
 
-    let variant_rows = sqlx::query(
+    let variant_rows = crate::sqlx::query(
         "SELECT id, variant_key, kind, subtype, size, stamp FROM card_variants
          WHERE card_id = $1 AND active = true ORDER BY id",
     )
@@ -335,7 +335,7 @@ pub async fn detail(pool: &PgPool, id: &str) -> AppResult<Option<CardDetail>> {
         })
         .collect();
 
-    let related_rows = sqlx::query(
+    let related_rows = crate::sqlx::query(
         "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
          FROM cards WHERE set_id = $1 AND id <> $2 ORDER BY number LIMIT 4",
     )
@@ -386,7 +386,7 @@ pub async fn detail(pool: &PgPool, id: &str) -> AppResult<Option<CardDetail>> {
 }
 
 pub async fn featured(pool: &PgPool) -> AppResult<Vec<Card>> {
-    let rows = sqlx::query(
+    let rows = crate::sqlx::query(
         "SELECT id, set_id, set_name, set_release_date, local_id, number, name, image, rarity, category, hp, types
          FROM cards WHERE id = ANY($1)",
     )
