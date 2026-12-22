@@ -85,7 +85,7 @@ scripts/verify.sh
 
 O `verify` roda fmt, clippy (servidor e wasm), testes com `--features server` e `scripts/build-web.sh`. Os testes de integração precisam de `DATABASE_URL` apontando para um PostgreSQL com pgvector; a CI sobe `pgvector/pgvector:pg18`. `cargo audit` roda na CI.
 
-A CI roda em runner self-hosted com as labels `self-hosted`, `linux`, `x64` e `claudemon`; PR de fork é bloqueado. Detalhes em [Pipeline de qualidade](.claude/docs/quality-pipeline.md).
+A CI do GitHub roda em `ubuntu-latest` com PostgreSQL/pgvector em service container. O deploy de produção é feito pelo Gitea Actions em `.gitea/workflows/deploy.yml` no runner Gitea com label `claudemon`. Detalhes em [Pipeline de qualidade](.claude/docs/quality-pipeline.md) e [Deploy](.claude/docs/deployment.md).
 
 ## Aplicativo Android (Dioxus Native)
 
@@ -123,6 +123,10 @@ As telas estão em `docs/screenshots/`:
 | Moderação de notícias | [`docs/screenshots/admin-news.png`](docs/screenshots/admin-news.png) |
 | Login | [`docs/screenshots/login.png`](docs/screenshots/login.png) |
 | Mobile (390px) | [`docs/screenshots/mobile-home.png`](docs/screenshots/mobile-home.png), [`docs/screenshots/mobile-pokedex.png`](docs/screenshots/mobile-pokedex.png) |
+
+## Deploy (Gitea Actions)
+
+O deploy de produção roda no Gitea (`.gitea/workflows/deploy.yml`) no runner local com label `claudemon`, em push para `main` ou `workflow_dispatch`. O workflow atualiza `/opt/claudemon`, roda `scripts/build-web.sh`, compila `cargo build --release --locked --features server`, instala o binário e chama `scripts/deploy-server.sh` com os secrets (`APP_KEY`, `DB_PASSWORD`, `CLOUDFLARE_*`, `RESEND_API_KEY`). O script configura `/etc/claudemon/claudemon.env`, unidades systemd, backup diário e Cloudflare Tunnel; em banco existente o comando `migrate` não altera o schema.
 
 ## Operação
 

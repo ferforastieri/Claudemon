@@ -15,6 +15,30 @@
   `CLOUDFLARE_AI_EMBEDDING_MODEL` e `AI_CHAT_TIMEOUT`.
 - Caddy/nginx/cloudflared para TLS e borda.
 
+
+## Deploy automatizado (Gitea Actions)
+
+O deploy de produção é executado pelo workflow `.gitea/workflows/deploy.yml` no
+Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
+`claudemon`. O workflow:
+
+1. atualiza `/opt/claudemon` a partir do espelho Gitea;
+2. gera os assets web com `scripts/build-web.sh`;
+3. compila `cargo build --release --locked --features server` e instala
+   `/opt/claudemon/claudemon`;
+4. chama `scripts/deploy-server.sh` com os secrets de produção;
+5. valida a saúde via `POST /api/rpc` (`/api/session`) em `127.0.0.1:8000`.
+
+O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo
+`DATABASE_URL`, `APP_URL`, `APP_KEY`, `PORT=8000`, `DIOXUS_PUBLIC_PATH` e
+variáveis de IA/e-mail), cria role/banco/extensões `vector` e `pg_trgm` se
+faltarem, instala as unidades systemd em `deploy/systemd/`, configura o backup
+diário e o Cloudflare Tunnel. Em banco já existente, `./claudemon migrate` apenas
+verifica a presença de `public.users` e não altera o schema. O worker
+`claudemon schedule:work` executa os agendamentos (notícias a cada hora;
+Pokédex, cartas, RAG e sync diários). `claudemon-backup.timer` mantém o backup
+diário do PostgreSQL.
+
 ## Instalação sobre banco existente
 
 O app verifica `public.users`; se existir, **não executa DDL nenhum** e passa a

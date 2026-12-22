@@ -9,6 +9,7 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - One PR delivers one complete feature, including RPC/server changes, Dioxus UI and tests, and closes its Issue. Use `.github/pull_request_template.md`.
 - Before opening a PR, run the full gate locally: `scripts/verify.sh` (fmt, clippy server, clippy wasm, tests with `--features server`, web build). Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed. The optional `pre-push` hook runs `scripts/verify.sh` after `git config core.hooksPath .githooks`.
 - The Android APK pipeline is `.github/workflows/android.yml` and can be reproduced locally with `scripts/build-android.sh` (requires Android SDK/NDK, JDK 21, Android Rust targets and DX CLI 0.7.10). Run it whenever `src/`, `android/`, `Cargo.toml` or Android packaging changes.
+- Production deploy runs through Gitea Actions (`.gitea/workflows/deploy.yml`) on the Gitea runner labeled `claudemon`; it builds web assets and the `server` release binary and runs `scripts/deploy-server.sh`. Keep `deploy/systemd/*` and `deploy/Caddyfile` consistent with the Dioxus server/worker/backup units.
 - The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
 
 ## Project Layout
@@ -50,7 +51,8 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - Lint server: `cargo clippy --all-targets --features server -- -D warnings`
 - Lint wasm client: `cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings`
 - Build Android APK: `scripts/build-android.sh`
-- CI: `.github/workflows/ci.yml` (PostgreSQL pgvector + Rust + Dioxus web) and `.github/workflows/android.yml` (native APK artifact).
+- CI: `.github/workflows/ci.yml` (GitHub-hosted `ubuntu-latest`, PostgreSQL pgvector + Rust + Dioxus web), `.github/workflows/android.yml` (native APK artifact) and Gitea deploy `.gitea/workflows/deploy.yml`.
+- Production deploy script: `scripts/deploy-server.sh` (config units/env, Postgres extensions, backup timer and Cloudflare tunnel).
 
 ## Conventions
 

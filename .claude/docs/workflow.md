@@ -79,5 +79,7 @@ Mudanças no renderer nativo/Android também rodam `scripts/build-android.sh`.
 Squash merge, só com CI verde e review aprovado. Quem abriu não faz merge do
 próprio PR sem aprovação de outra pessoa — inclusive agente.
 
-A CI roda no runner self-hosted do servidor pessoal. PR de fork fica de fora por
-segurança; ver [`quality-pipeline.md`](quality-pipeline.md).
+A CI roda no GitHub (`ubuntu-latest`) com PostgreSQL/pgvector em service
+container; o deploy de produção roda no Gitea Actions com runner próprio label
+`claudemon`. Ver [`quality-pipeline.md`](quality-pipeline.md) e
+[`deployment.md`](deployment.md).

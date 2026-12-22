@@ -1965,6 +1965,78 @@ async fn account_export_inner(pool: &PgPool, token: Option<String>) -> AppResult
     serde_json::to_string_pretty(&data).map_err(AppError::internal)
 }
 
+async fn sync_news_sources(pool: &PgPool, slug: Option<&str>) -> AppResult<()> {
+    let rows = if let Some(slug) = slug {
+        sqlx::query("SELECT id, name FROM news_sources WHERE slug = $1")
+            .bind(slug)
+            .fetch_all(pool)
+            .await?
+    } else {
+        sqlx::query("SELECT id, name FROM news_sources WHERE active = true ORDER BY name")
+            .fetch_all(pool)
+            .await?
+    };
+    let mut created = 0;
+    for row in rows {
+        let id: i64 = row.get("id");
+        let name: String = row.get("name");
+        match news_ingest::run_source(pool, id).await {
+            Ok(summary) => {
+                created += summary.created;
+                println!(
+                    "{}: {} encontrados, {} criados, {} ignorados, {} falhas.",
+                    name, summary.found, summary.created, summary.skipped, summary.failed
+                );
+            }
+            Err(error) => {
+                eprintln!("{}: {}", name, error.message);
+            }
+        }
+    }
+    if created > 0 {
+        let summary = rag::index_all(pool).await?;
+        println!(
+            "RAG completo: {} documentos indexados, {} ignorados, {} chunks, {} falhas.",
+            summary.indexed, summary.skipped, summary.chunks, summary.failed
+        );
+    }
+    Ok(())
+}
+
+async fn sync_cards_domain(pool: &PgPool, domain: tcgdex::Domain) -> AppResult<()> {
+    let summary = cards_sync::run(pool, domain).await?;
+    println!(
+        "Cards sync ({}): {} sets created, {} sets updated, {} cards created, {} cards updated, {} cards skipped, {} snapshots, {} failed.",
+        domain.as_str(),
+        summary.sets_created,
+        summary.sets_updated,
+        summary.cards_created,
+        summary.cards_updated,
+        summary.cards_skipped,
+        summary.snapshots_created,
+        summary.failed
+    );
+    Ok(())
+}
+
+async fn sync_pokemon(pool: &PgPool) -> AppResult<()> {
+    let summary = pokemon_sync::run(pool).await?;
+    println!(
+        "Pokédex sync: {} created, {} updated, {} skipped, {} failed.",
+        summary.created, summary.updated, summary.skipped, summary.failed
+    );
+    Ok(())
+}
+
+async fn sync_rag(pool: &PgPool) -> AppResult<()> {
+    let summary = rag::index_all(pool).await?;
+    println!(
+        "RAG completo: {} documentos indexados, {} ignorados, {} chunks, {} falhas.",
+        summary.indexed, summary.skipped, summary.chunks, summary.failed
+    );
+    Ok(())
+}
+
 async fn run_cli_command(args: &[String]) -> AppResult<bool> {
     let Some(command) = args.get(1).map(String::as_str) else {
         return Ok(false);
@@ -1978,6 +2050,7 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
         "news:source:add",
         "rag:index",
         "user:admin",
+        "schedule:work",
     ];
     if !known.contains(&command) {
         return Ok(false);
@@ -1985,145 +2058,73 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
     let pool = db();
     let result: AppResult<()> = async {
         match command {
-        "migrate" => crate::db::ensure_schema(&pool)
-            .await
-            .map_err(AppError::internal),
-        "pokemon:sync" => match pokemon_sync::run(&pool).await {
-            Ok(summary) => {
-                println!(
-                    "Pokédex sync: {} created, {} updated, {} skipped, {} failed.",
-                    summary.created, summary.updated, summary.skipped, summary.failed
-                );
+            "migrate" => crate::db::ensure_schema(&pool).await.map_err(AppError::internal),
+            "pokemon:sync" => sync_pokemon(&pool).await,
+            "cards:sync" => {
+                let domain = args.get(2).map(String::as_str).unwrap_or("all");
+                let domains = match domain {
+                    "pocket" => vec![tcgdex::Domain::Pocket],
+                    "tcg" => vec![tcgdex::Domain::Tcg],
+                    _ => vec![tcgdex::Domain::Tcg, tcgdex::Domain::Pocket],
+                };
+                for domain in domains {
+                    sync_cards_domain(&pool, domain).await?;
+                }
                 Ok(())
             }
-            Err(error) => Err(error),
-        },
-        "cards:sync" => {
-            let domain = args.get(2).map(String::as_str).unwrap_or("all");
-            let domains = match domain {
-                "pocket" => vec![tcgdex::Domain::Pocket],
-                "tcg" => vec![tcgdex::Domain::Tcg],
-                _ => vec![tcgdex::Domain::Tcg, tcgdex::Domain::Pocket],
-            };
-            let mut outcome = Ok(());
-            for domain in domains {
-                match cards_sync::run(&pool, domain).await {
-                    Ok(summary) => println!(
-                        "Cards sync ({}): {} sets created, {} sets updated, {} cards created, {} cards updated, {} cards skipped, {} snapshots, {} failed.",
-                        domain.as_str(),
-                        summary.sets_created,
-                        summary.sets_updated,
-                        summary.cards_created,
-                        summary.cards_updated,
-                        summary.cards_skipped,
-                        summary.snapshots_created,
-                        summary.failed
-                    ),
-                    Err(error) => {
-                        outcome = Err(error);
-                        break;
-                    }
-                }
-            }
-            outcome
-        }
-        "competitive:sync" => {
-            let month = args.get(2).map(String::as_str).unwrap_or("");
-            let format = args.get(3).map(String::as_str).unwrap_or("");
-            let rating = args.get(4).map(String::as_str).unwrap_or("");
-            match competitive_sync::run(&pool, month, format, rating).await {
-                Ok(outcome) => {
-                    if outcome.skipped {
-                        println!("{month} {format} {rating}: checksum igual, nada foi alterado.");
-                    } else {
-                        println!(
-                            "{month} {format} {rating}: {} Pokémon e {} linhas importadas.",
-                            outcome.usage, outcome.entries
-                        );
-                    }
-                    Ok(())
-                }
-                Err(error) => Err(error),
-            }
-        }
-        "news:sync" => {
-            let slug = args.get(2).cloned();
-            let rows = if let Some(slug) = &slug {
-                sqlx::query("SELECT id, name FROM news_sources WHERE slug = $1")
-                    .bind(slug)
-                    .fetch_all(&pool)
-                    .await
-            } else {
-                sqlx::query("SELECT id, name FROM news_sources WHERE active = true ORDER BY name")
-                    .fetch_all(&pool)
-                    .await
-            };
-            match rows {
-                Ok(rows) => {
-                    let mut created = 0;
-                    let mut outcome = Ok(());
-                    for row in rows {
-                        let id: i64 = row.get("id");
-                        let name: String = row.get("name");
-                        match news_ingest::run_source(&pool, id).await {
-                            Ok(summary) => {
-                                created += summary.created;
-                                println!(
-                                    "{}: {} encontrados, {} criados, {} ignorados, {} falhas.",
-                                    name, summary.found, summary.created, summary.skipped, summary.failed
-                                );
-                            }
-                            Err(error) => {
-                                eprintln!("{}: {}", name, error.message);
-                            }
+            "competitive:sync" => {
+                let month = args.get(2).map(String::as_str).unwrap_or("");
+                let format = args.get(3).map(String::as_str).unwrap_or("");
+                let rating = args.get(4).map(String::as_str).unwrap_or("");
+                match competitive_sync::run(&pool, month, format, rating).await {
+                    Ok(outcome) => {
+                        if outcome.skipped {
+                            println!("{month} {format} {rating}: checksum igual, nada foi alterado.");
+                        } else {
+                            println!(
+                                "{month} {format} {rating}: {} Pokémon e {} linhas importadas.",
+                                outcome.usage, outcome.entries
+                            );
                         }
+                        Ok(())
                     }
-                    if created > 0 {
-                        match rag::index_all(&pool).await {
-                            Ok(summary) => println!(
-                                "RAG completo: {} documentos indexados, {} ignorados, {} chunks, {} falhas.",
-                                summary.indexed, summary.skipped, summary.chunks, summary.failed
-                            ),
-                            Err(error) => {
-                                outcome = Err(error);
-                            }
-                        }
-                    }
-                    outcome
+                    Err(error) => Err(error),
                 }
-                Err(error) => Err(error.into()),
             }
-        }
-        "news:source:add" => {
-            let name = args.get(2).cloned().unwrap_or_default();
-            let feed_url = args.get(3).cloned().unwrap_or_default();
-            let site_url = args
-                .iter()
-                .position(|value| value == "--site-url")
-                .and_then(|index| args.get(index + 1))
-                .cloned();
-            if !news_ingest::is_safe_public_url(&feed_url) {
-                Err(AppError::new(
-                    422,
-                    "O feed precisa ser uma URL pública HTTP(S); endereços internos não são permitidos.",
-                ))
-            } else {
-                let base = news_ingest::slugify(&name);
-                let mut slug = base.clone();
-                let mut attempt = 2;
-                loop {
-                    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
-                        .bind(&slug)
-                        .fetch_one(&pool)
-                        .await?;
-                    if count == 0 {
-                        break;
+            "news:sync" => {
+                let slug = args.get(2).cloned();
+                sync_news_sources(&pool, slug.as_deref()).await
+            }
+            "news:source:add" => {
+                let name = args.get(2).cloned().unwrap_or_default();
+                let feed_url = args.get(3).cloned().unwrap_or_default();
+                let site_url = args
+                    .iter()
+                    .position(|value| value == "--site-url")
+                    .and_then(|index| args.get(index + 1))
+                    .cloned();
+                if !news_ingest::is_safe_public_url(&feed_url) {
+                    Err(AppError::new(
+                        422,
+                        "O feed precisa ser uma URL pública HTTP(S); endereços internos não são permitidos.",
+                    ))
+                } else {
+                    let base = news_ingest::slugify(&name);
+                    let mut slug = base.clone();
+                    let mut attempt = 2;
+                    loop {
+                        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM news_sources WHERE slug = $1")
+                            .bind(&slug)
+                            .fetch_one(&pool)
+                            .await?;
+                        if count == 0 {
+                            break;
+                        }
+                        slug = format!("{base}-{attempt}");
+                        attempt += 1;
                     }
-                    slug = format!("{base}-{attempt}");
-                    attempt += 1;
-                }
-                let now = now_db();
-                sqlx::query(
+                    let now = now_db();
+                    sqlx::query(
                     "INSERT INTO news_sources (name, slug, feed_url, site_url, language, active, created_at, updated_at)
                      VALUES ($1, $2, $3, $4, 'pt-BR', true, $5, $5)",
                 )
@@ -2134,36 +2135,72 @@ async fn run_cli_command(args: &[String]) -> AppResult<bool> {
                 .bind(now)
                 .execute(&pool)
                 .await?;
-                println!("Fonte `{name}` criada (slug `{slug}`).");
-                Ok(())
+                    println!("Fonte `{name}` criada (slug `{slug}`).");
+                    Ok(())
+                }
             }
+            "rag:index" => sync_rag(&pool).await,
+            "schedule:work" => {
+                println!("Claudemon schedule worker iniciado.");
+                let mut last_news_hour = String::new();
+                let mut last_cards_tcg = String::new();
+                let mut last_cards_pocket = String::new();
+                let mut last_rag = String::new();
+                let mut last_pokemon = String::new();
+                loop {
+                    let now = chrono::Local::now();
+                    let date = now.format("%Y-%m-%d").to_string();
+                    let hour = now.format("%Y-%m-%d %H").to_string();
+                    let minute = now.format("%H:%M").to_string();
+                    if hour != last_news_hour {
+                        last_news_hour = hour;
+                        if let Err(error) = sync_news_sources(&pool, None).await {
+                            tracing::warn!(error = %error.message, "scheduled news sync failed");
+                        }
+                    }
+                    if minute == "04:00" && last_cards_tcg != date {
+                        last_cards_tcg = date.clone();
+                        if let Err(error) = sync_cards_domain(&pool, tcgdex::Domain::Tcg).await {
+                            tracing::warn!(error = %error.message, "scheduled tcg cards sync failed");
+                        }
+                    }
+                    if minute == "04:30" && last_cards_pocket != date {
+                        last_cards_pocket = date.clone();
+                        if let Err(error) = sync_cards_domain(&pool, tcgdex::Domain::Pocket).await {
+                            tracing::warn!(error = %error.message, "scheduled pocket cards sync failed");
+                        }
+                    }
+                    if minute == "05:00" && last_rag != date {
+                        last_rag = date.clone();
+                        if let Err(error) = sync_rag(&pool).await {
+                            tracing::warn!(error = %error.message, "scheduled rag index failed");
+                        }
+                    }
+                    if minute == "06:00" && last_pokemon != date {
+                        last_pokemon = date.clone();
+                        if let Err(error) = sync_pokemon(&pool).await {
+                            tracing::warn!(error = %error.message, "scheduled pokemon sync failed");
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                }
+            }
+            "user:admin" => {
+                let email = args.get(2).cloned().unwrap_or_default().trim().to_lowercase();
+                let result = sqlx::query("UPDATE users SET is_admin = true, updated_at = $1 WHERE lower(email) = $2")
+                    .bind(now_db())
+                    .bind(&email)
+                    .execute(&pool)
+                    .await?;
+                if result.rows_affected() == 0 {
+                    Err(AppError::new(404, "Usuário não encontrado."))
+                } else {
+                    println!("{email} agora é administrador.");
+                    Ok(())
+                }
+            }
+            _ => Ok(()),
         }
-        "rag:index" => match rag::index_all(&pool).await {
-            Ok(summary) => {
-                println!(
-                    "RAG completo: {} documentos indexados, {} ignorados, {} chunks, {} falhas.",
-                    summary.indexed, summary.skipped, summary.chunks, summary.failed
-                );
-                Ok(())
-            }
-            Err(error) => Err(error),
-        },
-        "user:admin" => {
-            let email = args.get(2).cloned().unwrap_or_default().trim().to_lowercase();
-            let result = sqlx::query("UPDATE users SET is_admin = true, updated_at = $1 WHERE lower(email) = $2")
-                .bind(now_db())
-                .bind(&email)
-                .execute(&pool)
-                .await?;
-            if result.rows_affected() == 0 {
-                Err(AppError::new(404, "Usuário não encontrado."))
-            } else {
-                println!("{email} agora é administrador.");
-                Ok(())
-            }
-        }
-        _ => Ok(()),
-    }
     }
     .await;
     result?;

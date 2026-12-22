@@ -1,9 +1,14 @@
 name: CI
 
 on:
+    pull_request:
+        branches: [main]
     push:
         branches: [main]
-    pull_request:
+        paths-ignore:
+            - '**/*.md'
+            - '.claude/**'
+    workflow_dispatch:
 
 permissions:
     contents: read
@@ -15,8 +20,7 @@ concurrency:
 jobs:
     verify:
         name: Backend + Dioxus web
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        runs-on: [self-hosted, linux, x64, claudemon]
+        runs-on: ubuntu-latest
         timeout-minutes: 30
         services:
             postgres:
@@ -38,6 +42,11 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
+            - name: Install build dependencies
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends pkg-config libssl-dev
+
             - uses: dtolnay/rust-toolchain@stable
               with:
                   targets: wasm32-unknown-unknown
@@ -51,10 +60,8 @@ jobs:
             - name: Install Dioxus CLI
               run: |
                   mkdir -p "$HOME/.local/bin"
-                  if ! command -v dx >/dev/null 2>&1; then
-                    curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
-                    tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
-                  fi
+                  curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+                  tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
             - uses: taiki-e/install-action@v2
