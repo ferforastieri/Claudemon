@@ -3,247 +3,117 @@
 ## Visão geral
 
 ```
-navegador / Tauri WebView
-        │
-        ▼
-Laravel for Rust (rotas → handlers → services)
-        │                 │
-        ▼                 ▼
-Inertia + React      PokeAPI / TCGdex
+navegador (Dioxus web/wasm)   app Android (Dioxus Native: Blitz/Vello/WGPU)
+             │                              │
+             └──────── server functions ────┘
+                              │  POST /api/rpc
+                              ▼
+              Dioxus fullstack server (Axum, feature server)
+                 │            │               │
+                 ▼            ▼               ▼
+          PostgreSQL      Workers AI      PokéAPI / TCGdex / Smogon
+          (pgvector +     (chat +          (sync por CLI)
+           pg_trgm)        embeddings)
 ```
 
-O backend renderiza páginas Inertia; o React recebe props prontas e não chama
-APIs externas. O shell Tauri em `native/` abre o portal remoto, sem duplicar
-telas e sem embarcar o servidor.
+Uma única crate Dioxus 0.7 em Rust provê web, backend e Android. O backend é
+compilado com `server` e executado por `dioxus::serve`/`dioxus::server::router`
+(Axum). O cliente web usa `web` (WebAssembly); o Android usa `native`
+(`dioxus/native`, Blitz/Vello/WGPU/Winit) com uma `NativeActivity`. Não há
+Laravel, SQLite, HTML shell separado, Inertia, React, Vite, Tailwind, Node,
+Tauri ou WebView.
 
 ## Layout
 
 | Caminho | Papel |
 |---|---|
-| `src/routes/` | rotas web, API e canais |
-| `src/http/handlers/` | handlers finos por recurso (`home`, `chat`, `pokedex`, `cards`, `competitive`, `teams`, `auth`, `account`, `legal`, `profile`, `passwords`, `verification`, `news_admin`) |
-| `src/services/` | cliente das APIs externas, DTOs, cache e regras de dados |
-| `src/models/` | models, factories e policies |
-| `database/migrations/` | migrations forward-only |
-| `resources/js/pages/` | páginas Inertia (`Home`, `Pokedex/Index`, `Pokedex/Show`, `Cards/Index`, `News/*`, `Competitivo/*`, `Teams/*`, `Legal/*`, `Auth/*`, `Account/Profile`, `Admin/News/*`) |
-| `resources/js/components/` | componentes compartilhados, incluindo `EmptyState`, `ErrorState`, `Skeleton`, `LegalPage` e `Pagination` |
-| `resources/js/lib/` | utilitários de apresentação (tipos, formatação) |
-| `native/` | shell Tauri 2; nenhuma regra de negócio |
+| `Cargo.toml` | Crate única; features `web`, `native` e `server` |
+| `src/main.rs` | `main`, `Route` (`#[derive(Routable)]`), `AppState`, CLI e lançamento por plataforma |
+| `src/rpc.rs` | Server functions `api_rpc` (`POST /api/rpc`) e `account_export` |
+| `src/server.rs` | Dispatch da API, validação, auth/sessões, times, chat, admin, CLI |
+| `src/db.rs` | Pool PostgreSQL (`DATABASE_URL`) e bootstrap do schema |
+| `src/config.rs` | Configuração de ambiente (IA/Cloudflare, APP_KEY, bcrypt, HTTP) |
+| `src/mail.rs` | E-mails de verificação/reset (Resend ou log) |
+| `src/error.rs` | `AppError` e formato JSON de erros de validação |
+| `src/services/` | Pokédex, cartas, competitivo, notícias, times, dano, busca, IA, embeddings, RAG, ferramentas e sincronizações |
+| `src/api.rs` | Cliente RPC unificado para web/native, token e URLs |
+| `src/types.rs` | DTOs serde compartilhados (camelCase) |
+| `src/format.rs` | Formatação de datas, preços, tipos e rótulos |
+| `src/pages/` | Páginas por domínio |
+| `src/components/` | Layout, chat, ícones, sprites, tiles e primitivos |
+| `database/schema.sql` | Schema PostgreSQL exato (37 tabelas, extensões, índices e constraints) |
+| `assets/` | CSS e marca, empacotados via `asset!` e `dx` |
+| `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` |
+| `Dioxus.toml` / `build.rs` | Configuração Dioxus e injeção de `CLAUDEMON_API_URL` |
 
-## Fluxo de uma página
+## Banco de dados
 
-1. Rota em `src/routes/web.rs` aponta para o handler.
-2. Handler lê `Query<T>`/parâmetros, chama um service e devolve `Inertia::render`
-   com props em `camelCase`.
-3. Service lê o banco (Pokédex) ou o cache (cartas); na Pokédex, a API externa
-   só é chamada pelo job de sincronização, que grava os DTOs no PostgreSQL.
-4. A página React renderiza; não há fetch externo no cliente.
+- PostgreSQL via SQLx (`DATABASE_URL`), com as extensões `vector` e `pg_trgm`.
+- O schema em `database/schema.sql` replica exatamente as migrations antigas:
+  `users`, `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs`,
+  `job_batches`, `job_batch_jobs`, `pokemon*`, `card_*`, `cards`,
+  `news_*`, `competitive_*`, `teams`, `team_pokemon`, `team_format_bans`,
+  `chat_conversations`, `chat_messages`, `documents`, `document_chunks`,
+  `migrations` e sequências/índices/constraints.
+- Em um banco existente (com `public.users`), o app **não** executa DDL nem
+  altera dados. Em banco vazio, `migrate`/primeira inicialização aplica o schema
+  completo.
+- `document_chunks.embedding` é `vector(768)` com índice HNSW
+  (`vector_cosine_ops`); índices `pg_trgm` aceleram as buscas de Pokémon,
+  cartas, notícias e competitivo.
 
-Erros de rede viram resposta de erro do Laravel, não página meio renderizada. A
-UI mostra estado vazio ou mensagem em português quando a API não tem dados.
+## Fluxo de uma requisição
 
-## Autenticação
+1. O navegador (SSR + hidratação) ou o app Android resolve a rota em `src/main.rs`.
+2. A página chama `api::get/post/put/delete` em `src/api.rs`.
+3. `api.rs` monta um `RpcRequest` (`method`, `path`, `body`, `token`) e invoca a
+   server function Dioxus `api_rpc`; o fullstack transporta a chamada via
+   `POST /api/rpc`.
+4. `src/server.rs` faz o dispatch do caminho lógico `/api/*`, valida a sessão,
+   chama o service em `src/services/` e devolve
+   `RpcResponse { status, body, token, clear_token }`.
+5. `src/api.rs` propaga o token quando recebido, limpa no logout e converte
+   erros para `ApiError` (`status`, `message`, `errors`).
+6. Em clientes nativos, caminhos `/media/...` recebem o prefixo da URL do portal.
 
-Cadastro, login, logout, verificação de e-mail, recuperação de senha e perfil usam
-o guard de sessão registrado em `src/app.rs` e `Authenticated<User>` nos handlers.
-As rotas de convidado passam por `RedirectIfAuthenticated`; as de conta, por
-`Authenticate`. O login preserva a URL pretendida, e o perfil exige a senha atual
-para alterar nome, e-mail ou senha. E-mails de verificação e reset são
-enfileirados; o reset guarda tokens no cache compartilhado. As mensagens de
-validação e os estados das páginas estão em pt-BR.
+## Autenticação e sessão
 
-## Notícias
+- Senhas são hash bcrypt `$2y$` compatível com os hashes existentes da tabela
+  `users` (`BCRYPT_ROUNDS`, padrão 12).
+- Login/cadastro criam uma linha em `sessions` (token opaco como `id`,
+  `user_id`, `payload`, `last_activity`). O token vai em `RpcResponse.token`,
+  fica em memória e em `localStorage` no web; logout remove a sessão.
+- Recuperação de senha usa a tabela `cache` (chave `password_reset:web:{id}`,
+  token com hash e validade de 60 minutos, janela de reenvio de 60s).
+- Verificação de e-mail gera link assinado com `APP_KEY` e validade de 60
+  minutos; a rota `/verify-email/:id/:hash` confirma pelo cliente autenticado.
+- O primeiro admin é promovido pelo comando `user:admin <email>`.
 
-Fontes RSS/Atom ficam em `news_sources`; a ingestão (`news:sync` e o job
-`IngestNewsSource`) deduplica por URL canônica, normaliza a data de publicação e
-sanitiza o conteúdo com `feed-rs`. Todo artigo entra como `draft`; publicar ou
-rejeitar exige `AdminPolicy` e registra revisor, data e nota em `news_reviews`.
-O primeiro admin é criado por `user:admin <email>`. O painel
-`/admin/noticias` lista rascunhos, histórico e a saúde das execuções. O portal
-público `/noticias` e `/noticias/{slug}` expõe apenas artigos `published`, com
-filtros por fonte/data, fonte original linkada e conteúdo sanitizado.
+## IA, RAG e ferramentas
 
-## Competitivo
+- `src/services/embeddings.rs` chama Workers AI/AI Gateway e valida vetores de
+  768 dimensões.
+- `src/services/rag.rs` indexa notícias publicadas, Pokédex, cartas e
+  competitivo em `documents`/`document_chunks`, de forma idempotente por hash;
+  reindexações substituem chunks sem duplicar. A busca combina distância de
+  cosseno (`<=>`) e texto (`ILIKE`).
+- `src/services/ai_chat.rs` mantém conversas em `chat_conversations`/
+  `chat_messages` (histórico de 12 mensagens, até 40 mensagens por conversa),
+  chama o provedor com `tools::definitions()` e executa até 3 ferramentas por
+  mensagem; salva tokens, modelo, citações e ferramentas usadas.
+- `src/services/tools.rs` expõe consultas tipadas a Pokédex, cartas, notícias,
+  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`).
 
-`competitive:sync <mês> <formato> <rating>` baixa o JSON de caos do Smogon,
-valida mês/formato/rating, calcula SHA-256 do conteúdo e importa snapshots,
-uso por Pokémon e breakdowns (moves, itens, habilidades, parceiros e spreads)
-em uma transação. O checksum evita reimportar o mesmo recorte; um recorte
-alterado substitui as linhas daquele período. `/competitivo` lista períodos e
-filtra por geração/formato/mês/rating; o detalhe mostra percentuais e a
-tendência contra o mês anterior. A fonte e a data de importação aparecem na UI.
+## Sincronizações
 
-## Acessibilidade e SEO
-
-Todas as páginas usam `AppLayout`, que oferece skip link para `#main-content`,
-landmarks e foco visível. Formulários usam `FormField` (label + erro associados);
-estados vazios/erro usam `EmptyState`/`ErrorState`, e `Skeleton`/`PageSkeleton`
-ficam disponíveis para conteúdo carregado depois. Metadados são definidos com
-`head::merge`: defaults em `src/app.rs`, títulos/descrições nos handlers e
-`hidden_from_robots` nas áreas de conta/admin. `/robots.txt` e `/sitemap.xml`
-são gerados em `src/http/handlers/seo.rs`; páginas privadas ficam fora do índice.
-
-## Times
-
-Usuários autenticados criam até seis slots em `/times`, com espécie existente na
-Pokédex, quatro moves, item, habilidade, natureza, EVs (0–252 por stat e até 508
-no total) e IVs (0–31). O formato precisa existir nos snapshots competitivos.
-`TeamPolicy` limita leitura/edição/exclusão ao dono. A validação aplica cláusula
-de espécie, cláusula de item em formatos `vgc`/`doubles` e bans cadastrados em
-`team_format_bans` para o formato. Cada time recebe um token público usado em
-`/times/publico/{token}`, que expõe apenas nome, formato e slots — nunca dados da
-conta.
+Comandos CLI (`cargo run --features server -- <comando>`):
+`pokemon:sync`, `cards:sync [all|tcg|pocket]`, `competitive:sync`, `news:sync`,
+`news:source:add`, `rag:index` e `user:admin`. As sincronizações registram
+execuções nas tabelas `*_sync_runs`/`news_ingestion_runs` e são idempotentes
+por hash/checksum. A publicação de notícia dispara indexação RAG em background.
 
 ## Operação
 
-`deploy/systemd/` traz unidades para app, worker e backup diário; `deploy/Caddyfile`
-é o template HTTPS. O runbook em [`deployment.md`](deployment.md) cobre deploy,
-rollback, restore, cron do scheduler, rotação de segredo e limites atuais.
-Backups usam `scripts/backup-postgres.sh` (pg_dump custom, checksum, retenção) e
-`scripts/restore-postgres.sh` (restore destrutivo em banco separado). Observabilidade
-e alertas não fazem parte desta entrega.
-
-## Segurança
-
-Rate limits ficam nas rotas (`Throttle`) e no login, que conta apenas falhas por
-e-mail + IP. `security_headers` adiciona CSP, `X-Frame-Options: DENY`,
-`nosniff`, Referrer-Policy, Permissions-Policy e HSTS quando `APP_URL` é HTTPS.
-O body é limitado globalmente a 1 MB (2 MB em multipart) e a ingestão de notícias
-rejeita URLs internas/loopback em cadastro e execução. Sessões usam os defaults
-seguros do framework (HttpOnly, SameSite=Lax, Secure conforme `APP_URL`). Detalhes
-e limites ajustáveis estão em [`security.md`](security.md).
-
-## Ferramentas do chat
-
-`src/services/tools.rs` registra apenas ferramentas tipadas: buscar/detalhar
-Pokémon, buscar carta, preço de carta, notícias publicadas e stats competitivos.
-Cada chamada valida argumentos por `serde`, retorna dados + `source`, `url`,
-`retrievedAt` e rótulo, e é limitada a três execuções por mensagem. O chat envia
-as definições ao provedor, executa somente nomes registrados e persiste as
-citações junto da resposta. Falha de ferramenta vira resultado de erro no
-contexto, sem derrubar o chat. Catálogo e extensão em [`chat-tools.md`](chat-tools.md).
-
-## Chat
-
-O chat autenticado usa Workers AI através do AI Gateway (`src/services/ai_chat.rs`),
-com histórico em `chat_conversations`/`chat_messages` e autorização por dono.
-Mensagens são limitadas a 2.000 caracteres, 10 envios/min por usuário e 40
-mensagens por conversa; tokens/modelo são registrados quando o provedor informa.
-O backend usa prompt de sistema em pt-BR e retorna erro honesto quando o provedor
-falha, sem resposta simulada. Ferramentas/citações e RAG ficam para #16/#17.
-Configuração e falhas esperadas estão em [`ai-chat.md`](ai-chat.md).
-
-## Busca global
-
-`/buscar?q=` consulta Pokémon, cartas, notícias publicadas e competitivo em
-quatro queries agrupadas, com limite de 5 por grupo e links diretos. O termo é
-preservado no cabeçalho; vazio mostra estado inicial e sem correspondência mostra
-sugestões. Índices GIN com `pg_trgm` aceleram os `contains` em `pokemon.name`,
-`cards.name`, `news_articles.title/summary` e `competitive_usage.pokemon_name`.
-Rascunhos/rejeitados nunca aparecem.
-
-## RAG
-
-`documents`/`document_chunks` guardam notícias publicadas chunkadas com embeddings
-de 768 dimensões e índice vetorial pgvector. `rag:index` e o job `IndexDocuments`
-são idempotentes por hash de conteúdo e substituem chunks ao reindexar; apenas
-artigos `published` entram. A busca combina similaridade vetorial e texto, com
-top-k, filtros de tipo/idioma e limite de custo. O resultado vira ferramenta do
-chat (`search_documents`) com trechos delimitados como dados não confiáveis e
-citações de documento/trecho. Detalhes em [`rag.md`](rag.md).
-
-## Avaliações do assistente
-
-`evals/assistant_cases.json` versiona perguntas, ferramentas esperadas, fatos,
-fontes e prazo de atualidade. O harness em `tests/assistant_eval.rs` roda no CI
-com provedor fake e falha se factual, ferramentas, citações, idioma ou atualidade
-ficarem abaixo do baseline. A mesma suíte pode ser executada com o provedor real
-via teste `--ignored`, fora da suíte padrão. Casos subjetivos têm roteiro de
-revisão humana em `evals/human-review.md`. Detalhes em
-[`assistant-evals.md`](assistant-evals.md).
-
-## Dano e análise
-
-O motor roda em Rust (`src/services/damage.rs`), sem chamada externa por
-request. Ele usa stats base da Pokédex, EVs/IVs, natureza, item, habilidade,
-STAB, efetividade, clima/terreno e crítico. A análise deriva fraquezas,
-resistências, imunidades, cobertura e velocidade. O cálculo é determinístico:
-nível 100, rolagem de 85%–100% do dano máximo, sem RNG. O catálogo de moves é
-estático e cobre os principais moves competitivos; moves fora dele retornam erro
-claro. Fórmula e limites estão em [`damage-formula.md`](damage-formula.md).
-
-## Privacidade e dados
-
-`/privacidade`, `/termos`, `/cookies` e `/contato` são públicas e linkadas no
-rodapé e no cadastro. O rodapé declara o projeto de fã sem vínculo com Nintendo,
-The Pokémon Company, Creatures ou Game Freak. Usuários autenticados podem baixar
-um JSON com seus dados em `/conta/dados` e excluir a conta em `/conta/excluir`,
-confirmando a senha atual e a palavra `EXCLUIR`; a exclusão remove o usuário e
-encerra a sessão. Backups podem permanecer por até 30 dias, como documentado.
-
-## Dados externos e cache
-
-- **PokéAPI** (`src/services/pokeapi.rs`): usada apenas pela sincronização. O
-  comando `pokemon:sync` e o job `SyncPokemon` percorrem a listagem em lotes,
-  fazem upsert por id com retries/backoff e registram origem, data da fonte e
-  contagens em `pokemon_sync_runs`. As páginas leem `src/services/pokedex.rs`
-  diretamente do PostgreSQL; não há chamada externa no request.
-- **TCGdex** (`src/services/tcgdex.rs`): usada apenas pela sincronização. O
-  comando `cards:sync` e o job `SyncCards` percorrem os sets por domínio (`tcg`
-  e `pocket`) em lotes, com retries/backoff e contagens em `card_sync_runs`.
-  Sets, cartas, variantes e snapshots de preço ficam no PostgreSQL; `/cartas`,
-  `/cartas/{id}` e os destaques da home leem `src/services/cards.rs`, sem
-  chamada externa no request. O detalhe monta o histórico por dia e variante a
-  partir dos snapshots. Preços vêm de `pricing.tcgplayer` (USD) e `pricing.cardmarket`
-  (EUR), mantendo variante e data da fonte; imagens usam a base do TCGdex com
-  `/high.webp`.
-
-Regras:
-
-- Toda chamada externa nova passa por um service com cache e tratamento de 404.
-- Timeout, status inesperado e payload inválido são erro do service, não do
-  handler.
-- Novos dados externos só entram em tabela por uma Issue de sincronização com
-  origem, data e idempotência; a Pokédex e as cartas seguem esse contrato.
-- Formatos e valores de preço são exibidos como vêm da fonte; converta moeda só
-  quando houver regra explícita.
-
-## Banco e estado
-
-A Pokédex é persistida no Postgres (Pokémon, tipos, habilidades, stats,
-espécie e execuções de sync). As cartas também são persistidas (sets, cartas,
-variantes e snapshots de preço por variante/moeda/dia), separadas por domínio
-`tcg` e `pocket`. O Postgres também guarda sessões e cache quando configurado.
-pgvector está aprovado apenas para a fase de busca/RAG; não introduza
-embeddings antes da Issue correspondente.
-
-## Ferramentas do chat
-
-`src/services/tools.rs` registra apenas ferramentas tipadas: buscar/detalhar
-Pokémon, buscar carta, preço de carta, notícias publicadas e stats competitivos.
-Cada chamada valida argumentos por `serde`, retorna dados + `source`, `url`,
-`retrievedAt` e rótulo, e é limitada a três execuções por mensagem. O chat envia
-as definições ao provedor, executa somente nomes registrados e persiste as
-citações junto da resposta. Falha de ferramenta vira resultado de erro no
-contexto, sem derrubar o chat. Catálogo e extensão em [`chat-tools.md`](chat-tools.md).
-
-## Chat
-
-A home tem um chat **demonstrativo**: responde localmente e deixa claro que a IA
-ainda não está conectada. Não simule uma resposta de provedor nem exponha chave
-de IA no frontend. A integração real (Workers AI/AI Gateway, limites e citações)
-tem Issue própria.
-
-## Native
-
-`native/` contém só o shell Tauri. O portal continua sendo o React/Inertia
-servido pelo Laravel. Configuração de release exige URL HTTPS e identificador
-explícitos; os testes de configuração rodam com `npm run native:test`.
-
-## Diretrizes
-
-- Handlers lean e resource-oriented; regra de domínio fica no service.
-- DTOs com `serde(rename_all = "camelCase")` para o frontend.
-- Sem segredo, token ou chave Cloudflare em `resources/js/`.
-- Toda chamada externa tem teste com fake; nenhum teste depende de rede.
-- Novas páginas seguem os componentes e o visual slate/emerald existentes.
+O servidor é um binário Rust (no deploy, o `server` fullstack gerado por
+`scripts/build-web.sh --locked` com o manifesto de assets do `dx`) que serve a
+API RPC e os assets do build web. Veja [`deployment.md`](deployment.md).

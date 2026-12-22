@@ -1,68 +1,72 @@
-# Laravel for Rust Application
+# Dioxus Fullstack + Native Application
 
-This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum server (`server` feature), the web client (`web` feature, WebAssembly) and the native Android client (`native` feature, Blitz/Vello/WGPU/Winit). The backend uses PostgreSQL with pgvector and the original schema; there is no Laravel backend, SQLite fallback, WebView shell, Tauri, React/Inertia layer or duplicate screen implementation.
 
 ## Workflow
 
 - Every change starts with a GitHub Issue classified as `tipo: correção`, `tipo: melhoria` or `tipo: nova função`, plus the applicable `área:*` labels. Use the templates in `.github/ISSUE_TEMPLATE/` and create one issue at a time.
 - Work on a branch from `main`: `<type>/<short-description>` (for example `feat/pokedex-filtros`). Never push to `main`.
-- One PR delivers one complete feature, including API, frontend and tests, and closes its Issue. Use `.github/pull_request_template.md`.
-- Before opening a PR, run the full gate locally: `npm run verify` (npm audit, Rust fmt/clippy/test, frontend types/lint/build and native test). The `pre-push` hook runs it automatically. Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed.
+- One PR delivers one complete feature, including RPC/server changes, Dioxus UI and tests, and closes its Issue. Use `.github/pull_request_template.md`.
+- Before opening a PR, run the full gate locally: `scripts/verify.sh` (fmt, clippy server, clippy wasm, tests with `--features server`, web build). Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed. The optional `pre-push` hook runs `scripts/verify.sh` after `git config core.hooksPath .githooks`.
+- The Android APK pipeline is `.github/workflows/android.yml` and can be reproduced locally with `scripts/build-android.sh` (requires Android SDK/NDK, JDK 21, Android Rust targets and DX CLI 0.7.10). Run it whenever `src/`, `android/`, `Cargo.toml` or Android packaging changes.
+- Production deploy runs through Gitea Actions (`.gitea/workflows/deploy.yml`) on the Gitea runner labeled `claudemon`; it runs `scripts/build-web.sh --locked` to build the web assets and the fullstack `server` binary (with the `dx` asset manifest), installs that binary, and runs `/opt/claudemon/scripts/deploy-server.sh`. Keep `deploy/systemd/*` and `deploy/Caddyfile` consistent with the Dioxus server/worker/backup units.
 - The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
 
 ## Project Layout
 
-- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
-- `src/http/handlers/` — Request handlers organized by resource.
-- `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
-- `src/models/` — Database models and factories.
-- `src/config/` — Application configuration structs.
-- `src/console/` — Console commands.
-- `src/events/` & `src/listeners/` — Application events and listeners.
-- `database/migrations/` — SQL migrations.
-- `resources/js/pages/` — Inertia React page components.
-- `tests/` — Feature and direct component tests (`#[laravel::test]`).
+- `src/main.rs` — Application entrypoint, route enum, shared `AppState`, CLI dispatch and client/server/native launch.
+- `src/rpc.rs` — Dioxus server functions (`POST /api/rpc` and `GET /api/account/export`).
+- `src/server.rs` — Server-only RPC dispatch, validation, auth/session, teams, chat, admin moderation, account export and CLI commands.
+- `src/db.rs` — PostgreSQL pool (`DATABASE_URL`), exact schema bootstrap (`database/schema.sql`) only when `public.users` is absent.
+- `src/config.rs` — Environment config (AI/Cloudflare, APP_URL/APP_KEY, bcrypt rounds, HTTP client).
+- `src/mail.rs` — Verification/reset e-mails (Resend if configured, otherwise log transport).
+- `src/error.rs` — `AppError` and JSON validation error shape.
+- `src/services/` — Domain services: `pokedex`, `cards`, `competitive`, `news`, `teams`, `damage`, `search`, `ai_chat`, `embeddings`, `rag`, `tools`, `news_ingest`, `pokeapi`, `pokemon_sync`, `tcgdex`, `cards_sync`, `competitive_sync`, `http`.
+- `src/api.rs` — Client RPC bridge for web and native, auth token storage (localStorage on web), media URL resolution and error shaping.
+- `src/types.rs` — Shared DTOs serialized as camelCase JSON.
+- `src/format.rs` — Locale/date/money/type formatting helpers.
+- `src/pages/` — Dioxus pages by domain (`home`, `pokedex`, `cards`, `search`, `news`, `competitive`, `teams`, `auth`, `profile`, `admin`, `legal`, `error`).
+- `src/components/` — Shared layout, chat, tiles, icons, sprites and UI primitives.
+- `database/schema.sql` — Exact PostgreSQL schema (37 tables, sequences, indexes, constraints, pgvector HNSW, pg_trgm).
+- `assets/` — CSS and brand assets bundled by Dioxus.
+- `android/MainActivity.kt` — `NativeActivity` subclass used by the pure native Android renderer.
+- `evals/assistant_cases.json` — Assistant evaluation dataset.
+- `scripts/verify.sh` — Local quality gate.
+- `scripts/build-web.sh` — `dx build --platform web --release` and asset copy into `public/assets`.
+- `scripts/build-android.sh` — `dx bundle --platform android --renderer native --release --package-types apk` → `dist/claudemon.apk`.
+- `scripts/backup-postgres.sh` / `restore-postgres.sh` — PostgreSQL backup/restore helpers.
+- `Dioxus.toml` / `build.rs` — Dioxus app/bundle config and native API URL injection.
 
 ## Commands
 
-- Run the full local gate: `npm run verify`
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
+- Run the full local gate: `scripts/verify.sh` (needs `DATABASE_URL` for PostgreSQL tests)
+- Run backend tests: `cargo test --features server`
 - Audit Rust dependencies: `cargo audit` (when `cargo-audit` is installed)
-- Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
-- Lint Rust: `cargo clippy --all-targets`
+- Apply schema to an empty database: `cargo run --features server -- migrate`
+- Run the server locally: `scripts/build-web.sh && DIOXUS_PUBLIC_PATH="$PWD/public" cargo run --features server` (uses `IP`/`PORT`, defaults `127.0.0.1:8080`; reads `.env`)
+- Sync commands: `pokemon:sync`, `cards:sync [all|tcg|pocket]`, `competitive:sync <month> <format> <rating>`, `news:sync [slug]`, `news:source:add <name> <feed> [--site-url <url>]`, `rag:index`, `user:admin <email>`
+- Build web assets: `scripts/build-web.sh` (needs `dx` 0.7.10 and `wasm32-unknown-unknown`)
+- Check native desktop client: `cargo check --features native` (needs system OpenSSL development files)
 - Format Rust: `cargo fmt`
-- Typecheck frontend: `npm run types:check`
-- Lint/format frontend: `npm run check` / `npm run check:fix`
-- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
-- Test the native shell configuration: `npm run native:test`
-- CI: `.github/workflows/ci.yml` runs Rust, frontend and native jobs on GitHub-hosted runners. Every PR runs the full gate, so the check can block a broken merge; docs-only pushes to `main` do not trigger it.
+- Lint server: `cargo clippy --all-targets --features server -- -D warnings`
+- Lint wasm client: `cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings`
+- Build Android APK: `scripts/build-android.sh`
+- CI: `.github/workflows/ci.yml` (GitHub-hosted `ubuntu-latest`, PostgreSQL pgvector + Rust + Dioxus web), `.github/workflows/android.yml` (native APK artifact) and Gitea deploy `.gitea/workflows/deploy.yml`.
+- Production deploy script: `scripts/deploy-server.sh` (config units/env, Postgres extensions, backup timer and Cloudflare tunnel).
 
 ## Conventions
 
-- Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
-- Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
-- Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
-- Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
-- Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+- Check sibling files before adding new code and match the application's existing patterns. Keep domain modules cohesive and group small related types rather than splitting every type into its own file.
+- Keep the API in `src/server.rs` resource-oriented under `/api/*` logical paths, dispatched through `src/rpc.rs`. Mutations return JSON in camelCase and validation errors in `{ "message": "...", "errors": { "field": ["..."] } }` shape with status 422.
+- The database schema in `database/schema.sql` must remain identical to the original PostgreSQL tables/columns/indexes, including `pgvector`. Never drop or destructively alter tables in a running installation.
+- Open web/chat/tools/RAG/embeddings/sync services live under `src/services/`. Do not reintroduce SQLite or embedded seed catalogs.
+- The frontend is one Dioxus codebase for web and native. Use `src/api.rs` for all server calls so both targets stay in sync; pages use `use_resource` and `api::get`/`post`/`put`/`delete`. Keep pages in `src/pages/`, shared UI in `src/components/`, styles in `assets/app.css`.
+- Keep the mobile renderer native: `dioxus/native` with `--renderer native`, `android/MainActivity.kt` extending `android.app.NativeActivity`, and `src/main.rs`'s `android_main` forwarding the `AndroidApp` to `blitz_shell::set_android_app`. Do not reintroduce `dioxus/mobile`, `dioxus/desktop`, `wry` or WebView activity glue.
+- Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure. Use comments sparingly—only for a non-obvious *why*.
+- Keep tests straightforward and focused on app behavior. Verify changes with real tests rather than throwaway scripts.
 
 ## Skills
 
-Load the relevant skill under `.agents/skills/` when working on these areas:
+Load the relevant skill under `.agents/skills/` when working on this area:
 
-- `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
-- `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
-- `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
-- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
-- `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
-- `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
-- `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
-
-## Claudemon Git conventions
-
-- Commit only when requested. Never commit on main or master.
-- Use task branches: `<type>/<TASK-KEY>-<description>` or `<type>/<description>`.
-- Conventional Commits in English: imperative lowercase summary, maximum 72 characters, no final period.
-- Stage only task files; no AI attribution footers.
-- The public portal uses the standard React/Inertia frontend. `native/` contains only the Tauri shell; do not duplicate screens or embed the Laravel server in it.
+- `dioxus-frontend` — Dioxus fullstack/native components, router, resources/forms, PostgreSQL-backed API, AI/RAG services, web + Android native builds, assets and CSS.

@@ -1,30 +1,42 @@
-# Guia de páginas e acessibilidade
+# Guia do frontend Dioxus
 
-Normas curtas para novas páginas Inertia.
+Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 
 ## Estrutura
 
-- Use `AppLayout`; o skip link aponta para `#main-content`.
-- Tenha um único `h1`, com `h2`/`h3` em ordem hierárquica.
-- Use `main`, `nav`, `header` e `footer` como landmarks; links internos usam `<Link>`.
-- Não remova o foco visível global; prefira `focus-visible`.
+- Rotas no enum `Route` em `src/main.rs` (`#[derive(Routable)]`). Páginas ficam em `src/pages/`, agrupadas por domínio; componentes reutilizáveis em `src/components/`. CSS em `assets/app.css` (sem Tailwind).
+- `AppLayout` em `src/components/layout.rs` envolve todas as rotas via `#[layout(...)]` e oferece skip link, header, busca global, navegação, footer e aviso de projeto de fã.
+- Use `Link` para navegação interna e `use_navigator().push(...)` após mutações. Filtros e paginação vivem na query string e aparecem como campos `Option<String>`/`Option<u32>` no enum `Route`.
 
-## Formulários e imagens
+## Dados e formulários
 
-- Use `FormField` para label, dica e erro associados.
-- Todo input/select precisa de label visível ou `aria-label` quando o desenho não tiver label.
-- Imagens informativas precisam de `alt`; imagens decorativas usam `alt=""` ou `aria-hidden`.
-- Mensagens de status usam `role="status"` (`StatusBanner`).
+- Carregue dados com `use_resource` chamando `api::get`/`api::post`/`api::put`/`api::delete` de `src/api.rs`; nunca chame HTTP diretamente nas páginas.
+- Enquanto `None`, renderize `PageSkeleton`; em `Err`, `ErrorState` com `error.status`/`error.message` (use `error.is_not_found()`/`is_unauthorized()`).
+- Formulários usam `FormField` (label + erro + dica), `StatusBanner` e `FormErrorSummary`. Erros de validação chegam em `ApiError.errors` com chaves como `email`, `password_confirmation`, `slots.0.species`.
+- Mutações enviam JSON, desabilitam o botão durante o envio (`processing`), atualizam `AppState.flash`, chamam `api::refresh_session(state)` quando a sessão muda e navegam para `response.redirect`.
+- Todo texto visível fica em pt-BR. Datas, moedas e rótulos de tipo usam `src/format.rs`.
 
-## Estados
+## Acessibilidade e imagens
 
-- Vazio: `EmptyState` com título, descrição e ação opcional.
-- Erro: `ErrorState` ou a página `Error`.
-- Carregamento: `Skeleton`/`PageSkeleton`, reservando a altura para evitar layout shift.
+- Tenha um único `h1` por página; use `section`, `header`, `main`, `nav` e `footer` como landmarks.
+- Não remova o `:focus-visible` global. Botões só com ícone precisam de `aria_label`.
+- Imagens informativas têm `alt`; decorativas usam `alt: ""` e `aria_hidden: "true"`.
+- Estados vazios usam `EmptyState` com título, descrição e ação opcional.
+- Imagens do banco usam URLs remotas/relativas retornadas pela API; em nativo, `src/api.rs` prefixa caminhos `/media/...` com a URL do portal.
 
-## Metadados
+## Plataformas
 
-- Defina `title` e `description` no handler com `head::merge`.
-- Áreas de conta/admin usam `hidden_from_robots()`.
-- Novas rotas públicas entram em `/sitemap.xml` e não entram nas regras `Disallow` do `robots.txt`.
-- Títulos e descrições devem ser factuais, em pt-BR e sem promessas de disponibilidade.
+- **Web**: feature `web` (`dioxus/web`, `web-sys`). Token de sessão em `localStorage` (`claudemon.auth`).
+- **Servidor**: feature `server` (`dioxus/server`, SQLx PostgreSQL, bcrypt, reqwest/feed-rs, etc.). O schema fica em `database/schema.sql` e os serviços em `src/services/`.
+- **Android nativo**: feature `native` (`dioxus/native`). `android/MainActivity.kt` estende `android.app.NativeActivity`; `src/main.rs` exporta `android_main`, chama `blitz_shell::set_android_app` e `dioxus::launch`. Build: `dx bundle --platform android --renderer native`.
+
+## Build e verificação
+
+```sh
+scripts/build-web.sh
+DIOXUS_PUBLIC_PATH="$PWD/public" cargo run --features server
+cargo fmt --check
+cargo clippy --all-targets --features server -- -D warnings
+cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings
+scripts/build-android.sh   # quando o pacote Android/nativo for afetado
+```

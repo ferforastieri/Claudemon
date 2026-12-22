@@ -11,7 +11,7 @@ body:
       id: contexto
       attributes:
           label: Contexto
-          description: O que está errado, onde e desde quando. Inclua ambiente (web, Tauri, versão) e passos para reproduzir.
+          description: O que está errado, onde e desde quando. Inclua ambiente (web, Android, versão) e passos para reproduzir.
           placeholder: |
               1. Abra /cartas
               2. Busque "charizard"

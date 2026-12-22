@@ -7,6 +7,14 @@ APP_DIR="${APP_DIR:-/opt/claudemon}"
 : "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID is required}"
 : "${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
+CLOUDFLARE_AI_GATEWAY_ID="${CLOUDFLARE_AI_GATEWAY_ID:-}"
+RESEND_API_KEY="${RESEND_API_KEY:-}"
+
+if [ -n "$RESEND_API_KEY" ]; then
+    MAIL_MAILER="resend"
+else
+    MAIL_MAILER="log"
+fi
 
 DATABASE_URL="postgres://claudemon:${DB_PASSWORD}@127.0.0.1/claudemon"
 
@@ -15,41 +23,25 @@ cat > /etc/claudemon/claudemon.env <<ENV
 APP_NAME=Claudemon
 APP_ENV=production
 APP_KEY=${APP_KEY}
-APP_DEBUG=false
 APP_URL=https://claudemon.vira.ia.br
 
 LOG_CHANNEL=stderr
 LOG_LEVEL=info
 
-DB_CONNECTION=postgres
 DATABASE_URL=${DATABASE_URL}
-
-SESSION_DRIVER=database
-SESSION_LIFETIME=120
-SESSION_ENCRYPT=true
-SESSION_HTTP_ONLY=true
-SESSION_SAME_SITE=lax
-SESSION_TABLE=sessions
-
-CACHE_STORE=database
-DB_CACHE_TABLE=cache
-DB_CACHE_LOCK_TABLE=cache_locks
-
-QUEUE_CONNECTION=database
-DB_QUEUE_TABLE=jobs
-DB_QUEUE=default
-DB_QUEUE_FAILED_TABLE=failed_jobs
+IP=127.0.0.1
+PORT=8000
+DIOXUS_PUBLIC_PATH=${APP_DIR}/public
 
 BCRYPT_ROUNDS=12
-FILESYSTEM_DISK=local
-MAIL_MAILER=log
+MAIL_MAILER=${MAIL_MAILER}
 MAIL_FROM_ADDRESS=hello@claudemon.vira.ia.br
 MAIL_FROM_NAME="Claudemon"
-INERTIA_SSR=false
+RESEND_API_KEY=${RESEND_API_KEY}
 
 CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
 CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
-CLOUDFLARE_AI_GATEWAY_ID=
+CLOUDFLARE_AI_GATEWAY_ID=${CLOUDFLARE_AI_GATEWAY_ID}
 CLOUDFLARE_AI_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast
 AI_CHAT_TIMEOUT=30
 CLOUDFLARE_AI_EMBEDDING_MODEL=@cf/baai/bge-base-en-v1.5
@@ -82,11 +74,7 @@ install -m 0644 "$APP_DIR/deploy/systemd/claudemon-backup.service" /etc/systemd/
 install -m 0644 "$APP_DIR/deploy/systemd/claudemon-backup.timer" /etc/systemd/system/
 install -m 0644 "$APP_DIR/deploy/systemd/cloudflared-claudemon.service" /etc/systemd/system/
 chmod 0755 "$APP_DIR/scripts/backup-postgres.sh" "$APP_DIR/scripts/restore-postgres.sh"
-
-cat > /etc/cron.d/claudemon <<'CRON'
-* * * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon schedule:run >/dev/null 2>&1
-CRON
-chmod 0644 /etc/cron.d/claudemon
+rm -f /etc/cron.d/claudemon
 
 install -d -m 0700 -o root -g root /etc/cloudflared
 printf '%s' "$CLOUDFLARE_TUNNEL_TOKEN" > /etc/cloudflared/tunnel.token
@@ -96,9 +84,9 @@ chmod 0600 /etc/cloudflared/tunnel.token
 chown -R claudemon:claudemon "$APP_DIR"
 install -m 0755 "$APP_DIR/scripts/deploy-server.sh" /usr/local/sbin/claudemon-deploy
 
-runuser -u claudemon -- bash -c "cd '$APP_DIR' && set -a && . /etc/claudemon/claudemon.env && set +a && ./claudemon migrate --force"
+runuser -u claudemon -- bash -c "cd '$APP_DIR' && set -a && . /etc/claudemon/claudemon.env && set +a && ./claudemon migrate"
 
 systemctl daemon-reload
 systemctl enable claudemon-app claudemon-worker claudemon-backup.timer cloudflared-claudemon
 systemctl restart claudemon-app claudemon-worker cloudflared-claudemon
-systemctl start claudemon-backup.timer
+systemctl restart claudemon-backup.timer

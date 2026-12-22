@@ -1,110 +1,95 @@
 # Pipeline de qualidade
 
-A esteira roda no **runner hospedado pelo GitHub** (`ubuntu-latest`), de graça
-porque o repositório é público. O workflow é `.github/workflows/ci.yml`.
+A CI de pull request roda no **GitHub em `ubuntu-latest`** com um service
+container PostgreSQL `pgvector/pgvector:pg18`. O workflow fica em
+`.github/workflows/ci.yml`; o APK nativo fica em `.github/workflows/android.yml`.
+O deploy de produção é separado e roda no **Gitea Actions** em
+`.gitea/workflows/deploy.yml` usando o runner Gitea com label `claudemon`.
 
-O mesmo portão local é `npm run verify`; o hook `pre-push` executa esse comando
-antes de cada push. A CI repete o gate e acrescenta o `cargo audit`.
+O mesmo portão local é `scripts/verify.sh`; o hook `pre-push` opcional executa
+esse comando antes de cada push após `git config core.hooksPath .githooks`.
 
 ## O que roda
 
 | Job | Comandos |
 |---|---|
-| Rust | `cargo audit` (raiz e native) · `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` |
-| Frontend | `npm ci` · `npm audit --audit-level=high --omit=dev` · `npm run types:check` · `npm run check` · `npm run build` |
-| Native | `npm run native:test` · `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` · `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` |
+| GitHub CI: Backend + Dioxus web | `cargo audit` · `cargo run --features server -- migrate` · `scripts/verify.sh` (fmt, clippy `--features server`, clippy wasm `--features web`, `cargo test --features server` e `scripts/build-web.sh`) |
+| GitHub CI: Android APK | `scripts/build-android.sh` (Dioxus CLI 0.7.10, `--renderer native`, targets Android, SDK/NDK, JDK) e upload de `dist/claudemon.apk` |
+| Gitea Deploy (main / manual) | atualiza `/opt/claudemon`, `scripts/build-web.sh --locked` (assets + binário fullstack `server` do `dx`), instala binário, `/opt/claudemon/scripts/deploy-server.sh`, health check RPC |
 
-Os testes Rust usam um Postgres real. O workflow sobe `pgvector/pgvector:pg18`
-como service container na porta `55432` e aponta `DATABASE_URL` para ele; o
-harness de teste cria e recria os bancos descartáveis, então o servidor não
-precisa de um Postgres de teste permanente.
-
-Todo PR roda o gate completo, inclusive PR que só mexe em `*.md` ou
-`.claude/**`: o check é obrigatório no merge e um PR de documentação que pula o
-job ficaria travado. No push para `main`, mudança de docs não dispara.
+Os testes de servidor usam PostgreSQL real. O workflow do GitHub sobe
+`pgvector/pgvector:pg18` na porta `5432` e aponta
+`DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/claudemon`.
+`database/schema.sql` cria as extensões `vector` e `pg_trgm` e as tabelas
+exatamente como o schema original. O `cargo audit` usa `.cargo/audit.toml` com
+as duas advisories de quick-xml da stack opcional de acessibilidade desktop
+Linux documentadas em `security.md`; o restante precisa ficar limpo.
 
 ## Portão local
 
 ```sh
-npm run verify
+export DATABASE_URL=postgres://postgres@127.0.0.1/claudemon
+scripts/verify.sh
 ```
 
 O comando roda, em sequência:
 
-1. `npm audit --audit-level=high --omit=dev`;
-2. `cargo fmt --check`;
-3. `cargo clippy --all-targets -- -D warnings`;
-4. `cargo test`;
-5. `npm run types:check`;
-6. `npm run check`;
-7. `npm run build`;
-8. `npm run native:test`.
+1. `cargo fmt --check`;
+2. `cargo clippy --all-targets --features server -- -D warnings`;
+3. `cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings`;
+4. `cargo test --features server`;
+5. `scripts/build-web.sh` (build `dx` e cópia dos assets para `public/assets`).
 
-Ele exige o Postgres de desenvolvimento e as dependências nativas do Tauri. O
-`cargo audit` fica na CI para não obrigar `cargo-audit` na máquina de todo mundo;
-quem quiser rodar antes instala com `cargo install cargo-audit --locked` e
-executa `cargo audit`.
+Ele exige PostgreSQL de desenvolvimento com pgvector, o CLI Dioxus (`dx`
+0.7.10) e o alvo `wasm32-unknown-unknown`. O `cargo audit` fica na CI para não
+obrigar `cargo-audit` na máquina de todo mundo. O APK é gerado no workflow
+Android ou localmente com `scripts/build-android.sh` (SDK/NDK/Java).
 
 ## Hooks locais
 
-O script `prepare` do `package.json` liga `.githooks` via `core.hooksPath` após
-`npm install`/`npm ci`:
+Ative uma vez após clonar:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 - `commit-msg` valida Conventional Commits e o header de 72 caracteres;
-- `pre-push` roda `npm run verify` quando o push tem código; push só de `*.md`
-  ou `.claude/**` é liberado como no CI.
+- `pre-push` roda `scripts/verify.sh` quando o push tem código; push só de
+  `*.md` ou `.claude/**` é liberado como no CI.
 
 Emergência: `git push --no-verify` pula o hook, mas a CI continua rodando o gate
 completo. Não use como rotina.
 
 ## Supply chain
 
-- `cargo audit` no job Rust, instalado com `taiki-e/install-action`, cobre o
-  `Cargo.lock` da raiz e o do `native/src-tauri`; advisory falha o PR.
-- `npm audit --audit-level=high --omit=dev` no job Frontend e no `verify`;
-  vulnerabilidade alta/crítica em dependência de produção falha.
-- Dependabot semanal para Cargo raiz, Cargo do `native/src-tauri`, npm e GitHub
-  Actions em `.github/dependabot.yml`; atualizações minor/patch chegam agrupadas.
+- `cargo audit` no job do GitHub, cobrindo o `Cargo.lock` da raiz.
+- Dependabot semanal para Cargo e GitHub Actions.
 - Confirme `Secret scanning` e `Push protection` em **Settings → Code security**
-  (repositório público). Nunca comite `.env`, token ou chave Cloudflare.
+  (repositório público). Nunca comite `.env`, token, chave Cloudflare/Resend ou
+  secrets de deploy.
 
-## Runner
+## Gitea runner de deploy
 
-A esteira usa o runner hospedado pelo GitHub (`ubuntu-latest`). Repositório
-público não consome minutos pagos e não há runner para instalar, atualizar ou
-remover.
-
-O job não recebe segredo: `permissions: contents: read` e nenhum `secrets.*` no
-workflow. Por isso PR de fork roda igual, sem risco para o servidor pessoal.
-Não troque para `pull_request_target`: isso daria segredos a código de terceiro.
-
-As dependências de sistema entram por `apt-get` nos jobs Rust (OpenSSL) e Native
-(Tauri); Cargo e npm usam cache das actions.
+O runner Gitea preparado no servidor precisa estar online com o label
+`claudemon` (o mesmo usado em `.gitea/workflows/deploy.yml`). Ele executa o
+deploy em `/opt/claudemon` com os secrets `APP_KEY`, `DB_PASSWORD`,
+`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_AI_GATEWAY_ID` (opcional), `CLOUDFLARE_TUNNEL_TOKEN` e
+`RESEND_API_KEY` (opcional). O runner do Gitea não executa workflows do GitHub;
+são esteiras separadas.
 
 ## Antes de abrir o PR
 
-Rode o portão com o Postgres de desenvolvimento disponível:
-
 ```sh
-npm run verify
+DATABASE_URL=... scripts/verify.sh
 ```
 
-O hook `pre-push` repete esse comando. A CI precisa de crates.io, npm e GitHub
-para baixar dependências, mas **não** chama PokéAPI nem TCGdex: os testes usam
-fake e o build não busca dados externos. Rede para essas APIs só é necessária ao
-rodar a aplicação em desenvolvimento.
-
-Se o PR tocar `native/`, rode também o que o job Native executa:
+Se o PR tocar `src/`, `android/`, `Dioxus.toml`, `Cargo.toml` ou o empacotamento
+Android, rode também:
 
 ```sh
-npm run native:test
-cargo fmt --manifest-path native/src-tauri/Cargo.toml --check
-cargo check --manifest-path native/src-tauri/Cargo.toml --locked
+scripts/build-android.sh
 ```
 
-## Deploy
-
-O deploy de produção roda no Gitea Actions (`.gitea/workflows/deploy.yml`) a
-cada push em `main`, num runner self-hosted da máquina `claudemon`. O GitHub
-Actions só valida o código; não publica. Segredos de produção ficam no Gitea e
-nunca entram no workflow do GitHub nem no repositório.
+A CI precisa de crates.io, GitHub e Docker para o service container; os testes
+não chamam APIs externas de dados nem Workers AI.

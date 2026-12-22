@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Portao de qualidade antes do push. Roda `npm run verify`, o mesmo conjunto
-# documentado em .claude/docs/quality-pipeline.md. Ligado por `core.hooksPath`
-# no script `prepare` do package.json.
+# Portao de qualidade antes do push. Roda `scripts/verify.sh`, o mesmo conjunto
+# documentado em .claude/docs/quality-pipeline.md. Ative com:
+#   git config core.hooksPath .githooks
 #
 # Push so de docs (*.md e .claude/) pula. Emergencia: `git push --no-verify`,
 # e o PR vai sem o portao local; a CI ainda roda o gate completo.
@@ -32,8 +32,8 @@ if [ "$full" = 0 ]; then
   fi
 fi
 
-echo "pre-push: npm run verify (pule com --no-verify so em emergencia)" >&2
-if ! npm run verify; then
+echo "pre-push: scripts/verify.sh (pule com --no-verify so em emergencia)" >&2
+if ! scripts/verify.sh; then
   echo >&2
   echo "pre-push: verify falhou, push cancelado." >&2
   exit 1

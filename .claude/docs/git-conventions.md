@@ -89,7 +89,7 @@ Antes de abrir, rode o portão local descrito em
 
 ## Hook de commit
 
-O script `prepare` liga `.githooks` após `npm install`/`npm ci`. O hook
+Ative os hooks com `git config core.hooksPath .githooks`. O hook
 `commit-msg` rejeita header fora do padrão ou com mais de 72 caracteres; o
-`pre-push` roda `npm run verify`. Ver
+`pre-push` roda `scripts/verify.sh`. Ver
 [`quality-pipeline.md`](quality-pipeline.md#hooks-locais).

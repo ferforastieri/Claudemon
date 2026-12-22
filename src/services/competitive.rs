@@ -1,255 +1,252 @@
 use std::collections::HashMap;
 
-use laravel::time::Timestamp;
-use serde::Serialize;
+use crate::sqlx::{PgPool, Row};
+use chrono::NaiveDateTime;
 
-use crate::models::{CompetitiveEntry, CompetitiveSnapshot, CompetitiveUsage, Pokemon};
+use crate::db::format_timestamp;
+use crate::error::AppResult;
 use crate::services::species_key;
+use crate::types::{
+    CompetitiveDetail, CompetitiveEntry, CompetitiveGroup, CompetitiveIndexData, CompetitivePeriod, CompetitiveUsageRow,
+};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PeriodOption {
-    pub id: i64,
-    pub generation: String,
-    pub format: String,
-    pub month: String,
-    pub rating: String,
-    pub cutoff: f64,
-    pub battles: i64,
-    pub source_url: String,
-    pub fetched_at: Timestamp,
+struct SnapshotRow {
+    id: i64,
+    generation: String,
+    format: String,
+    month: String,
+    rating: String,
+    cutoff: f64,
+    battles: i64,
+    source_url: String,
+    fetched_at: NaiveDateTime,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UsageRow {
-    pub id: i64,
-    pub rank: i32,
-    pub name: String,
-    pub pokemon_id: Option<i64>,
-    pub usage: f64,
-    pub raw_count: i64,
-    pub delta: Option<f64>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EntryRow {
-    pub name: String,
-    pub percent: f64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EntryGroup {
-    pub kind: String,
-    pub entries: Vec<EntryRow>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IndexData {
-    pub periods: Vec<PeriodOption>,
-    pub selected: Option<PeriodOption>,
-    pub usage: Vec<UsageRow>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DetailData {
-    pub id: i64,
-    pub rank: i32,
-    pub name: String,
-    pub pokemon_id: Option<i64>,
-    pub usage: f64,
-    pub raw_count: i64,
-    pub delta: Option<f64>,
-    pub snapshot: PeriodOption,
-    pub groups: Vec<EntryGroup>,
-}
-
-pub async fn index(generation: &str, format: &str, month: &str, rating: &str) -> laravel::Result<IndexData> {
-    let periods = periods().await?;
-    let mut builder = CompetitiveSnapshot::query();
-
-    if !generation.trim().is_empty() {
-        builder = builder.filter(CompetitiveSnapshot::generation.eq(generation.trim()));
+impl SnapshotRow {
+    fn from_row(row: &crate::sqlx::postgres::PgRow) -> Self {
+        Self {
+            id: row.get("id"),
+            generation: row.get("generation"),
+            format: row.get("format"),
+            month: row.get("month"),
+            rating: row.get("rating"),
+            cutoff: row.get("cutoff"),
+            battles: row.get("battles"),
+            source_url: row.get("source_url"),
+            fetched_at: row.get("fetched_at"),
+        }
     }
 
-    if !format.trim().is_empty() {
-        builder = builder.filter(CompetitiveSnapshot::format.eq(format.trim()));
+    fn period(&self) -> CompetitivePeriod {
+        CompetitivePeriod {
+            id: self.id,
+            generation: self.generation.clone(),
+            format: self.format.clone(),
+            month: self.month.clone(),
+            rating: self.rating.clone(),
+            cutoff: self.cutoff,
+            battles: self.battles,
+            source_url: self.source_url.clone(),
+            fetched_at: format_timestamp(self.fetched_at),
+        }
     }
+}
 
-    if !month.trim().is_empty() {
-        builder = builder.filter(CompetitiveSnapshot::month.eq(month.trim()));
-    }
+pub async fn index(
+    pool: &PgPool,
+    generation: &str,
+    format: &str,
+    month: &str,
+    rating: &str,
+) -> AppResult<CompetitiveIndexData> {
+    let periods = periods(pool).await?;
 
-    if !rating.trim().is_empty() {
-        builder = builder.filter(CompetitiveSnapshot::rating.eq(rating.trim()));
-    }
-
-    let selected = builder
-        .order_by(CompetitiveSnapshot::month.desc())
-        .order_by(CompetitiveSnapshot::format)
-        .order_by(CompetitiveSnapshot::rating)
-        .first()
-        .await?;
-
+    let selected = crate::sqlx::query(
+        "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
+         FROM competitive_snapshots
+         WHERE ($1 = '' OR generation = $1)
+           AND ($2 = '' OR format = $2)
+           AND ($3 = '' OR month = $3)
+           AND ($4 = '' OR rating = $4)
+         ORDER BY month DESC, format, rating LIMIT 1",
+    )
+    .bind(generation.trim())
+    .bind(format.trim())
+    .bind(month.trim())
+    .bind(rating.trim())
+    .fetch_optional(pool)
+    .await?;
     let Some(selected) = selected else {
-        return Ok(IndexData {
+        return Ok(CompetitiveIndexData {
             periods,
             selected: None,
             usage: Vec::new(),
         });
     };
-
-    let pokemon_ids = pokemon_ids().await?;
-    let previous = previous_snapshot(&selected).await?;
+    let selected = SnapshotRow::from_row(&selected);
+    let pokemon_ids = pokemon_ids(pool).await?;
+    let previous = previous_snapshot(pool, &selected).await?;
     let previous_usage = match &previous {
-        Some(previous) => usage_map(previous.id).await?,
+        Some(previous) => usage_map(pool, previous.id).await?,
         None => HashMap::new(),
     };
-    let usage = CompetitiveUsage::query()
-        .filter(CompetitiveUsage::snapshot_id.eq(selected.id))
-        .order_by(CompetitiveUsage::rank)
-        .get()
-        .await?
+    let rows = crate::sqlx::query(
+        "SELECT id, pokemon_name, rank, usage, raw_count FROM competitive_usage
+         WHERE snapshot_id = $1 ORDER BY rank",
+    )
+    .bind(selected.id)
+    .fetch_all(pool)
+    .await?;
+    let usage = rows
         .into_iter()
-        .map(|usage| UsageRow {
-            id: usage.id,
-            rank: usage.rank,
-            name: usage.pokemon_name.clone(),
-            pokemon_id: pokemon_ids.get(&species_key(&usage.pokemon_name)).copied(),
-            usage: usage.usage,
-            raw_count: usage.raw_count,
-            delta: previous_usage
-                .get(&usage.pokemon_name)
-                .map(|previous| usage.usage - previous),
+        .map(|row| {
+            let name: String = row.get("pokemon_name");
+            let current_usage: f64 = row.get("usage");
+            CompetitiveUsageRow {
+                id: row.get("id"),
+                rank: row.get("rank"),
+                pokemon_id: pokemon_ids.get(&species_key(&name)).copied(),
+                delta: previous_usage.get(&name).map(|previous| current_usage - previous),
+                name,
+                usage: current_usage,
+                raw_count: row.get("raw_count"),
+            }
         })
         .collect();
 
-    Ok(IndexData {
-        selected: Some(period(&selected)),
+    Ok(CompetitiveIndexData {
+        selected: Some(selected.period()),
         periods,
         usage,
     })
 }
 
-pub async fn detail(id: i64) -> laravel::Result<Option<DetailData>> {
-    let Some(usage) = CompetitiveUsage::find(id).await? else {
+pub async fn detail(pool: &PgPool, id: i64) -> AppResult<Option<CompetitiveDetail>> {
+    let usage = crate::sqlx::query(
+        "SELECT id, snapshot_id, pokemon_name, rank, usage, raw_count FROM competitive_usage WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(usage) = usage else {
         return Ok(None);
     };
-    let Some(snapshot) = CompetitiveSnapshot::find(usage.snapshot_id).await? else {
+    let snapshot_id: i64 = usage.get("snapshot_id");
+    let snapshot = crate::sqlx::query(
+        "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
+         FROM competitive_snapshots WHERE id = $1",
+    )
+    .bind(snapshot_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(snapshot) = snapshot else {
         return Ok(None);
     };
-    let previous = previous_snapshot(&snapshot).await?;
-    let pokemon_id = Pokemon::query()
-        .get()
+    let snapshot = SnapshotRow::from_row(&snapshot);
+    let previous = previous_snapshot(pool, &snapshot).await?;
+    let pokemon_name: String = usage.get("pokemon_name");
+    let pokemon_id = crate::sqlx::query("SELECT id, name FROM pokemon")
+        .fetch_all(pool)
         .await?
         .into_iter()
-        .find(|pokemon| species_key(&pokemon.name) == species_key(&usage.pokemon_name))
-        .map(|pokemon| pokemon.id);
+        .find(|row| species_key(&row.get::<String, _>("name")) == species_key(&pokemon_name))
+        .map(|row| row.get::<i64, _>("id"));
     let delta = match previous {
-        Some(previous) => CompetitiveUsage::query()
-            .filter(CompetitiveUsage::snapshot_id.eq(previous.id))
-            .filter(CompetitiveUsage::pokemon_name.eq(&usage.pokemon_name))
-            .first()
-            .await?
-            .map(|previous| usage.usage - previous.usage),
+        Some(previous) => crate::sqlx::query_scalar::<_, f64>(
+            "SELECT usage FROM competitive_usage WHERE snapshot_id = $1 AND pokemon_name = $2 LIMIT 1",
+        )
+        .bind(previous.id)
+        .bind(&pokemon_name)
+        .fetch_optional(pool)
+        .await?
+        .map(|previous_usage| usage.get::<f64, _>("usage") - previous_usage),
         None => None,
     };
 
-    let rows = CompetitiveEntry::query()
-        .filter(CompetitiveEntry::usage_id.eq(usage.id))
-        .order_by(CompetitiveEntry::kind)
-        .order_by(CompetitiveEntry::sort_order)
-        .get()
-        .await?;
-    let mut grouped: HashMap<String, Vec<EntryRow>> = HashMap::new();
+    let rows = crate::sqlx::query(
+        "SELECT kind, name, percent FROM competitive_entries
+         WHERE usage_id = $1 ORDER BY kind, sort_order",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    let mut grouped: HashMap<String, Vec<CompetitiveEntry>> = HashMap::new();
     for row in rows {
-        grouped.entry(row.kind).or_default().push(EntryRow {
-            name: row.name,
-            percent: row.percent,
+        grouped.entry(row.get("kind")).or_default().push(CompetitiveEntry {
+            name: row.get("name"),
+            percent: row.get("percent"),
         });
     }
-
     let mut groups = Vec::new();
     for kind in ["moves", "items", "abilities", "partners", "spreads"] {
         if let Some(entries) = grouped.remove(kind) {
-            groups.push(EntryGroup {
+            groups.push(CompetitiveGroup {
                 kind: kind.to_string(),
                 entries,
             });
         }
     }
-    for (kind, entries) in grouped {
-        groups.push(EntryGroup { kind, entries });
+    let mut rest: Vec<_> = grouped.into_iter().collect();
+    rest.sort_by(|left, right| left.0.cmp(&right.0));
+    for (kind, entries) in rest {
+        groups.push(CompetitiveGroup { kind, entries });
     }
 
-    Ok(Some(DetailData {
-        id: usage.id,
-        rank: usage.rank,
-        name: usage.pokemon_name,
+    Ok(Some(CompetitiveDetail {
+        id,
+        rank: usage.get("rank"),
+        name: pokemon_name,
         pokemon_id,
-        usage: usage.usage,
-        raw_count: usage.raw_count,
+        usage: usage.get("usage"),
+        raw_count: usage.get("raw_count"),
         delta,
-        snapshot: period(&snapshot),
+        snapshot: snapshot.period(),
         groups,
     }))
 }
 
-async fn pokemon_ids() -> laravel::Result<std::collections::HashMap<String, i64>> {
-    Ok(Pokemon::query()
-        .get()
+async fn pokemon_ids(pool: &PgPool) -> AppResult<HashMap<String, i64>> {
+    Ok(crate::sqlx::query("SELECT id, name FROM pokemon")
+        .fetch_all(pool)
         .await?
         .into_iter()
-        .map(|pokemon| (species_key(&pokemon.name), pokemon.id))
+        .map(|row| (species_key(&row.get::<String, _>("name")), row.get("id")))
         .collect())
 }
 
-async fn periods() -> laravel::Result<Vec<PeriodOption>> {
-    Ok(CompetitiveSnapshot::query()
-        .order_by(CompetitiveSnapshot::month.desc())
-        .order_by(CompetitiveSnapshot::format)
-        .order_by(CompetitiveSnapshot::rating)
-        .get()
-        .await?
-        .into_iter()
-        .map(|snapshot| period(&snapshot))
-        .collect())
+async fn periods(pool: &PgPool) -> AppResult<Vec<CompetitivePeriod>> {
+    let rows = crate::sqlx::query(
+        "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
+         FROM competitive_snapshots ORDER BY month DESC, format, rating",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.iter().map(|row| SnapshotRow::from_row(row).period()).collect())
 }
 
-async fn previous_snapshot(snapshot: &CompetitiveSnapshot) -> laravel::Result<Option<CompetitiveSnapshot>> {
-    CompetitiveSnapshot::query()
-        .filter(CompetitiveSnapshot::format.eq(&snapshot.format))
-        .filter(CompetitiveSnapshot::rating.eq(&snapshot.rating))
-        .filter(CompetitiveSnapshot::month.lt(&snapshot.month))
-        .order_by(CompetitiveSnapshot::month.desc())
-        .first()
-        .await
+async fn previous_snapshot(pool: &PgPool, snapshot: &SnapshotRow) -> AppResult<Option<SnapshotRow>> {
+    let row = crate::sqlx::query(
+        "SELECT id, generation, format, month, rating, cutoff, battles, source_url, fetched_at
+         FROM competitive_snapshots
+         WHERE format = $1 AND rating = $2 AND month < $3
+         ORDER BY month DESC LIMIT 1",
+    )
+    .bind(&snapshot.format)
+    .bind(&snapshot.rating)
+    .bind(&snapshot.month)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.as_ref().map(SnapshotRow::from_row))
 }
 
-async fn usage_map(snapshot_id: i64) -> laravel::Result<HashMap<String, f64>> {
-    Ok(CompetitiveUsage::query()
-        .filter(CompetitiveUsage::snapshot_id.eq(snapshot_id))
-        .get()
-        .await?
-        .into_iter()
-        .map(|usage| (usage.pokemon_name, usage.usage))
-        .collect())
-}
-
-fn period(snapshot: &CompetitiveSnapshot) -> PeriodOption {
-    PeriodOption {
-        id: snapshot.id,
-        generation: snapshot.generation.clone(),
-        format: snapshot.format.clone(),
-        month: snapshot.month.clone(),
-        rating: snapshot.rating.clone(),
-        cutoff: snapshot.cutoff,
-        battles: snapshot.battles,
-        source_url: snapshot.source_url.clone(),
-        fetched_at: snapshot.fetched_at,
-    }
+async fn usage_map(pool: &PgPool, snapshot_id: i64) -> AppResult<HashMap<String, f64>> {
+    Ok(
+        crate::sqlx::query("SELECT pokemon_name, usage FROM competitive_usage WHERE snapshot_id = $1")
+            .bind(snapshot_id)
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|row| (row.get("pokemon_name"), row.get("usage")))
+            .collect(),
+    )
 }

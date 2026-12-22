@@ -1,5 +1,5 @@
 [Unit]
-Description=Claudemon queue worker
+Description=Claudemon scheduled tasks worker
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -9,7 +9,7 @@ User=claudemon
 Group=claudemon
 WorkingDirectory=/opt/claudemon
 EnvironmentFile=/etc/claudemon/claudemon.env
-ExecStart=/opt/claudemon/claudemon queue:work
+ExecStart=/opt/claudemon/claudemon schedule:work
 Restart=always
 RestartSec=5
 

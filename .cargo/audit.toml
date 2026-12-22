@@ -1,0 +1,8 @@
+[advisories]
+# quick-xml 0.30 is pulled only by zbus_xml via the optional Linux desktop
+# accessibility stack (accesskit_winit -> accesskit_unix -> zbus). It parses
+# system D-Bus XML, not user input, and is not compiled into server/web/Android.
+ignore = [
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]

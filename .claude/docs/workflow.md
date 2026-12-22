@@ -42,8 +42,8 @@ Cada PR entrega uma funcionalidade inteira, não um passo dela:
 
 - **Agrupe.** Correção pequena, ajuste de teste e refatoração entram dentro do PR
   da feature a que pertencem.
-- **API + front da mesma feature no mesmo PR.** Não abra um PR só da API e outro
-  só da tela, salvo quando o tamanho tornar a revisão impossível.
+- **RPC + UI no mesmo PR.** Mudança de API em `src/rpc.rs`/`src/server.rs` e a
+  tela Dioxus correspondente entram juntas.
 - **Sem PR empilhado por padrão.** Empilhar multiplica conflitos; só quando a
   feature for grande demais para um PR revisável.
 - **Manutenção avulsa** (dependências, docs, limpeza) vai num PR periódico de
@@ -63,14 +63,15 @@ Título do PR = Conventional Commit, porque vira a mensagem no `main` com squash
 
 ## 4. Antes de pedir review
 
-- [ ] `npm run verify` verde (audit npm, fmt, clippy, testes, tipos, lint, build e `native:test`)
+- [ ] `scripts/verify.sh` verde (fmt, clippy servidor/wasm, testes, build web)
 - [ ] `cargo audit` verde quando `Cargo.lock` mudar (a CI roda de qualquer forma)
-- [ ] `cargo fmt --manifest-path native/src-tauri/Cargo.toml --check` e `cargo check --manifest-path native/src-tauri/Cargo.toml --locked` quando `native/` for tocado
-- [ ] nenhum segredo ou chave Cloudflare no frontend
-- [ ] chamada externa nova passa por um service com cache e teste com fake
+- [ ] `scripts/build-android.sh` quando `src/`, `android/`, `Cargo.toml` ou o
+      empacotamento Android for tocado
+- [ ] nenhum segredo ou chave no repositório/frontend
 - [ ] docs normativas atualizadas se a regra ou o comando mudou
 
-O hook `pre-push` roda `npm run verify` automaticamente; docs-only passa direto.
+O hook `pre-push` roda `scripts/verify.sh` automaticamente; docs-only passa direto.
+Mudanças no renderer nativo/Android também rodam `scripts/build-android.sh`.
 `git push --no-verify` só em emergência, e a CI ainda vai cobrar o gate.
 
 ## 5. Merge
@@ -78,5 +79,7 @@ O hook `pre-push` roda `npm run verify` automaticamente; docs-only passa direto.
 Squash merge, só com CI verde e review aprovado. Quem abriu não faz merge do
 próprio PR sem aprovação de outra pessoa — inclusive agente.
 
-A CI roda no runner self-hosted do servidor pessoal. PR de fork fica de fora por
-segurança; ver [`quality-pipeline.md`](quality-pipeline.md).
+A CI roda no GitHub (`ubuntu-latest`) com PostgreSQL/pgvector em service
+container; o deploy de produção roda no Gitea Actions com runner próprio label
+`claudemon`. Ver [`quality-pipeline.md`](quality-pipeline.md) e
+[`deployment.md`](deployment.md).

@@ -1,0 +1,25 @@
+pub mod admin;
+pub mod auth;
+pub mod cards;
+pub mod competitive;
+pub mod error;
+pub mod home;
+pub mod legal;
+pub mod news;
+pub mod pokedex;
+pub mod profile;
+pub mod search;
+pub mod teams;
+
+pub use admin::{AdminNewsIndex, AdminNewsShow};
+pub use auth::{ForgotPassword, Login, Register, ResetPassword, VerifyEmail, VerifyEmailLink};
+pub use cards::{CardsIndex, CardsShow};
+pub use competitive::{CompetitiveIndex, CompetitiveShow};
+pub use error::NotFound;
+pub use home::Home;
+pub use legal::{Cookies, LegalContact, Privacy, Terms};
+pub use news::{NewsIndex, NewsShow};
+pub use pokedex::{PokedexIndex, PokedexShow};
+pub use profile::Profile;
+pub use search::SearchIndex;
+pub use teams::{PublicTeam, TeamAnalysis, TeamEdit, TeamNew, TeamShow, TeamsIndex};

@@ -2,34 +2,32 @@
 
 ## Decisão
 
-O motor roda em Rust, dentro do backend, e não chama serviços externos por
-request. Isso mantém o cálculo determinístico, testável e disponível mesmo sem
-rede. Um serviço TypeScript/Showdown pode ser avaliado no futuro para cobertura
-completa de moves e habilidades, mas não é necessário para o escopo atual.
+O motor roda em Rust, dentro do servidor (`compute_damage` em `src/server.rs`),
+e não chama serviços externos por request. Isso mantém o cálculo determinístico,
+testável e disponível mesmo sem rede.
 
-## Fórmula
+## Fórmula atual
 
 Nível 100, sem RNG:
 
 ```text
-stat = floor((floor((2 * base + IV + floor(EV / 4)) * 100 / 100) + 5) * natureza)
-hp   = (2 * base_hp + 31) + 100 + 10
-dano = floor((((2 * nível / 5 + 2) * poder * ataque / defesa) / 50 + 2)
-             * STAB * efetividade * clima * terreno * item * habilidade * crítico)
+base = ((22 * poder * (ataque / 100)) / 50 + 2) * STAB * (crítico ? 1.5 : 1)
+dano_min = floor(base * 0.85)
+dano_max = floor(base)
+percentual = dano / HP_do_defensor * 100
 ```
 
-- Faixa exibida: 85% a 100% do dano máximo, sem rolagem aleatória.
-- Naturezas: 1,1x no stat aumentado e 0,9x no reduzido.
-- STAB: 1,5x; Adaptability: 2x.
-- Itens suportados: Life Orb, Choice Band, Choice Specs, Expert Belt.
-- Habilidades suportadas: Adaptability, Technician, Huge Power/Pure Power, Guts,
-  Tinted Lens, Solar Power.
-- Clima: sol/chuva em Fire/Water; terrenos: Electric/Grassy/Psychic em 1,3x.
-- Defensor usa stats base, 0 EV, 31 IV e natureza neutra.
+- Poder base usado nesta versão: 80.
+- Ataque vem da estatística base do atacante no seed; HP do defensor vem da
+  estatística base (mínimo 1; padrão 100 quando desconhecido).
+- STAB: 1.5x; crítico: 1.5x quando solicitado.
+- Efetividade é considerada 1.0 nesta calculadora simplificada; tipo do move
+  usa o primeiro tipo do atacante.
+- A resposta inclui dano mínimo/máximo, HP do defensor, percentuais, KO
+  indicativo (`dano_min >= HP`) e a nota de cálculo local determinístico.
 
 ## Limitações
 
-- Catálogo estático de moves; moves fora da lista retornam erro.
-- Sem RNG, status, multi-hit, abilities defensivas, itens defensivos, campos
-  laterais, terrenos para Pokémon não grounded ou simulação completa.
+- Sem tabela completa de efetividade, habilidades, itens, clima, terreno,
+  status, multi-hit ou simulação de turno completo.
 - A análise assume os slots salvos no time e não considera o oponente real.

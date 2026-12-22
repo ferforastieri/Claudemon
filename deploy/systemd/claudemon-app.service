@@ -1,5 +1,5 @@
 [Unit]
-Description=Claudemon Laravel Rust app
+Description=Claudemon Dioxus app
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -9,7 +9,7 @@ User=claudemon
 Group=claudemon
 WorkingDirectory=/opt/claudemon
 EnvironmentFile=/etc/claudemon/claudemon.env
-ExecStart=/opt/claudemon/claudemon serve --host 127.0.0.1 --port 8000
+ExecStart=/opt/claudemon/claudemon
 Restart=always
 RestartSec=5
 

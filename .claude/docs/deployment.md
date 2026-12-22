@@ -2,68 +2,128 @@
 
 ## Pré-requisitos
 
-- Binário `claudemon` em `/opt/claudemon/claudemon`.
-- Usuário `claudemon` e `/etc/claudemon/claudemon.env` (modo 600) com DATABASE_URL,
-  APP_KEY, CLOUDFLARE_AI_* e demais segredos.
-- PostgreSQL local; Caddy/nginx para TLS.
+- Binário `claudemon` em `/opt/claudemon/claudemon` (servidor fullstack
+  gerado por `scripts/build-web.sh --locked` em
+  `target/dx/claudemon/release/web/server`).
+- Diretório `public/` ao lado do binário com os assets do build web
+  (`scripts/build-web.sh`) e o favicon.
+- PostgreSQL com as extensões `vector` e `pg_trgm`, usuário/banco
+  `claudemon` e `DATABASE_URL` configurado.
+- `/etc/claudemon/claudemon.env` (modo 600) com `APP_KEY`, `APP_URL`,
+  `DATABASE_URL`, `BCRYPT_ROUNDS`, `MAIL_*`/`RESEND_API_KEY`,
+  `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_AI_GATEWAY_ID`, `CLOUDFLARE_AI_MODEL`,
+  `CLOUDFLARE_AI_EMBEDDING_MODEL` e `AI_CHAT_TIMEOUT`.
+- Caddy/nginx/cloudflared para TLS e borda.
 
-## Deploy
+
+## Deploy automatizado (Gitea Actions)
+
+O deploy de produção é executado pelo workflow `.gitea/workflows/deploy.yml` no
+Gitea (push em `main` ou `workflow_dispatch`), no runner Gitea com label
+`claudemon`. O workflow:
+
+1. atualiza `/opt/claudemon` a partir do espelho Gitea;
+2. roda `scripts/build-web.sh --locked`: o `dx build --platform web --release`
+   compila o cliente WASM, gera os assets e o binário fullstack do servidor
+   com o manifesto de assets embutido;
+3. instala `target/dx/claudemon/release/web/server` como
+   `/opt/claudemon/claudemon`;
+4. chama `/opt/claudemon/scripts/deploy-server.sh` com os secrets de produção
+   (o próprio script se instala em `/usr/local/sbin/claudemon-deploy`);
+5. valida a saúde via `POST /api/rpc` (`/api/session`) em `127.0.0.1:8000`.
+
+O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo
+`DATABASE_URL`, `APP_URL`, `APP_KEY`, `PORT=8000`, `DIOXUS_PUBLIC_PATH` e
+variáveis de IA/e-mail), cria role/banco/extensões `vector` e `pg_trgm` se
+faltarem, instala as unidades systemd em `deploy/systemd/`, configura o backup
+diário e o Cloudflare Tunnel. Em banco já existente, `./claudemon migrate` apenas
+verifica a presença de `public.users` e não altera o schema. O worker
+`claudemon schedule:work` executa os agendamentos (notícias a cada hora;
+Pokédex, cartas, RAG e sync diários). `claudemon-backup.timer` mantém o backup
+diário do PostgreSQL.
+
+## Instalação sobre banco existente
+
+O app verifica `public.users`; se existir, **não executa DDL nenhum** e passa a
+usar as tabelas/colunas existentes (incluindo `sessions`, `users.password` com
+hash bcrypt, times, chat, notícias, documentos e `document_chunks` com pgvector).
+Ainda assim, faça backup antes de trocar o binário:
 
 ```sh
-cargo build --release
-sudo install -o claudemon -g claudemon -m 0755 target/release/claudemon /opt/claudemon/claudemon
-sudo -u claudemon /opt/claudemon/claudemon migrate
-sudo systemctl restart claudemon-app claudemon-worker
-curl -fsS https://SEU_DOMINIO/up
+scripts/backup-postgres.sh
 ```
 
-Cron do scheduler (uma linha por servidor):
+Em banco novo/vazio, rode uma vez para criar o schema exato:
+
+```sh
+set -a && . /etc/claudemon/claudemon.env && set +a
+cd /opt/claudemon && ./claudemon migrate
+```
+
+Depois, recarregue o serviço e confirme `GET /` e uma chamada RPC de leitura.
+Cadastre/promova o administrador com `./claudemon user:admin email@dominio`.
+
+## Unidades systemd (exemplo)
+
+```ini
+[Unit]
+Description=Claudemon Dioxus
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=claudemon
+Group=claudemon
+WorkingDirectory=/opt/claudemon
+EnvironmentFile=/etc/claudemon/claudemon.env
+ExecStart=/opt/claudemon/claudemon
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+O servidor escuta `IP:PORT` (padrões `127.0.0.1:8080`); use proxy reverso para
+HTTPS. Tarefas agendadas podem ficar em cron:
 
 ```cron
-* * * * * cd /opt/claudemon && ./claudemon schedule:run >>/dev/null 2>&1
+0 * * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon news:sync >>/var/log/claudemon-news.log 2>&1
+0 4 * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon cards:sync tcg >>/var/log/claudemon-cards.log 2>&1
+30 4 * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon cards:sync pocket >>/var/log/claudemon-cards.log 2>&1
+0 5 * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon rag:index >>/var/log/claudemon-rag.log 2>&1
+0 6 * * * claudemon set -a; . /etc/claudemon/claudemon.env; set +a; cd /opt/claudemon && ./claudemon pokemon:sync >>/var/log/claudemon-pokemon.log 2>&1
 ```
 
-Rollback: mantenha o binário anterior, pare app/worker, reinstale, rode migrations
-compatíveis e reinicie. Nunca reverta migration destrutiva sem restore.
+## Rollback
+
+Mantenha o binário anterior e o backup mais recente. Pare o serviço, reinstale o
+binário anterior, rode `migrate` apenas se o banco estiver vazio e reinicie.
+Como o app não executa migrations destrutivas, rollbacks de binário não alteram
+o schema.
 
 ## Backups
 
-```sh
-sudo install -o root -g root -m 0755 scripts/backup-postgres.sh scripts/restore-postgres.sh /opt/claudemon/scripts/
-sudo install -m 0644 deploy/systemd/claudemon-backup.service deploy/systemd/claudemon-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now claudemon-backup.timer
-```
-
+`scripts/backup-postgres.sh` usa `pg_dump --format=custom`, gera checksum e
+remove dumps com mais de `BACKUP_RETENTION_DAYS` (padrão 14). Configure
 `/etc/claudemon/backup.env` (modo 600):
 
 ```sh
-DATABASE_URL=postgres://...
+DATABASE_URL=postgres://claudemon:senha@127.0.0.1/claudemon
 BACKUP_DIR=/var/backups/claudemon
 BACKUP_RETENTION_DAYS=14
 ```
 
-Restore test (banco separado, nunca o de produção):
+Agende diariamente via cron/systemd (ex.: `30 3 * * *`). Teste restauração em
+banco separado com `scripts/restore-postgres.sh /var/backups/claudemon/arquivo.dump`
+usando `RESTORE_DATABASE_URL`; nunca aponte `RESTORE_DATABASE_URL` para o banco
+de produção. O dump inclui as tabelas `documents`/`document_chunks` (vetores) e
+as demais tabelas do schema original.
 
-```sh
-createdb claudemon_restore_test
-RESTORE_DATABASE_URL=postgres://.../claudemon_restore_test   ./scripts/restore-postgres.sh /var/backups/claudemon/claudemon-....dump
-psql "$RESTORE_DATABASE_URL" -c '\dt'
-dropdb claudemon_restore_test
-```
+## Segredos
 
-Registre a data do teste no PR/Issue. Dumps ficam 600 e não vão para logs.
-
-## Segredos e limite atual
-
-Segredos só em `/etc/claudemon/*.env`, nunca no repositório ou frontend. Observabilidade,
-alertas e retenção de logs não fazem parte desta entrega; monitore `/up` externamente
-se necessário.
-
-## Checklist
-
-- [ ] CI verde no commit implantado
-- [ ] Backup mais recente íntegro e teste de restore registrado
-- [ ] `/up` respondendo via HTTPS
-- [ ] App, worker e timer ativos
-- [ ] Nenhum segredo em logs/artefatos
+Segredos apenas em `/etc/claudemon/*.env`, nunca no repositório ou frontend.
+Monitore `/` e os logs do serviço externamente; observabilidade externa fica a
+cargo do ambiente de operação.
