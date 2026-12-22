@@ -2,7 +2,8 @@ use dioxus::prelude::*;
 use serde_json::json;
 
 use crate::api;
-use crate::components::icons::ChevronIcon;
+use crate::components::icons::{ChevronIcon, MenuIcon};
+use crate::components::layout::use_pokedex_layout;
 use crate::components::sprite::brand_pixel;
 use crate::types::{ChatMessageView, ChatResponse, ChatView, Citation};
 
@@ -224,27 +225,35 @@ fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
 
 #[component]
 fn ChatHeader(count: usize) -> Element {
+    let layout = use_pokedex_layout();
+    let expanded = layout.menu_expanded();
     rsx! {
         header { class: "dex-chat-head",
+            button {
+                r#type: "button",
+                class: "dex-header-menu",
+                onclick: move |_| layout.open_sidebar.call(()),
+                aria_controls: "dex-menu",
+                aria_expanded: if expanded { "true" } else { "false" },
+                aria_label: "Abrir menu",
+                MenuIcon {}
+                span { "MENU" }
+            }
             div { class: "dex-chat-title",
-                h1 { class: "dex-title-plaque", "Terminal do Treinador" }
-                p { class: "dex-chat-kicker", "Assistente Pokémon · IA" }
+                h1 { class: "dex-title-plaque", "CLAUDEMON" }
+                p { class: "dex-chat-kicker", "ASSISTENTE POKéMON · CONVERSA" }
             }
             div { class: "dex-chat-meta",
                 span { class: "dex-led", aria_hidden: "true" }
-                span { "Online" }
-                span { class: "dex-chat-count", {format!("· {count:02} msg")} }
+                span { "CONVERSA ATIVA" }
+                span { class: "dex-chat-count", {format!("{count:02} MSG")} }
             }
         }
     }
 }
 
 #[component]
-pub fn PokedexChat(
-    chat: Option<ChatView>,
-    authenticated: bool,
-    #[props(default)] conversation_id: Option<i64>,
-) -> Element {
+pub fn PokedexChat(chat: Option<ChatView>, authenticated: bool) -> Element {
     let mut chat_state = use_signal(|| chat);
     let mut input = use_signal(String::new);
     let mut processing = use_signal(|| false);
@@ -277,11 +286,7 @@ pub fn PokedexChat(
         let current_generation = generation() + 1;
         generation.set(current_generation);
         spawn(async move {
-            let result = api::post::<ChatResponse, _>(
-                "/api/chat",
-                &json!({ "message": message, "conversation_id": conversation_id }),
-            )
-            .await;
+            let result = api::post::<ChatResponse, _>("/api/chat", &json!({ "message": message })).await;
             if generation() != current_generation {
                 return;
             }

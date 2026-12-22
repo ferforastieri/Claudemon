@@ -10,8 +10,6 @@ pub struct PokemonSummary {
     pub name: String,
     pub image: String,
     pub types: Vec<String>,
-    #[serde(default)]
-    pub card: Option<Card>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -42,14 +40,6 @@ pub struct PokemonStat {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PokemonMove {
-    pub name: String,
-    pub level: Option<u32>,
-    pub method: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct PokemonDetail {
     pub id: u32,
     pub name: String,
@@ -58,8 +48,6 @@ pub struct PokemonDetail {
     pub types: Vec<String>,
     pub abilities: Vec<PokemonAbility>,
     pub stats: Vec<PokemonStat>,
-    #[serde(default)]
-    pub moves: Vec<PokemonMove>,
     pub height_m: f64,
     pub weight_kg: f64,
     pub base_experience: Option<u32>,
@@ -147,25 +135,6 @@ pub struct CardListing {
     pub set_name: Option<String>,
     pub set_release_date: Option<String>,
     pub query: Option<String>,
-    pub domain: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CardSetSummary {
-    pub id: String,
-    pub domain: String,
-    pub name: String,
-    pub release_date: Option<String>,
-    pub logo: Option<String>,
-    pub card_count: i64,
-    pub total: i64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CardSetsData {
-    pub sets: Vec<CardSetSummary>,
     pub domain: String,
 }
 
@@ -527,28 +496,10 @@ pub struct ChatView {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ChatConversationSummary {
-    pub id: i64,
-    pub title: String,
-    #[serde(default)]
-    pub updated_at: Option<String>,
-    pub message_count: i64,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct HomeData {
     #[serde(default)]
     pub chat: Option<ChatView>,
     pub authenticated: bool,
-    #[serde(default)]
-    pub trending_cards: Vec<Card>,
-    #[serde(default)]
-    pub trending_teams: Vec<TeamSummary>,
-    #[serde(default)]
-    pub latest_news: Option<ArticleSummary>,
-    #[serde(default)]
-    pub conversations: Vec<ChatConversationSummary>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -573,8 +524,6 @@ pub struct PokedexIndexData {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PokemonShowData {
     pub pokemon: PokemonDetail,
-    #[serde(default)]
-    pub related_cards: Vec<Card>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

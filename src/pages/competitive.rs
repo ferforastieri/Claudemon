@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
 use crate::api;
-use crate::components::icons::{ArrowLeftIcon, ChevronIcon, PlusIcon, TeamIcon};
+use crate::components::icons::{ArrowLeftIcon, ChevronIcon};
 use crate::components::{ErrorState, PageSkeleton, PokedexBack, PokedexPage, PokedexPageHead, PokedexSprite};
 use crate::format::{format_competition_label, format_date, format_delta, format_month, format_number};
 use crate::types::{
@@ -263,20 +263,9 @@ fn CompetitiveIndexView(
         div { class: "dex-content-scroll",
             div { class: "dex-nav-page",
                 PokedexPageHead {
-                    title: "Competitivo".to_string(),
-                    kicker: "POKéNAV · META E TIMES".to_string(),
+                    title: "POKéNAV".to_string(),
+                    kicker: "NAVEGADOR POKéMON · COMPETITIVO".to_string(),
                     meta: Some(meta),
-                }
-
-                div { class: "os-teams-hub",
-                    div {
-                        h2 { "Times competitivos" }
-                        p { "Monte um time com EVs, golpes e itens ou veja seus times salvos. Times agora ficam dentro de Competitivo." }
-                    }
-                    div { class: "os-teams-actions",
-                        Link { to: "/times/novo", class: "dex-btn dex-btn-a", PlusIcon { class: "os-icon-sm" }, "Montar time" }
-                        Link { to: "/times", class: "dex-btn", TeamIcon { class: "os-icon-sm" }, "Ver meus times" }
-                    }
                 }
 
                 nav { class: "dex-nav-tabs", aria_label: "Seções do PokéNav",

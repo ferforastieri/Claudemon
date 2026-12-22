@@ -63,30 +63,6 @@ pub async fn list(pool: &PgPool, user_id: i64) -> AppResult<Vec<TeamSummary>> {
         .collect())
 }
 
-pub async fn trending(pool: &PgPool) -> AppResult<Vec<TeamSummary>> {
-    let rows = crate::sqlx::query(
-        "SELECT t.id, t.name, t.format, t.public_token, t.updated_at,
-                (SELECT count(*) FROM team_pokemon p WHERE p.team_id = t.id) AS slot_count
-         FROM teams t ORDER BY t.updated_at DESC NULLS LAST LIMIT 3",
-    )
-    .fetch_all(pool)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|row| TeamSummary {
-            id: row.get("id"),
-            name: row.get("name"),
-            format: row.get("format"),
-            public_token: row.get("public_token"),
-            updated_at: row
-                .get::<Option<NaiveDateTime>, _>("updated_at")
-                .map(format_timestamp)
-                .unwrap_or_else(|| format_timestamp(now_db())),
-            slot_count: row.get("slot_count"),
-        })
-        .collect())
-}
-
 pub async fn view(pool: &PgPool, team: &TeamView) -> AppResult<TeamView> {
     Ok(TeamView {
         id: team.id,

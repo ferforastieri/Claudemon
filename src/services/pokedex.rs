@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use crate::sqlx::{PgPool, Row};
 
 use crate::error::{AppError, AppResult};
-use crate::services::{cards, pokeapi};
-use crate::types::{PokemonAbility, PokemonDetail, PokemonListing, PokemonMove, PokemonStat, PokemonSummary};
+use crate::types::{PokemonAbility, PokemonDetail, PokemonListing, PokemonStat, PokemonSummary};
 
 const FEATURED: [i64; 8] = [25, 6, 150, 133, 94, 448, 445, 149];
 
@@ -80,31 +79,20 @@ pub async fn find(pool: &PgPool, key: &str) -> AppResult<Option<PokemonDetail>> 
         return Ok(None);
     };
     let id: i64 = row.get("id");
-    let name: String = row.get("name");
     let types = types_for(pool, &[id]).await?;
     let species = crate::sqlx::query("SELECT genus, flavor_text FROM pokemon_species WHERE pokemon_id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?;
 
-    let moves = pokeapi::fetch_moves(&name)
-        .await
-        .into_iter()
-        .map(|item| PokemonMove {
-            name: item.name,
-            level: item.level,
-            method: item.method,
-        })
-        .collect();
     Ok(Some(PokemonDetail {
         id: id as u32,
-        name,
+        name: row.get("name"),
         image: row.get("image"),
         shiny_image: row.get("shiny_image"),
         types: types.get(&id).cloned().unwrap_or_default(),
         abilities: abilities_for(pool, id).await?,
         stats: stats_for(pool, id).await?,
-        moves,
         height_m: row.get("height_m"),
         weight_kg: row.get("weight_kg"),
         base_experience: row.get::<Option<i32>, _>("base_experience").map(|value| value as u32),
@@ -115,20 +103,14 @@ pub async fn find(pool: &PgPool, key: &str) -> AppResult<Option<PokemonDetail>> 
 
 async fn summaries(pool: &PgPool, rows: Vec<(i64, String, String)>) -> AppResult<Vec<PokemonSummary>> {
     let ids: Vec<i64> = rows.iter().map(|(id, _, _)| *id).collect();
-    let names: Vec<String> = rows.iter().map(|(_, name, _)| name.clone()).collect();
     let types = types_for(pool, &ids).await?;
-    let previews = cards::previews_for_names(pool, &names).await.unwrap_or_default();
     Ok(rows
         .into_iter()
-        .map(|(id, name, image)| {
-            let card = previews.get(&name.trim().to_lowercase()).cloned();
-            PokemonSummary {
-                id: id as u32,
-                name,
-                image,
-                types: types.get(&id).cloned().unwrap_or_default(),
-                card,
-            }
+        .map(|(id, name, image)| PokemonSummary {
+            id: id as u32,
+            name,
+            image,
+            types: types.get(&id).cloned().unwrap_or_default(),
         })
         .collect())
 }

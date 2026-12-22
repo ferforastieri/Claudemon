@@ -35,16 +35,18 @@ pub struct AppState {
 #[rustfmt::skip]
 pub enum Route {
     #[layout(components::AppLayout)]
-    #[route("/?:conversation")]
-    Home { conversation: Option<i64> },
-    #[route("/pokedex")]
-    PokedexIndex {},
+    #[route("/")]
+    Home {},
+    #[route("/pokedex?:q&:page")]
+    PokedexIndex { q: Option<String>, page: Option<u32> },
     #[route("/pokedex/:pokemon")]
     PokedexShow { pokemon: String },
-    #[route("/cartas?:set&:domain&:page")]
-    CardsIndex { set: Option<String>, domain: Option<String>, page: Option<u32> },
+    #[route("/cartas?:q&:domain&:page")]
+    CardsIndex { q: Option<String>, domain: Option<String>, page: Option<u32> },
     #[route("/cartas/:card")]
     CardsShow { card: String },
+    #[route("/buscar?:q")]
+    SearchIndex { q: Option<String> },
     #[route("/noticias?:source&:from&:to&:page")]
     NewsIndex { source: Option<String>, from: Option<String>, to: Option<String>, page: Option<u32> },
     #[route("/noticias/:slug")]
@@ -163,8 +165,6 @@ fn app() -> Element {
     });
 
     rsx! {
-        document::Title { "Claudemon" }
-        document::Link { rel: "icon", r#type: "image/svg+xml", href: "/favicon.svg" }
         document::Stylesheet { href: stylesheet }
         Router::<Route> {}
     }
