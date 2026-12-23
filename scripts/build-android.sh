@@ -28,10 +28,40 @@ if [[ " $* " != *" --target "* ]]; then
     bundle_args+=(--target "$ANDROID_TARGET")
 fi
 
+find "$CARGO_TARGET_DIR/dx" -type d \( -path '*/release/android/app/app/src/main/res' -o -path '*/release/android/app/app/src/main/jniLibs' \) -exec rm -rf {} + 2>/dev/null || true
+
 dx bundle "${bundle_args[@]}" "$@"
 
-apk="$(find "$CARGO_TARGET_DIR/dx" -type f -name '*.apk' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
-if [ -z "$apk" ]; then
+manifest="$(find "$CARGO_TARGET_DIR/dx" -type f -path '*/release/android/app/app/src/main/AndroidManifest.xml' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
+if [ -n "$manifest" ]; then
+    main_dir="$(dirname "$manifest")"
+    res_dir="$main_dir/res"
+    module_dir="$(dirname "$(dirname "$main_dir")")"
+    project_dir="$(dirname "$module_dir")"
+    rm -f "$res_dir"/mipmap-*/ic_launcher.webp
+    rm -rf "$res_dir/mipmap-anydpi-v26"
+    rm -f "$res_dir/drawable/ic_launcher_background.xml" "$res_dir/drawable-v24/ic_launcher_foreground.xml"
+    cp -R "$root/android/res/." "$res_dir/"
+    case "$ANDROID_TARGET" in
+        aarch64-linux-android) abi=arm64-v8a; openssl_dir=android.arm64-v8a ;;
+        armv7-linux-androideabi) abi=armeabi-v7a; openssl_dir=android.armeabi-v7a ;;
+        x86_64-linux-android) abi=x86_64; openssl_dir=android.x86_64 ;;
+        i686-linux-android) abi=x86; openssl_dir=android.x86 ;;
+    esac
+    jni_dir="$module_dir/src/main/jniLibs/$abi"
+    mkdir -p "$jni_dir"
+    for lib in libssl.so libcrypto.so; do
+        source_lib="$(find "$HOME/.local/share/.dx/prebuilt" -path "*/ssl/libs/$openssl_dir/$lib" -print -quit 2>/dev/null || true)"
+        if [ -n "$source_lib" ]; then
+            cp -f "$source_lib" "$jni_dir/$lib"
+        fi
+    done
+    (cd "$project_dir" && ./gradlew assembleDebug)
+    apk="$module_dir/build/outputs/apk/debug/app-debug.apk"
+else
+    apk="$(find "$CARGO_TARGET_DIR/dx" -type f -name '*.apk' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 | cut -d' ' -f2-)"
+fi
+if [ -z "$apk" ] || [ ! -f "$apk" ]; then
     echo "APK não encontrado após o build Android." >&2
     exit 1
 fi

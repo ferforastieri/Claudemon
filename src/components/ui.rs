@@ -167,7 +167,7 @@ pub fn AuthPanel(
                     div { class: "dex-auth-intro",
                         div { class: "dex-spread",
                             PokedexMenuButton {}
-                            Link { to: "/", img { src: asset!("/assets/brand/ziken-tvcg.svg"), width: "176", alt: "Ziken TVCG" } }
+                            Link { to: "/", img { src: asset!("/assets/brand/ziken-tvcg.png"), width: "176", alt: "Ziken TVCG" } }
                         }
                         h1 { class: "dex-auth-title", {title} }
                         if let Some(subtitle) = subtitle {

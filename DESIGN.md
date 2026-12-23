@@ -2,8 +2,8 @@
 
 **Ziken** é o nome na interface, no chat e nos títulos das páginas. O nome completo aparece nos metadados, no rodapé e na distribuição. O símbolo combina a silhueta de uma ave e a diagonal do Z. O wordmark é um desenho vetorial de cinco letras.
 
-- Símbolo: `assets/brand/ziken.svg`, usado no favicon e no ícone instalável (`assets/brand/ziken-favicon.svg` e `assets/icon.png`).
-- Lockup completo: `assets/brand/ziken-tvcg.svg`. É a versão correta para o cabeçalho, autenticação e rodapé, com o Z, o lettering ZIKEN e TVCG. Não usar um wordmark separado com TVCG solto embaixo.
+- Símbolo: `assets/brand/ziken.svg`, usado no favicon e no ícone instalável (`assets/brand/ziken-favicon.svg`, `ziken-favicon.png` e `assets/icon.png`).
+- Lockup completo: `assets/brand/ziken-tvcg.svg` (fonte vetorial) e `assets/brand/ziken-tvcg.png` em alta resolução para o app, inclusive Android nativo. Manter o Z, o lettering ZIKEN e TVCG na parte inferior, sem cortar ou apagar o TVCG.
 - Laranja Torchic `#ff9858` para o topo e ações principais, grafite `#171619` no fundo, superfícies `#222022`, texto `#f5f6f2`, destaques `#ffb887`. Fichas ilustradas em `#f4d9bb` com tinta `#322022`.
 - Archivo para leitura e controles; Barlow Condensed 800 para títulos. Os sprites mantêm a aparência pixelada; ilustrações e cartas preservam a proporção original.
 
