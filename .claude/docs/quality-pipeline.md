@@ -41,7 +41,7 @@ O comando roda, em sequência:
 5. `scripts/build-web.sh` (build `dx` e cópia dos assets para `public/assets`).
 
 Ele exige PostgreSQL de desenvolvimento com pgvector, o CLI Dioxus (`dx`
-0.7.10) e o alvo `wasm32-unknown-unknown`. O `cargo audit` fica na CI para não
+0.8.0-alpha.4) e o alvo `wasm32-unknown-unknown`. O `cargo audit` fica na CI para não
 obrigar `cargo-audit` na máquina de todo mundo. O APK é gerado no workflow
 Android ou localmente com `scripts/build-android.sh` (SDK/NDK/Java).
 

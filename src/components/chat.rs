@@ -5,7 +5,7 @@ use crate::api;
 use crate::components::controls::{Button, ButtonKind, Input};
 use crate::components::icons::ChevronIcon;
 use crate::components::sprite::brand_pixel;
-use crate::types::{ChatMessageView, ChatResponse, ChatView, Citation};
+use crate::types::{ChatMessageView, ChatResponse, ChatView, Citation, GuestChatResponse};
 
 const SUGGESTIONS: [&str; 3] = [
     "Qual o preço do Charizard base set?",
@@ -186,38 +186,6 @@ fn Typing() -> Element {
 }
 
 #[component]
-fn GuestInvite(notice: String) -> Element {
-    let portrait = brand_pixel(255);
-    rsx! {
-        div { class: "dex-guest",
-            div { class: "dex-guest-head",
-                span { class: "dex-portrait dex-portrait-small", aria_hidden: "true",
-                    img { src: "{portrait}", alt: "", width: "96", height: "96" }
-                }
-                div {
-                    p { class: "dex-guest-label", "RASCUNHO SALVO" }
-                    p { class: "dex-guest-title", "Sua mensagem está guardada." }
-                }
-            }
-            p { class: "dex-guest-quote", "“{notice}”" }
-            p { class: "dex-guest-help",
-                "Entre ou crie uma conta para enviar ao Ziken e guardar a resposta no histórico."
-            }
-            div { class: "dex-guest-actions",
-                Link { to: "/login", class: "dex-menu-option",
-                    span { class: "dex-option-cursor", aria_hidden: "true", ChevronIcon {} }
-                    "ENTRAR"
-                }
-                Link { to: "/register", class: "dex-menu-option",
-                    span { class: "dex-option-cursor", aria_hidden: "true", ChevronIcon {} }
-                    "CRIAR CONTA"
-                }
-            }
-        }
-    }
-}
-
-#[component]
 fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
     let portrait = asset!("/assets/brand/255-artwork.png");
     rsx! {
@@ -248,7 +216,7 @@ fn EmptyState(authenticated: bool, choose: EventHandler<String>) -> Element {
 
                 if !authenticated {
                     p { class: "dex-empty-help",
-                        "Você pode escrever à vontade. Para enviar e guardar a conversa, entre ou crie uma conta."
+                        "Converse sem entrar. Crie uma conta se quiser guardar o histórico."
                     }
                 }
             }
@@ -265,17 +233,21 @@ pub fn PokedexChat(
 ) -> Element {
     let navigator = use_navigator();
     let mut chat_state = use_signal(|| chat);
+    let mut guest_messages = use_signal(Vec::<ChatMessageView>::new);
     let mut input = use_signal(String::new);
     let mut processing = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let mut last_message = use_signal(String::new);
-    let mut guest_notice = use_signal(|| None::<String>);
     let mut generation = use_signal(|| 0_u64);
-    let messages = chat_state
-        .read()
-        .as_ref()
-        .map(|view| view.messages.clone())
-        .unwrap_or_default();
+    let messages = if authenticated {
+        chat_state
+            .read()
+            .as_ref()
+            .map(|view| view.messages.clone())
+            .unwrap_or_default()
+    } else {
+        guest_messages.read().clone()
+    };
     let has_messages = !messages.is_empty();
 
     let mut send = move |text: String| {
@@ -283,52 +255,106 @@ pub fn PokedexChat(
         if message.is_empty() || processing() {
             return;
         }
-        if !authenticated {
-            guest_notice.set(Some(message));
-            input.set(String::new());
-            return;
-        }
         last_message.set(message.clone());
-        guest_notice.set(None);
-        input.set(message.clone());
         error.set(None);
         processing.set(true);
         let current_generation = generation() + 1;
         generation.set(current_generation);
-        spawn(async move {
-            let result = api::post::<ChatResponse, _>(
-                "/api/chat",
-                &json!({ "message": message, "conversation_id": conversation_id }),
-            )
-            .await;
-            if generation() != current_generation {
-                return;
-            }
-            match result {
-                Ok(response) => {
-                    if let Some(updated) = response.chat {
-                        if conversation_id.is_none() {
-                            navigator.replace(crate::Route::Home {
-                                conversation: Some(updated.conversation_id),
-                            });
+        if authenticated {
+            input.set(message.clone());
+            spawn(async move {
+                let result = api::post::<ChatResponse, _>(
+                    "/api/chat",
+                    &json!({ "message": message, "conversation_id": conversation_id }),
+                )
+                .await;
+                if generation() != current_generation {
+                    return;
+                }
+                match result {
+                    Ok(response) => {
+                        if let Some(updated) = response.chat {
+                            if conversation_id.is_none() {
+                                navigator.replace(crate::Route::Home {
+                                    conversation: Some(updated.conversation_id),
+                                });
+                            }
+                            chat_state.set(Some(updated));
                         }
-                        chat_state.set(Some(updated));
+                        input.set(String::new());
                     }
-                    input.set(String::new());
+                    Err(failure) => {
+                        error.set(Some(failure.message));
+                    }
                 }
-                Err(failure) => {
-                    error.set(Some(failure.message));
+                if generation() == current_generation {
+                    processing.set(false);
                 }
-            }
-            if generation() == current_generation {
-                processing.set(false);
-            }
-        });
+            });
+        } else {
+            let history: Vec<serde_json::Value> = guest_messages
+                .read()
+                .iter()
+                .filter(|item| item.role == "user" || item.role == "assistant")
+                .rev()
+                .take(10)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .map(|item| json!({ "role": item.role, "content": item.content }))
+                .collect();
+            guest_messages.write().push(ChatMessageView {
+                role: "user".to_string(),
+                content: message.clone(),
+                ..Default::default()
+            });
+            input.set(String::new());
+            spawn(async move {
+                let result = api::post::<GuestChatResponse, _>(
+                    "/api/chat/guest",
+                    &json!({ "message": message, "history": history }),
+                )
+                .await;
+                if generation() != current_generation {
+                    return;
+                }
+                match result {
+                    Ok(response) => {
+                        guest_messages.write().push(response.reply);
+                    }
+                    Err(failure) => {
+                        {
+                            let mut list = guest_messages.write();
+                            if list
+                                .last()
+                                .is_some_and(|last| last.role == "user" && last.content == message)
+                            {
+                                list.pop();
+                            }
+                        }
+                        input.set(message.clone());
+                        error.set(Some(failure.message));
+                    }
+                }
+                if generation() == current_generation {
+                    processing.set(false);
+                }
+            });
+        }
     };
 
     let submit = move |event: FormEvent| {
         event.prevent_default();
         send(input());
+    };
+    let send_from_button = move |_| send(input());
+    let send_from_key = move |event: KeyboardEvent| {
+        if event.key() == Key::Named(NamedKey::Enter)
+            || matches!(&event.key(), Key::Character(text) if text == "\n" || text == "\r")
+        {
+            event.prevent_default();
+            send(input());
+        }
     };
     let retry = move |_| {
         let previous = last_message();
@@ -341,7 +367,6 @@ pub fn PokedexChat(
     };
     let choose = EventHandler::new(move |text: String| {
         input.set(text);
-        guest_notice.set(None);
     });
 
     rsx! {
@@ -350,7 +375,7 @@ pub fn PokedexChat(
 
             div { class: "dex-thread", role: "log", aria_live: "polite", aria_relevant: "additions", aria_label: "Mensagens da conversa", tabindex: "0",
                 div { class: "dex-thread-inner",
-                    if !has_messages && guest_notice().is_none() {
+                    if !has_messages {
                         EmptyState { authenticated, choose }
                     }
 
@@ -368,10 +393,6 @@ pub fn PokedexChat(
                                 }
                             }
                         }
-                    }
-
-                    if let Some(notice) = guest_notice() {
-                        GuestInvite { notice }
                     }
 
                     if processing() {
@@ -398,6 +419,9 @@ pub fn PokedexChat(
                     label { r#for: "dex-chat-input", class: "dex-composer-label", "MENSAGEM" }
                     div { class: if processing() { "dex-composer-box is-busy" } else { "dex-composer-box" },
                         img { class: "os-icon", src: asset!("/assets/brand/rotom-phone.png"), alt: "" }
+                        if input().is_empty() {
+                            span { class: "dex-composer-placeholder", aria_hidden: "true", "Digite sua pergunta…" }
+                        }
                         Input {
                             id: "dex-chat-input".to_string(),
                             value: "{input}",
@@ -406,11 +430,13 @@ pub fn PokedexChat(
                             disabled: processing(),
                             autocomplete: "off".to_string(),
                             oninput: move |value| input.set(value),
+                            onkeydown: send_from_key,
                         }
                         span { class: "dex-composer-caret", aria_hidden: "true" }
                         if processing() {
                             Button {
                                 kind: ButtonKind::Secondary,
+                                button_type: "button".to_string(),
                                 class: "dex-submit dex-submit-cancel",
                                 onclick: cancel,
                                 span { class: "dex-button-face dex-button-b", "B" }
@@ -419,10 +445,11 @@ pub fn PokedexChat(
                         } else {
                             Button {
                                 kind: ButtonKind::Primary,
-                                button_type: "submit".to_string(),
+                                button_type: "button".to_string(),
                                 class: "dex-submit",
                                 disabled: input().trim().is_empty(),
                                 aria_label: "Enviar mensagem".to_string(),
+                                onclick: send_from_button,
                                 span { class: "dex-button-face dex-button-a", "A" }
                                 span { "Enviar" }
                             }

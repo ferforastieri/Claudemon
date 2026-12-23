@@ -4,9 +4,6 @@ use crate::components::icons::MenuIcon;
 use crate::components::layout::use_pokedex_layout;
 use crate::format::type_label;
 
-pub const FAN_NOTICE: &str =
-    "Projeto de fã independente, sem vínculo com Nintendo, The Pokémon Company, Creatures Inc. ou Game Freak.";
-
 pub const LEGAL_LINKS: [(&str, &str); 4] = [
     ("/privacidade", "Privacidade"),
     ("/termos", "Termos"),
@@ -63,7 +60,6 @@ pub fn PokedexPage(
     title: String,
     kicker: String,
     #[props(default)] meta: Option<String>,
-    #[props(default = true)] legal: bool,
     #[props(default)] head: Option<Element>,
     children: Element,
 ) -> Element {
@@ -72,9 +68,6 @@ pub fn PokedexPage(
             div { class: "dex-page",
                 PokedexPageHead { title, kicker, meta, head }
                 {children}
-                if legal {
-                    PokedexLegalStrip {}
-                }
             }
         }
     }
@@ -84,20 +77,6 @@ pub fn PokedexPage(
 pub fn PokedexBack(href: String, children: Element) -> Element {
     rsx! {
         Link { to: href, class: "dex-back", "← " {children} }
-    }
-}
-
-#[component]
-pub fn PokedexLegalStrip() -> Element {
-    rsx! {
-        footer { class: "dex-legal-strip",
-            p { {FAN_NOTICE} }
-            nav { aria_label: "Links legais",
-                for (href, label) in LEGAL_LINKS {
-                    Link { key: "{href}", to: href, {label} }
-                }
-            }
-        }
     }
 }
 

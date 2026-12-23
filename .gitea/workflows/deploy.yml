@@ -36,8 +36,8 @@ jobs:
                   source /opt/cargo/env
                   export PATH="$HOME/.local/bin:$PATH"
                   mkdir -p "$HOME/.local/bin"
-                  if ! command -v dx >/dev/null 2>&1; then
-                    curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+                  if ! dx --version 2>/dev/null | grep -q "0.8.0-alpha.4"; then
+                    curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.8.0-alpha.4/dx-x86_64-unknown-linux-gnu.tar.gz
                     tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   fi
                   cd /opt/claudemon

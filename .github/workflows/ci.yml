@@ -60,7 +60,7 @@ jobs:
             - name: Install Dioxus CLI
               run: |
                   mkdir -p "$HOME/.local/bin"
-                  curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+                  curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.8.0-alpha.4/dx-x86_64-unknown-linux-gnu.tar.gz
                   tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 

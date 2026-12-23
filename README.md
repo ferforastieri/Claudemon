@@ -8,7 +8,7 @@ Assistente amplo de Pokémon em português: Pokédex, competitivo, TCG e notíci
 
 ## Arquitetura
 
-O projeto é uma única crate Dioxus 0.7 em Rust, sem Laravel, React, Inertia, Vite, Tailwind, Node, Tauri ou WebView.
+O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, Inertia, Vite, Tailwind, Node, Tauri ou WebView.
 
 - **Web (fullstack Dioxus)**: `web` compila o cliente para WebAssembly e `server` executa o backend Axum gerado por `dioxus::serve` no mesmo binário.
 - **Android (Dioxus Native)**: o mesmo código de UI usa `dioxus/native` (Blitz/Vello/WGPU/Winit), com `NativeActivity` em `android/MainActivity.kt`. Não há WebView.
@@ -29,7 +29,7 @@ O projeto é uma única crate Dioxus 0.7 em Rust, sem Laravel, React, Inertia, V
 
 ## Desenvolvimento
 
-Requer Rust >= 1.99, PostgreSQL com extensões `vector` e `pg_trgm`, o CLI Dioxus 0.7.10 (`dx`) e o alvo `wasm32-unknown-unknown`.
+Requer Rust >= 1.99, PostgreSQL com extensões `vector` e `pg_trgm`, o CLI Dioxus 0.8.0-alpha.4 (`dx`) e o alvo `wasm32-unknown-unknown`.
 
 ```sh
 # PostgreSQL com pgvector (ou use seu servidor local)
@@ -41,8 +41,8 @@ cp .env.example .env
 # Ajuste DATABASE_URL, APP_KEY e CLOUDFLARE_* no .env
 
 rustup target add wasm32-unknown-unknown
-# Instale o CLI Dioxus 0.7.10 em ~/.local/bin
-curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.7.10/dx-x86_64-unknown-linux-gnu.tar.gz
+# Baixe o CLI Dioxus 0.8.0-alpha.4 em ~/.local/bin
+curl -fsSL -o /tmp/dx.tar.gz https://github.com/DioxusLabs/dioxus/releases/download/v0.8.0-alpha.4/dx-x86_64-unknown-linux-gnu.tar.gz
 mkdir -p ~/.local/bin && tar -xzf /tmp/dx.tar.gz -C ~/.local/bin
 
 # Cria o schema se o banco estiver vazio (não mexe em banco existente)

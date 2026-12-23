@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 
-use crate::components::chrome::{FAN_NOTICE, LEGAL_LINKS};
+use crate::components::chrome::LEGAL_LINKS;
 use crate::components::icons::*;
 use crate::safe_area::SafeAreaSignal;
 use crate::{AppState, Route};
@@ -174,7 +174,6 @@ pub fn AppLayout() -> Element {
                             }
                         }
                         div { class: "os-drawer-legal",
-                            p { {FAN_NOTICE} }
                             nav { aria_label: "Links legais",
                                 for (href, label) in LEGAL_LINKS {
                                     Link { key: "{href}", to: href, onclick: move |_| close_sidebar.call(()), {label} }
@@ -189,11 +188,14 @@ pub fn AppLayout() -> Element {
                 }
 
                 footer { class: "os-footer",
-                    b { "Ziken TVCG" }
-                    p { {FAN_NOTICE} }
-                    nav { aria_label: "Links legais",
-                        for (href, label) in LEGAL_LINKS {
-                            Link { key: "{href}", to: href, {label} }
+                    div { class: "os-footer-inner",
+                        Link { to: "/", class: "os-brand",
+                            img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-footer-logo" }
+                        }
+                        nav { class: "os-footer-nav", aria_label: "Links legais",
+                            for (href, label) in LEGAL_LINKS {
+                                Link { key: "{href}", to: href, {label} }
+                            }
                         }
                     }
                 }

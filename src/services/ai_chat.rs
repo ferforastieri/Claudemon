@@ -156,6 +156,61 @@ pub async fn send(pool: &PgPool, user_id: i64, content: &str, conversation_id: O
         history = history.split_off(history.len() - HISTORY);
     }
 
+    let reply = complete(pool, &history).await?;
+    let now = now_db();
+    crate::sqlx::query(
+        "INSERT INTO chat_messages (conversation_id, role, content, model, prompt_tokens, completion_tokens,
+         total_tokens, citations, tools_used, created_at)
+         VALUES ($1, 'assistant', $2, $3, $4, $5, $6, $7, $8, $9)",
+    )
+    .bind(conversation_id)
+    .bind(&reply.content)
+    .bind(&reply.model)
+    .bind(reply.prompt_tokens)
+    .bind(reply.completion_tokens)
+    .bind(reply.total_tokens)
+    .bind(Json(&reply.citations))
+    .bind(Json(&reply.tools_used))
+    .bind(now)
+    .execute(pool)
+    .await?;
+    crate::sqlx::query("UPDATE chat_conversations SET updated_at = $1 WHERE id = $2")
+        .bind(now)
+        .bind(conversation_id)
+        .execute(pool)
+        .await?;
+    Ok(conversation_id)
+}
+
+pub async fn guest_reply(pool: &PgPool, content: &str, history: &[(String, String)]) -> AppResult<ChatMessageView> {
+    let mut history = history.to_vec();
+    let keep = HISTORY.saturating_sub(1);
+    if history.len() > keep {
+        history = history.split_off(history.len() - keep);
+    }
+    history.push(("user".to_string(), content.to_string()));
+    let reply = complete(pool, &history).await?;
+    Ok(ChatMessageView {
+        role: "assistant".to_string(),
+        content: reply.content,
+        model: Some(reply.model),
+        total_tokens: reply.total_tokens,
+        citations: (!reply.citations.is_empty()).then_some(reply.citations),
+        created_at: Some(format_timestamp(now_db())),
+    })
+}
+
+struct AssistantReply {
+    content: String,
+    model: String,
+    prompt_tokens: Option<i32>,
+    completion_tokens: Option<i32>,
+    total_tokens: Option<i32>,
+    citations: Vec<Citation>,
+    tools_used: Vec<String>,
+}
+
+async fn complete(pool: &PgPool, history: &[(String, String)]) -> AppResult<AssistantReply> {
     let config = AiConfig::from_env();
     let mut messages = vec![json!({ "role": "system", "content": SYSTEM_PROMPT })];
     messages.extend(
@@ -222,33 +277,19 @@ pub async fn send(pool: &PgPool, user_id: i64, content: &str, conversation_id: O
 
     let reply =
         final_reply.ok_or_else(|| AppError::new(502, "O assistente não concluiu a resposta com ferramentas."))?;
-    let reply_content = reply
+    let content = reply
         .content
         .filter(|content| !content.trim().is_empty())
         .ok_or_else(|| AppError::new(502, "O assistente retornou uma resposta vazia."))?;
-    let now = now_db();
-    crate::sqlx::query(
-        "INSERT INTO chat_messages (conversation_id, role, content, model, prompt_tokens, completion_tokens,
-         total_tokens, citations, tools_used, created_at)
-         VALUES ($1, 'assistant', $2, $3, $4, $5, $6, $7, $8, $9)",
-    )
-    .bind(conversation_id)
-    .bind(&reply_content)
-    .bind(&reply.model)
-    .bind(reply.prompt_tokens)
-    .bind(reply.completion_tokens)
-    .bind(reply.total_tokens)
-    .bind(Json(&citations))
-    .bind(Json(&used_tool_names))
-    .bind(now)
-    .execute(pool)
-    .await?;
-    crate::sqlx::query("UPDATE chat_conversations SET updated_at = $1 WHERE id = $2")
-        .bind(now)
-        .bind(conversation_id)
-        .execute(pool)
-        .await?;
-    Ok(conversation_id)
+    Ok(AssistantReply {
+        content,
+        model: reply.model,
+        prompt_tokens: reply.prompt_tokens,
+        completion_tokens: reply.completion_tokens,
+        total_tokens: reply.total_tokens,
+        citations,
+        tools_used: used_tool_names,
+    })
 }
 
 struct ProviderReply {

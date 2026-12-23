@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 if ! command -v dx >/dev/null 2>&1; then
-    echo "dx (Dioxus CLI) não encontrado no PATH. Instale com: cargo install dioxus-cli --version 0.7.10 --locked" >&2
+    echo "dx (Dioxus CLI) não encontrado no PATH. Instale com: baixe o dx em https://github.com/DioxusLabs/dioxus/releases/tag/v0.8.0-alpha.4" >&2
     exit 1
 fi
 
@@ -23,7 +23,7 @@ export CLAUDEMON_API_URL="${CLAUDEMON_API_URL:-$CLAUDEMON_PORTAL_URL}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 export ANDROID_TARGET="${ANDROID_TARGET:-aarch64-linux-android}"
 
-bundle_args=(--platform android --renderer native --release --package-types apk)
+bundle_args=(--platform android --renderer native --release --package-types apk --fullstack=false)
 if [[ " $* " != *" --target "* ]]; then
     bundle_args+=(--target "$ANDROID_TARGET")
 fi
