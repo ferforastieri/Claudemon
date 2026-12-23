@@ -17,7 +17,7 @@ Pokémon e os nomes dos personagens são marcas de Nintendo, The Pokémon Compan
 
 Os itens da navegação são sprites de [PokéAPI/sprites](https://github.com/PokeAPI/sprites/tree/master/sprites/items).
 Archivo e Barlow Condensed foram obtidas via Fontsource. Licenças SIL OFL em `archivo.LICENSE` e `barlow-condensed.LICENSE`.
-O símbolo `ziken.svg`, o favicon `ziken-favicon.svg` e o lockup `ziken-tvcg.svg` foram desenhados para o projeto.
+O símbolo `ziken.svg`, o favicon `ziken-favicon.svg`, o lockup `ziken-tvcg.svg` e as versões PNG em `assets/brand/` e `android/res/` foram desenhados para o projeto.
 
 ## Sprites locais por id
 
