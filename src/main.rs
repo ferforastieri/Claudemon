@@ -95,7 +95,7 @@ fn launch_client() {
     dioxus::launch(app);
 }
 
-#[cfg(all(not(feature = "server"), target_os = "android"))]
+#[cfg(all(not(feature = "server"), target_os = "android", feature = "native"))]
 #[unsafe(no_mangle)]
 pub extern "Rust" fn android_main(android_app: android_activity::AndroidApp) {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -125,7 +125,7 @@ pub fn main() {
         dioxus::serve(|| async move { Ok(dioxus::server::router(app)) });
     }
 
-    #[cfg(all(not(feature = "server"), not(target_os = "android")))]
+    #[cfg(all(not(feature = "server"), not(all(target_os = "android", feature = "native"))))]
     {
         launch_client();
     }

@@ -8,7 +8,8 @@ publish = false
 [features]
 default = []
 web = ["dioxus/web", "dep:web-sys"]
-native = ["dioxus/native"]
+mobile = ["dioxus/mobile"]
+native = ["dioxus/native", "dep:android-activity"]
 server = [
     "dioxus/server",
     "dep:sqlx-core",
@@ -50,7 +51,7 @@ dotenvy = { version = "0.15", optional = true }
 tracing = "0.1"
 
 [target.'cfg(target_os = "android")'.dependencies]
-android-activity = { version = "0.6", features = ["native-activity"] }
+android-activity = { version = "0.6", features = ["native-activity"], optional = true }
 
 [profile.dev]
 debug = "line-tables-only"

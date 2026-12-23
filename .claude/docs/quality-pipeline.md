@@ -2,7 +2,7 @@
 
 A CI de pull request roda no **GitHub em `ubuntu-latest`** com um service
 container PostgreSQL `pgvector/pgvector:pg18`. O workflow fica em
-`.github/workflows/ci.yml`; o APK nativo fica em `.github/workflows/android.yml`.
+`.github/workflows/ci.yml`; o APK Android fica em `.github/workflows/android.yml`.
 O deploy de produção é separado e roda no **Gitea Actions** em
 `.gitea/workflows/deploy.yml` usando o runner Gitea com label `claudemon`.
 
@@ -14,7 +14,7 @@ esse comando antes de cada push após `git config core.hooksPath .githooks`.
 | Job | Comandos |
 |---|---|
 | GitHub CI: Backend + Dioxus web | `cargo audit` · `cargo run --features server -- migrate` · `scripts/verify.sh` (fmt, clippy `--features server`, clippy wasm `--features web`, `cargo test --features server` e `scripts/build-web.sh`) |
-| GitHub CI: Android APK | roda em push/PR que altere `src/`, `android/`, `assets/`, `Cargo.toml`, `Cargo.lock`, `Dioxus.toml`, `build.rs` ou o próprio script (além de tags `v*` e dispatch); `scripts/build-android.sh` compila com `--renderer native` para `aarch64-linux-android` e envia `dist/ziken.apk` como artefato |
+| GitHub CI: Android APK | roda em push/PR que altere `src/`, `android/`, `assets/`, `Cargo.toml`, `Cargo.lock`, `Dioxus.toml`, `build.rs` ou o próprio script (além de tags `v*` e dispatch); `scripts/build-android.sh` compila com `--renderer webview` para `aarch64-linux-android` e envia `dist/ziken.apk` como artefato |
 | Gitea Deploy (main / manual) | atualiza `/opt/claudemon`, `scripts/build-web.sh --locked` (assets + binário fullstack `server` do `dx`), instala binário, `/opt/claudemon/scripts/deploy-server.sh`, health check RPC |
 
 Os testes de servidor usam PostgreSQL real. O workflow do GitHub sobe

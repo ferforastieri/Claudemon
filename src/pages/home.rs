@@ -51,6 +51,15 @@ pub fn Home(#[props(default)] conversation: Option<i64>) -> Element {
             rsx! {
                 document::Title { "Chat · Ziken" }
                 div { class: "os-home",
+                    section { class: "os-chat-center", aria_label: "Chat",
+                        PokedexChat {
+                            key: "{current_id:?}",
+                            chat: data.chat.clone(),
+                            authenticated: data.authenticated,
+                            conversation_id: current_id,
+                        }
+                    }
+
                     aside { class: "os-chat-list", aria_label: "Conversas",
                         Link { to: "/", class: "os-new-chat", img { src: asset!("/assets/brand/poke-ball.png"), alt: "", class: "os-icon" } "Nova conversa" }
                         p { class: "os-side-label", "Conversas" }
@@ -91,15 +100,6 @@ pub fn Home(#[props(default)] conversation: Option<i64>) -> Element {
                                     "Entre para guardar suas conversas."
                                 }
                             }
-                        }
-                    }
-
-                    section { class: "os-chat-center", aria_label: "Chat",
-                        PokedexChat {
-                            key: "{current_id:?}",
-                            chat: data.chat.clone(),
-                            authenticated: data.authenticated,
-                            conversation_id: current_id,
                         }
                     }
 

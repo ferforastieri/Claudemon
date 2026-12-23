@@ -1,5 +1,5 @@
 package dev.dioxus.main
 
-import android.app.NativeActivity
+typealias BuildConfig = dev.claudemon.app.BuildConfig
 
-class MainActivity : NativeActivity()
+class MainActivity : WryActivity()

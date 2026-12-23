@@ -8,10 +8,10 @@ Assistente amplo de Pokémon em português: Pokédex, competitivo, TCG e notíci
 
 ## Arquitetura
 
-O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, Inertia, Vite, Tailwind, Node, Tauri ou WebView.
+O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, Inertia, Vite, Tailwind em runtime, Node ou Tauri.
 
 - **Web (fullstack Dioxus)**: `web` compila o cliente para WebAssembly e `server` executa o backend Axum gerado por `dioxus::serve` no mesmo binário.
-- **Android (Dioxus Native)**: o mesmo código de UI usa `dioxus/native` (Blitz/Vello/WGPU/Winit), com `NativeActivity` em `android/MainActivity.kt`. Não há WebView.
+- **Android (Dioxus WebView)**: o mesmo código de UI usa `dioxus/mobile` (wry + WebView do sistema), com `WryActivity` em `android/MainActivity.kt`. A feature `native` (Blitz/Vello/WGPU) fica como opção experimental para testes futuros.
 - **Comunicação**: `src/api.rs` envia comandos para a server function `POST /api/rpc` (`src/rpc.rs`). No web fica na mesma origem; no Android usa `CLAUDEMON_API_URL`/`CLAUDEMON_PORTAL_URL`.
 - **Banco**: PostgreSQL com as **mesmas tabelas, colunas, sequências, índices e constraints** do backend anterior, incluindo `pgvector` (`vector(768)` em `document_chunks` com índice HNSW) e `pg_trgm`. O schema completo está em `database/schema.sql` e só é aplicado automaticamente quando o banco está vazio (`public.users` ausente); um banco existente não é alterado.
 - **IA e RAG**: chat com **Cloudflare Workers AI**, embeddings de 768 dimensões, indexação de notícias publicadas, Pokédex, cartas e competitivo em `documents`/`document_chunks`, busca vetorial + textual e ferramentas tipadas com citações.
@@ -25,7 +25,7 @@ O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, In
 - Notícias por fontes RSS/Atom (ingestão como rascunho, deduplicação, sanitização, moderação e fila de revisão).
 - Sincronizações com PokéAPI, TCGdex (TCG e Pocket) e Smogon, além de `rag:index` e `news:source:add`.
 - Chat autenticado com histórico por conta, limite de mensagens, ferramentas tipadas e RAG com citações e aviso de dados não confiáveis.
-- Aplicativo Android nativo gerado no workflow `.github/workflows/android.yml` (APK como artefato).
+- Aplicativo Android gerado no workflow `.github/workflows/android.yml` (APK como artefato).
 
 ## Desenvolvimento
 
@@ -88,9 +88,9 @@ O `verify` roda fmt, clippy (servidor e wasm), testes com `--features server` e 
 
 A CI do GitHub roda em `ubuntu-latest` com PostgreSQL/pgvector em service container. O deploy de produção é feito pelo Gitea Actions em `.gitea/workflows/deploy.yml` no runner Gitea com label `claudemon`. Detalhes em [Pipeline de qualidade](.claude/docs/quality-pipeline.md) e [Deploy](.claude/docs/deployment.md).
 
-## Aplicativo Android (Dioxus Native)
+## Aplicativo Android (Dioxus WebView)
 
-O app usa o renderer nativo (`dioxus/native`, Blitz/Vello/WGPU/Winit) e `NativeActivity`. O backend continua no servidor Dioxus/PostgreSQL.
+O app usa o renderer WebView (`dioxus/mobile`, feature `mobile`), com `WryActivity` em `android/MainActivity.kt` e a WebView do sistema. O backend continua no servidor Dioxus/PostgreSQL. A feature `native` (Blitz/Vello/WGPU/Winit) permanece no código apenas como opção experimental.
 
 ```sh
 export ANDROID_HOME=/caminho/android-sdk
@@ -98,12 +98,11 @@ export NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006
 export JAVA_HOME=/caminho/jdk21
 export CLAUDEMON_PORTAL_URL=https://seu-dominio.example
 # padrão do script: aarch64-linux-android (celulares arm64)
-# para emulador x86_64: ANDROID_TARGET=x86_64-linux-android
 rustup target add aarch64-linux-android
 scripts/build-android.sh   # gera dist/ziken.apk
 ```
 
-Para desenvolvimento no emulador use `CLAUDEMON_PORTAL_URL=http://10.0.2.2:8000`.
+Para apontar o app para um servidor local, defina `CLAUDEMON_PORTAL_URL=http://SEU_IP:8000` antes do build.
 
 ## Capturas
 
