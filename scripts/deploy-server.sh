@@ -15,7 +15,7 @@ cat > /etc/claudemon/claudemon.env <<ENV
 APP_NAME="Ziken TVCG"
 APP_ENV=production
 APP_KEY=${APP_KEY}
-APP_URL=https://claudemon.vira.ia.br
+APP_URL=https://ziken.vira.ia.br
 
 LOG_CHANNEL=stderr
 LOG_LEVEL=info

@@ -73,7 +73,7 @@ jobs:
             - name: Verify health
               run: |
                   for attempt in 1 2 3 4 5 6 7 8 9 10; do
-                    if curl -fsS --max-time 5 -H 'Host: claudemon.vira.ia.br' \
+                    if curl -fsS --max-time 5 -H 'Host: ziken.vira.ia.br' \
                         -H 'Content-Type: application/json' \
                         -d '{"request":{"method":"GET","path":"/api/session","body":null}}' \
                         http://127.0.0.1:8000/api/rpc | grep -q '"status":200'; then
