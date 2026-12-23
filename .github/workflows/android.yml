@@ -40,7 +40,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 60
         env:
-            CLAUDEMON_PORTAL_URL: ${{ vars.CLAUDEMON_PORTAL_URL || 'https://claudemon.vira.ia.br' }}
+            CLAUDEMON_PORTAL_URL: ${{ vars.CLAUDEMON_PORTAL_URL || 'https://ziken.vira.ia.br' }}
             NDK_VERSION: 27.1.12297006
             ANDROID_TARGET: aarch64-linux-android
         steps:

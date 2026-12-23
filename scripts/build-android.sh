@@ -18,7 +18,7 @@ export NDK_HOME="${NDK_HOME:-${ANDROID_NDK_HOME:-$(find "$ANDROID_HOME/ndk" -min
 if [ -n "${JAVA_HOME:-}" ]; then
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
-export CLAUDEMON_PORTAL_URL="${CLAUDEMON_PORTAL_URL:-https://claudemon.vira.ia.br}"
+export CLAUDEMON_PORTAL_URL="${CLAUDEMON_PORTAL_URL:-https://ziken.vira.ia.br}"
 export CLAUDEMON_API_URL="${CLAUDEMON_API_URL:-$CLAUDEMON_PORTAL_URL}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 export ANDROID_TARGET="${ANDROID_TARGET:-aarch64-linux-android}"
