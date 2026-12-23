@@ -104,7 +104,7 @@ pub extern "Rust" fn android_main(android_app: android_activity::AndroidApp) {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
-    blitz_shell::set_android_app(android_app);
+    dioxus::native::set_android_app(android_app);
     launch_client();
 }
 

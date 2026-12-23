@@ -69,7 +69,7 @@ pub fn use_safe_area() -> SafeAreaSignal {
 /// the window insets, so measure the content rectangle against the native window.
 #[cfg(target_os = "android")]
 fn measure_android_safe_area() -> Option<SafeArea> {
-    let app = blitz_shell::current_android_app();
+    let app = dioxus::native::current_android_app();
     let window = app.native_window()?;
     let width = window.width() as f64;
     let height = window.height() as f64;

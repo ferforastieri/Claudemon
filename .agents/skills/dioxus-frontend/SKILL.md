@@ -1,6 +1,6 @@
 ---
 name: dioxus-frontend
-description: Builds and changes the single Dioxus 0.7 fullstack/native crate for web and Android in Ziken TVCG. Use when editing files under src/ (components, pages, router, api client, rpc/server, services, db, config, CSS, assets, Dioxus.toml), database/schema.sql or scripts/build-web.sh / scripts/build-android.sh.
+description: Builds and changes the single Dioxus 0.8 (alpha) fullstack/native crate for web and Android in Ziken TVCG. Use when editing files under src/ (components, pages, router, api client, rpc/server, services, db, config, CSS, assets, Dioxus.toml), database/schema.sql or scripts/build-web.sh / scripts/build-android.sh.
 ---
 
 # Dioxus Fullstack + Native (web + Android)
@@ -56,4 +56,4 @@ cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings
 cargo check --features native
 ```
 
-Requires PostgreSQL with `pgvector` for server/tests, Dioxus CLI 0.7.10 (`dx`), wasm32 target, and Android Rust targets/SDK/NDK/JDK 21 for APK builds.
+Requires PostgreSQL with `pgvector` for server/tests, Dioxus CLI 0.8.0-alpha.4 (`dx`), wasm32 target, and Android Rust targets/SDK/NDK/JDK 21 for APK builds.

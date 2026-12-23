@@ -7,7 +7,7 @@ cd "$root"
 source "${HOME}/.cargo/env" 2>/dev/null || true
 
 if ! command -v dx >/dev/null 2>&1; then
-    echo "dx (Dioxus CLI) não encontrado no PATH. Instale com: cargo install dioxus-cli --version 0.7.10 --locked" >&2
+    echo "dx (Dioxus CLI) não encontrado no PATH. Instale com: baixe o dx em https://github.com/DioxusLabs/dioxus/releases/tag/v0.8.0-alpha.4" >&2
     exit 1
 fi
 

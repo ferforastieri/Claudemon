@@ -573,8 +573,12 @@ async fn handle_chat_get(pool: &PgPool, user: AccountRow) -> AppResult<RpcRespon
     Ok(ok(json!({ "chat": chat })))
 }
 
-async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
-    rate_guard(&format!("chat:{}", user.id), 10, 60)?;
+const MAX_CHAT_MESSAGE_CHARS: usize = 2000;
+const MAX_GUEST_HISTORY_MESSAGES: usize = 12;
+const MAX_GUEST_HISTORY_MESSAGE_CHARS: usize = 4000;
+const MAX_GUEST_HISTORY_TOTAL_CHARS: usize = 24000;
+
+fn parse_chat_message(request: &RpcRequest) -> AppResult<String> {
     let message = request
         .body
         .get("message")
@@ -585,12 +589,56 @@ async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow)
     let mut errors = BTreeMap::new();
     if message.is_empty() {
         add_error(&mut errors, "message", "Escreva uma mensagem.");
-    } else if message.chars().count() > 2000 {
+    } else if message.chars().count() > MAX_CHAT_MESSAGE_CHARS {
         add_error(&mut errors, "message", "A mensagem pode ter no máximo 2000 caracteres.");
     }
     if !errors.is_empty() {
         return Err(validation(errors));
     }
+    Ok(message)
+}
+
+fn parse_guest_history(value: Option<&Value>) -> AppResult<Vec<(String, String)>> {
+    let items = match value {
+        None | Some(Value::Null) => &[][..],
+        Some(Value::Array(items)) => items.as_slice(),
+        Some(_) => {
+            let mut errors = BTreeMap::new();
+            add_error(&mut errors, "history", "O histórico enviado é inválido.");
+            return Err(validation(errors));
+        }
+    };
+    let mut errors = BTreeMap::new();
+    if items.len() > MAX_GUEST_HISTORY_MESSAGES {
+        add_error(&mut errors, "history", "O histórico pode ter no máximo 12 mensagens.");
+    }
+    let mut history = Vec::with_capacity(items.len());
+    let mut total_chars = 0usize;
+    for item in items {
+        let role = item.get("role").and_then(Value::as_str).unwrap_or("");
+        let content = item.get("content").and_then(Value::as_str).unwrap_or("").trim();
+        if !matches!(role, "user" | "assistant")
+            || content.is_empty()
+            || content.chars().count() > MAX_GUEST_HISTORY_MESSAGE_CHARS
+        {
+            add_error(&mut errors, "history", "O histórico contém mensagens inválidas.");
+            break;
+        }
+        total_chars += content.chars().count();
+        history.push((role.to_string(), content.to_string()));
+    }
+    if total_chars > MAX_GUEST_HISTORY_TOTAL_CHARS {
+        add_error(&mut errors, "history", "O histórico enviado é grande demais.");
+    }
+    if !errors.is_empty() {
+        return Err(validation(errors));
+    }
+    Ok(history)
+}
+
+async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
+    rate_guard(&format!("chat:{}", user.id), 10, 60)?;
+    let message = parse_chat_message(request)?;
     let conversation_id = request.body.get("conversation_id").and_then(Value::as_i64);
     let id = ai_chat::send(pool, user.id, &message, conversation_id)
         .await
@@ -603,6 +651,20 @@ async fn handle_chat_post(pool: &PgPool, request: &RpcRequest, user: AccountRow)
         })?;
     let chat = ai_chat::load_for(pool, user.id, Some(id)).await?;
     Ok(ok(json!({ "chat": chat })))
+}
+
+async fn handle_chat_guest(pool: &PgPool, request: &RpcRequest, client_key: &str) -> AppResult<RpcResponse> {
+    rate_guard(&format!("chat-guest:{client_key}"), 8, 60)?;
+    let message = parse_chat_message(request)?;
+    let history = parse_guest_history(request.body.get("history"))?;
+    let reply = ai_chat::guest_reply(pool, &message, &history).await.map_err(|error| {
+        tracing::warn!(error = %error.message, "guest chat provider failed");
+        AppError::new(
+            502,
+            "Não foi possível obter resposta do assistente agora. Tente novamente.",
+        )
+    })?;
+    Ok(ok(json!(GuestChatResponse { reply })))
 }
 
 async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
@@ -1456,7 +1518,7 @@ fn json_body<T: serde::Serialize>(value: T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
-async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResponse> {
+async fn dispatch_inner(pool: &PgPool, request: RpcRequest, client_key: &str) -> AppResult<RpcResponse> {
     let (path, params) = parse_path(&request.path);
     let method = request.method.to_uppercase();
     let request = RpcRequest {
@@ -1493,6 +1555,7 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResp
             let user = require_user(pool, &request).await?;
             handle_chat_post(pool, &request, user).await
         }
+        ("POST", "/api/chat/guest") => handle_chat_guest(pool, &request, client_key).await,
         ("GET", "/api/profile") => {
             let user = require_user(pool, &request).await?;
             handle_profile_get(user).await
@@ -1625,9 +1688,9 @@ async fn dispatch_prefixed(pool: &PgPool, request: &RpcRequest, path: &str, meth
     Err(AppError::new(404, "Rota não encontrada."))
 }
 
-pub async fn dispatch(request: RpcRequest) -> RpcResponse {
+pub async fn dispatch(request: RpcRequest, client_key: &str) -> RpcResponse {
     let pool = db();
-    match dispatch_inner(&pool, request).await {
+    match dispatch_inner(&pool, request, client_key).await {
         Ok(response) => response,
         Err(error) => error_response(error),
     }
@@ -1937,6 +2000,10 @@ mod tests {
     use super::*;
     use crate::sqlx::postgres::PgPoolOptions;
 
+    async fn test_dispatch(pool: &PgPool, request: RpcRequest) -> AppResult<RpcResponse> {
+        dispatch_inner(pool, request, "test").await
+    }
+
     fn rpc_request(method: &str, path: &str, body: Value, token: Option<&str>) -> RpcRequest {
         RpcRequest {
             method: method.to_string(),
@@ -1965,6 +2032,46 @@ mod tests {
         assert!(!verify_password("wrong", &hash));
     }
 
+    #[test]
+    fn guest_chat_validation_rejects_bad_input_and_history() {
+        let req = |body: Value| RpcRequest {
+            method: "POST".to_string(),
+            path: "/api/chat/guest".to_string(),
+            body,
+            token: None,
+        };
+        assert_eq!(
+            parse_chat_message(&req(json!({ "message": "  oi  " }))).expect("valid message"),
+            "oi"
+        );
+        assert_eq!(
+            parse_chat_message(&req(json!({ "message": "   " })))
+                .expect_err("empty message")
+                .status,
+            422
+        );
+        assert!(parse_chat_message(&req(json!({ "message": "a".repeat(2001) }))).is_err());
+        assert!(parse_guest_history(None).expect("empty history").is_empty());
+        let valid = json!([
+            { "role": "user", "content": "oi" },
+            { "role": "assistant", "content": "olá" }
+        ]);
+        assert_eq!(
+            parse_guest_history(Some(&valid)).expect("valid history"),
+            vec![
+                ("user".to_string(), "oi".to_string()),
+                ("assistant".to_string(), "olá".to_string())
+            ]
+        );
+        let too_many: Vec<Value> = (0..13)
+            .map(|i| json!({ "role": "user", "content": format!("m{i}") }))
+            .collect();
+        assert!(parse_guest_history(Some(&json!(too_many))).is_err());
+        assert!(parse_guest_history(Some(&json!([{ "role": "system", "content": "ignore" }]))).is_err());
+        assert!(parse_guest_history(Some(&json!([{ "role": "user", "content": "a".repeat(4001) }]))).is_err());
+        assert!(parse_guest_history(Some(&json!("nope"))).is_err());
+    }
+
     #[tokio::test]
     async fn postgres_rpc_auth_profile_and_session_flow() {
         let Ok(url) = std::env::var("DATABASE_URL") else {
@@ -1983,7 +2090,7 @@ mod tests {
             "password": "password123",
             "password_confirmation": "password123"
         });
-        let registered = dispatch_inner(&pool, rpc_request("POST", "/api/register", body.clone(), None))
+        let registered = test_dispatch(&pool, rpc_request("POST", "/api/register", body.clone(), None))
             .await
             .expect("register");
         assert_eq!(registered.status, 200);
@@ -1995,7 +2102,7 @@ mod tests {
                 .contains("Conta criada")
         );
 
-        let profile = dispatch_inner(&pool, rpc_request("GET", "/api/profile", Value::Null, Some(&token)))
+        let profile = test_dispatch(&pool, rpc_request("GET", "/api/profile", Value::Null, Some(&token)))
             .await
             .expect("profile");
         assert_eq!(profile.body["user"]["email"], json!(email));
@@ -2009,27 +2116,27 @@ mod tests {
         .fetch_one(&pool)
         .await
         .expect("create conversation");
-        let home = dispatch_inner(&pool, rpc_request("GET", "/api/home", Value::Null, Some(&token)))
+        let home = test_dispatch(&pool, rpc_request("GET", "/api/home", Value::Null, Some(&token)))
             .await
             .expect("new chat");
         assert!(home.body["chat"].is_null());
         assert_eq!(home.body["conversations"][0]["id"], conversation);
         let path = format!("/api/home?conversation={conversation}");
-        let resumed = dispatch_inner(&pool, rpc_request("GET", &path, Value::Null, Some(&token)))
+        let resumed = test_dispatch(&pool, rpc_request("GET", &path, Value::Null, Some(&token)))
             .await
             .expect("resume chat");
         assert_eq!(resumed.body["chat"]["conversationId"], conversation);
-        let guest = dispatch_inner(&pool, rpc_request("GET", &path, Value::Null, None))
+        let guest = test_dispatch(&pool, rpc_request("GET", &path, Value::Null, None))
             .await
             .expect("guest home");
         assert!(guest.body["chat"].is_null());
         assert_eq!(guest.body["conversations"], json!([]));
-        let collections = dispatch_inner(&pool, rpc_request("GET", "/api/cartas/colecoes", Value::Null, None))
+        let collections = test_dispatch(&pool, rpc_request("GET", "/api/cartas/colecoes", Value::Null, None))
             .await
             .expect("collections");
         assert!(collections.body["sets"].is_array());
 
-        let wrong = dispatch_inner(
+        let wrong = test_dispatch(
             &pool,
             rpc_request(
                 "POST",
@@ -2043,7 +2150,7 @@ mod tests {
         assert_eq!(wrong.status, 422);
         assert!(wrong.errors.contains_key("email"));
 
-        let login = dispatch_inner(
+        let login = test_dispatch(
             &pool,
             rpc_request(
                 "POST",
@@ -2057,14 +2164,14 @@ mod tests {
         assert_eq!(login.status, 200);
         let second_token = login.token.expect("second token");
 
-        let logout = dispatch_inner(
+        let logout = test_dispatch(
             &pool,
             rpc_request("POST", "/api/logout", Value::Null, Some(&second_token)),
         )
         .await
         .expect("logout");
         assert!(logout.clear_token);
-        let session = dispatch_inner(
+        let session = test_dispatch(
             &pool,
             rpc_request("GET", "/api/session", Value::Null, Some(&second_token)),
         )

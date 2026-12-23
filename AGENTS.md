@@ -1,6 +1,6 @@
 # Dioxus Fullstack + Native Application
 
-This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum server (`server` feature), the web client (`web` feature, WebAssembly) and the native Android client (`native` feature, Blitz/Vello/WGPU/Winit). The backend uses PostgreSQL with pgvector and the original schema; there is no Laravel backend, SQLite fallback, WebView shell, Tauri, React/Inertia layer or duplicate screen implementation.
+This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides the Axum server (`server` feature), the web client (`web` feature, WebAssembly) and the native Android client (`native` feature, Blitz/Vello/WGPU/Winit). The backend uses PostgreSQL with pgvector and the original schema; there is no Laravel backend, SQLite fallback, WebView shell, Tauri, React/Inertia layer or duplicate screen implementation.
 
 ## Workflow
 
@@ -8,7 +8,7 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - Work on a branch from `main`: `<type>/<short-description>` (for example `feat/pokedex-filtros`). Never push to `main`.
 - One PR delivers one complete feature, including RPC/server changes, Dioxus UI and tests, and closes its Issue. Use `.github/pull_request_template.md`.
 - Before opening a PR, run the full gate locally: `scripts/verify.sh` (fmt, clippy server, clippy wasm, tests with `--features server`, web build). Rust dependency audit (`cargo audit`) runs in CI; run it locally when changing `Cargo.lock` if `cargo-audit` is installed. The optional `pre-push` hook runs `scripts/verify.sh` after `git config core.hooksPath .githooks`.
-- The Android APK pipeline is `.github/workflows/android.yml` and can be reproduced locally with `scripts/build-android.sh` (requires Android SDK/NDK, JDK 21, Android Rust targets and DX CLI 0.7.10). Run it whenever `src/`, `android/`, `Cargo.toml` or Android packaging changes.
+- The Android APK pipeline is `.github/workflows/android.yml` and can be reproduced locally with `scripts/build-android.sh` (requires Android SDK/NDK, JDK 21, Android Rust targets and DX CLI 0.8.0-alpha.4). Run it whenever `src/`, `android/`, `Cargo.toml` or Android packaging changes.
 - Production deploy runs through Gitea Actions (`.gitea/workflows/deploy.yml`) on the Gitea runner labeled `claudemon`; it runs `scripts/build-web.sh --locked` to build the web assets and the fullstack `server` binary (with the `dx` asset manifest), installs that binary, and runs `/opt/claudemon/scripts/deploy-server.sh`. Keep `deploy/systemd/*` and `deploy/Caddyfile` consistent with the Dioxus server/worker/backup units.
 - The normative details are in `.claude/docs/workflow.md`, `.claude/docs/git-conventions.md` and `.claude/docs/quality-pipeline.md`.
 
@@ -45,7 +45,7 @@ This is a Dioxus 0.7 fullstack application: one Rust codebase provides the Axum 
 - Apply schema to an empty database: `cargo run --features server -- migrate`
 - Run the server locally: `scripts/build-web.sh && DIOXUS_PUBLIC_PATH="$PWD/public" cargo run --features server` (uses `IP`/`PORT`, defaults `127.0.0.1:8080`; reads `.env`)
 - Sync commands: `pokemon:sync`, `cards:sync [all|tcg|pocket]`, `competitive:sync <month> <format> <rating>`, `news:sync [slug]`, `news:source:add <name> <feed> [--site-url <url>]`, `rag:index`, `user:admin <email>`
-- Build web assets: `scripts/build-web.sh` (needs `dx` 0.7.10 and `wasm32-unknown-unknown`)
+- Build web assets: `scripts/build-web.sh` (needs `dx` 0.8.0-alpha.4 and `wasm32-unknown-unknown`)
 - Check native desktop client: `cargo check --features native` (needs system OpenSSL development files)
 - Format Rust: `cargo fmt`
 - Lint server: `cargo clippy --all-targets --features server -- -D warnings`

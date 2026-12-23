@@ -24,7 +24,7 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 
 ## Capabilities and Constraints
 
-- Stack: Dioxus 0.7 fullstack em uma única crate Rust — backend Axum/server functions, web em WebAssembly e Android nativo com `dioxus/native` (Blitz/Vello/WGPU/Winit), sem Laravel, SQLite, WebView, Tauri ou React/Inertia.
+- Stack: Dioxus 0.8 (alpha) fullstack em uma única crate Rust — backend Axum/server functions, web em WebAssembly e Android nativo com `dioxus/native` (Blitz/Vello/WGPU/Winit), sem Laravel, SQLite, WebView, Tauri ou React/Inertia.
 - PostgreSQL com pgvector no schema original (37 tabelas, mesmas colunas/índices), `document_chunks.embedding vector(768)` e busca híbrida vetorial/textual.
 - IA com Cloudflare Workers AI/AI Gateway: chat com ferramentas tipadas, RAG sobre notícias publicadas, Pokédex, cartas e competitivo, embeddings de 768 dimensões e citações.
 - Dados públicos de PokéAPI, TCGdex e Smogon sincronizados por comandos CLI; mídia/sprites remotos e marca local em `assets/brand/`.

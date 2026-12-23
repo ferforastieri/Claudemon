@@ -64,6 +64,7 @@ pub fn Input(
     #[props(default)] aria_invalid: bool,
     #[props(default)] aria_describedby: String,
     #[props(default)] oninput: EventHandler<String>,
+    #[props(default)] onkeydown: EventHandler<KeyboardEvent>,
 ) -> Element {
     let class = format!("ui-control ui-input {class}");
     let input_type = if input_type.is_empty() { "text" } else { &input_type };
@@ -83,6 +84,7 @@ pub fn Input(
             aria_invalid: aria_invalid.then_some("true"),
             aria_describedby: (!aria_describedby.is_empty()).then_some(aria_describedby),
             oninput: move |event| oninput.call(event.value()),
+            onkeydown: move |event| onkeydown.call(event),
         }
     }
 }

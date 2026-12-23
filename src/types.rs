@@ -704,6 +704,11 @@ pub struct ChatResponse {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GuestChatResponse {
+    pub reply: ChatMessageView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminArticle {
     pub id: i64,

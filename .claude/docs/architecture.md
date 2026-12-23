@@ -16,7 +16,7 @@ navegador (Dioxus web/wasm)   app Android (Dioxus Native: Blitz/Vello/WGPU)
            pg_trgm)        embeddings)
 ```
 
-Uma única crate Dioxus 0.7 em Rust provê web, backend e Android. O backend é
+Uma única crate Dioxus 0.8 (alpha) em Rust provê web, backend e Android. O backend é
 compilado com `server` e executado por `dioxus::serve`/`dioxus::server::router`
 (Axum). O cliente web usa `web` (WebAssembly); o Android usa `native`
 (`dioxus/native`, Blitz/Vello/WGPU/Winit) com uma `NativeActivity`. Não há
