@@ -1,4 +1,4 @@
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "native"))]
 use dioxus::prelude::*;
 
 /// Safe-area insets in CSS pixels (dp on Android), excluding system bars and cutouts.
@@ -19,18 +19,18 @@ impl SafeArea {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(all(target_os = "android", feature = "native")))]
 pub type SafeAreaSignal = dioxus::prelude::Signal<SafeArea>;
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "native"))]
 pub type SafeAreaSignal = dioxus::prelude::Signal<SafeArea, dioxus::prelude::SyncStorage>;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(all(target_os = "android", feature = "native")))]
 pub fn use_safe_area() -> SafeAreaSignal {
     dioxus::prelude::use_signal(SafeArea::default)
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "native"))]
 pub fn use_safe_area() -> SafeAreaSignal {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
@@ -67,7 +67,7 @@ pub fn use_safe_area() -> SafeAreaSignal {
 
 /// Android draws the NativeActivity behind the system bars; winit does not forward
 /// the window insets, so measure the content rectangle against the native window.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "native"))]
 fn measure_android_safe_area() -> Option<SafeArea> {
     let app = dioxus::native::current_android_app();
     let window = app.native_window()?;

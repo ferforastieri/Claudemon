@@ -23,7 +23,7 @@ export CLAUDEMON_API_URL="${CLAUDEMON_API_URL:-$CLAUDEMON_PORTAL_URL}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 export ANDROID_TARGET="${ANDROID_TARGET:-aarch64-linux-android}"
 
-bundle_args=(--platform android --renderer native --release --package-types apk --fullstack=false)
+bundle_args=(--platform android --renderer webview --release --package-types apk --fullstack=false)
 if [[ " $* " != *" --target "* ]]; then
     bundle_args+=(--target "$ANDROID_TARGET")
 fi

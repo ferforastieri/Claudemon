@@ -36,7 +36,7 @@ permissions:
 
 jobs:
     android:
-        name: Build Android native APK
+        name: Build Android APK
         runs-on: ubuntu-latest
         timeout-minutes: 60
         env:
@@ -78,7 +78,7 @@ jobs:
                   tar -xzf /tmp/dx.tar.gz -C "$HOME/.local/bin"
                   echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-            - name: Build native APK
+            - name: Build Android APK
               run: scripts/build-android.sh
 
             - uses: actions/upload-artifact@v4

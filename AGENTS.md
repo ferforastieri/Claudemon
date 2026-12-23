@@ -1,6 +1,6 @@
-# Dioxus Fullstack + Native Application
+# Dioxus Fullstack + Mobile Application
 
-This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides the Axum server (`server` feature), the web client (`web` feature, WebAssembly) and the native Android client (`native` feature, Blitz/Vello/WGPU/Winit). The backend uses PostgreSQL with pgvector and the original schema; there is no Laravel backend, SQLite fallback, WebView shell, Tauri, React/Inertia layer or duplicate screen implementation.
+This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides the Axum server (`server` feature), the web client (`web` feature, WebAssembly) and the Android client (`mobile` feature, Dioxus WebView via wry). An optional experimental `native` feature (Blitz/Vello/WGPU/Winit) remains available for native desktop experiments. The backend uses PostgreSQL with pgvector and the original schema; there is no Laravel backend, SQLite fallback, Tauri, React/Inertia layer or duplicate screen implementation.
 
 ## Workflow
 
@@ -14,7 +14,7 @@ This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides t
 
 ## Project Layout
 
-- `src/main.rs` — Application entrypoint, route enum, shared `AppState`, CLI dispatch and client/server/native launch.
+- `src/main.rs` — Application entrypoint, route enum, shared `AppState`, CLI dispatch and client/server/mobile launch (plus the optional native `android_main`).
 - `src/rpc.rs` — Dioxus server functions (`POST /api/rpc` and `GET /api/account/export`).
 - `src/server.rs` — Server-only RPC dispatch, validation, auth/session, teams, chat, admin moderation, account export and CLI commands.
 - `src/db.rs` — PostgreSQL pool (`DATABASE_URL`), exact schema bootstrap (`database/schema.sql`) only when `public.users` is absent.
@@ -22,18 +22,18 @@ This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides t
 - `src/mail.rs` — Verification/reset e-mails (Resend if configured, otherwise log transport).
 - `src/error.rs` — `AppError` and JSON validation error shape.
 - `src/services/` — Domain services: `pokedex`, `cards`, `competitive`, `news`, `teams`, `damage`, `search`, `ai_chat`, `embeddings`, `rag`, `tools`, `news_ingest`, `pokeapi`, `pokemon_sync`, `tcgdex`, `cards_sync`, `competitive_sync`, `http`.
-- `src/api.rs` — Client RPC bridge for web and native, auth token storage (localStorage on web), media URL resolution and error shaping.
+- `src/api.rs` — Client RPC bridge for web and Android, auth token storage (localStorage on web), media URL resolution and error shaping.
 - `src/types.rs` — Shared DTOs serialized as camelCase JSON.
 - `src/format.rs` — Locale/date/money/type formatting helpers.
 - `src/pages/` — Dioxus pages by domain (`home`, `pokedex`, `cards`, `search`, `news`, `competitive`, `teams`, `auth`, `profile`, `admin`, `legal`, `error`).
 - `src/components/` — Shared layout, chat, tiles, icons, sprites and UI primitives.
 - `database/schema.sql` — Exact PostgreSQL schema (37 tables, sequences, indexes, constraints, pgvector HNSW, pg_trgm).
 - `assets/` — CSS and brand assets bundled by Dioxus.
-- `android/MainActivity.kt` — `NativeActivity` subclass used by the pure native Android renderer.
+- `android/MainActivity.kt` — `WryActivity` subclass used by the Android WebView renderer (`mobile` feature).
 - `evals/assistant_cases.json` — Assistant evaluation dataset.
 - `scripts/verify.sh` — Local quality gate.
 - `scripts/build-web.sh` — `dx build --platform web --release` and asset copy into `public/assets`.
-- `scripts/build-android.sh` — `dx bundle --platform android --renderer native --release --package-types apk` → `dist/ziken.apk`.
+- `scripts/build-android.sh` — `dx bundle --platform android --renderer webview --release --package-types apk --fullstack=false` → `dist/ziken.apk`.
 - `scripts/backup-postgres.sh` / `restore-postgres.sh` — PostgreSQL backup/restore helpers.
 - `Dioxus.toml` / `build.rs` — Dioxus app/bundle config and native API URL injection.
 
@@ -51,7 +51,7 @@ This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides t
 - Lint server: `cargo clippy --all-targets --features server -- -D warnings`
 - Lint wasm client: `cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings`
 - Build Android APK: `scripts/build-android.sh`
-- CI: `.github/workflows/ci.yml` (GitHub-hosted `ubuntu-latest`, PostgreSQL pgvector + Rust + Dioxus web), `.github/workflows/android.yml` (native APK artifact) and Gitea deploy `.gitea/workflows/deploy.yml`.
+- CI: `.github/workflows/ci.yml` (GitHub-hosted `ubuntu-latest`, PostgreSQL pgvector + Rust + Dioxus web), `.github/workflows/android.yml` (Android APK artifact) and Gitea deploy `.gitea/workflows/deploy.yml`.
 - Production deploy script: `scripts/deploy-server.sh` (config units/env, Postgres extensions, backup timer and Cloudflare tunnel).
 
 ## Conventions
@@ -60,8 +60,8 @@ This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides t
 - Keep the API in `src/server.rs` resource-oriented under `/api/*` logical paths, dispatched through `src/rpc.rs`. Mutations return JSON in camelCase and validation errors in `{ "message": "...", "errors": { "field": ["..."] } }` shape with status 422.
 - The database schema in `database/schema.sql` must remain identical to the original PostgreSQL tables/columns/indexes, including `pgvector`. Never drop or destructively alter tables in a running installation.
 - Open web/chat/tools/RAG/embeddings/sync services live under `src/services/`. Do not reintroduce SQLite or embedded seed catalogs.
-- The frontend is one Dioxus codebase for web and native. Use `src/api.rs` for all server calls so both targets stay in sync; pages use `use_resource` and `api::get`/`post`/`put`/`delete`. Keep pages in `src/pages/`, shared UI in `src/components/`, styles in `assets/app.css`.
-- Keep the mobile renderer native: `dioxus/native` with `--renderer native`, `android/MainActivity.kt` extending `android.app.NativeActivity`, and `src/main.rs`'s `android_main` forwarding the `AndroidApp` to `blitz_shell::set_android_app`. Do not reintroduce `dioxus/mobile`, `dioxus/desktop`, `wry` or WebView activity glue.
+- The frontend is one Dioxus codebase for web and Android. Use `src/api.rs` for all server calls so both targets stay in sync; pages use `use_resource` and `api::get`/`post`/`put`/`delete`. Keep pages in `src/pages/`, shared UI in `src/components/`, styles in `assets/app.css`.
+- Keep the Android renderer on WebView: `mobile` feature (`dioxus/mobile`), `dx bundle --platform android --renderer webview`, `android/MainActivity.kt` extending `WryActivity` with the `BuildConfig` typealias, and `main` launching the client on Android. The `native` feature (`dioxus/native`, `android_main`, `NativeActivity`) remains optional and experimental; do not switch the Android build back to it without an explicit decision.
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure. Use comments sparingly—only for a non-obvious *why*.
 - Keep tests straightforward and focused on app behavior. Verify changes with real tests rather than throwaway scripts.
 
@@ -69,4 +69,4 @@ This is a Dioxus 0.8 (alpha) fullstack application: one Rust codebase provides t
 
 Load the relevant skill under `.agents/skills/` when working on this area:
 
-- `dioxus-frontend` — Dioxus fullstack/native components, router, resources/forms, PostgreSQL-backed API, AI/RAG services, web + Android native builds, assets and CSS.
+- `dioxus-frontend` — Dioxus fullstack/mobile components, router, resources/forms, PostgreSQL-backed API, AI/RAG services, web + Android WebView builds, assets and CSS.
