@@ -83,7 +83,7 @@ pub fn AppLayout() -> Element {
             div { class: "os-shell",
                 header { class: "os-header",
                     Link { to: "/", class: "os-brand",
-                        img { src: asset!("/assets/brand/ziken-tvcg.svg"), alt: "Ziken TVCG", class: "os-logo" }
+                        img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-logo" }
                     }
                     nav { class: "os-nav", aria_label: "Navegação principal",
                         for (href, label) in NAV_ITEMS {
@@ -134,7 +134,7 @@ pub fn AppLayout() -> Element {
                     aside { id: "os-drawer", class: "os-drawer", aria_label: "Menu principal",
                         div { class: "os-drawer-head",
                             Link { to: "/", class: "os-brand", onclick: move |_| close_sidebar.call(()),
-                                img { src: asset!("/assets/brand/ziken-tvcg.svg"), alt: "Ziken TVCG", class: "os-logo" }
+                                img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-logo" }
                             }
                             button {
                                 r#type: "button",

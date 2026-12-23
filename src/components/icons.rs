@@ -33,7 +33,7 @@ macro_rules! stroke_icon {
 
 #[component]
 pub fn BrandMark(#[props(default)] class: String) -> Element {
-    rsx! { img { src: asset!("/assets/brand/ziken.svg"), alt: "", class: "{class}" } }
+    rsx! { img { src: asset!("/assets/brand/ziken.png"), alt: "", class: "{class}" } }
 }
 
 /* Menu = Poké Ball */
