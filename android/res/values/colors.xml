@@ -4,4 +4,5 @@
     <color name="colorPrimaryDark">#171619</color>
     <color name="colorAccent">#FF9858</color>
     <color name="ic_launcher_background">#FF9858</color>
+    <color name="splash_background">#FF9858</color>
 </resources>

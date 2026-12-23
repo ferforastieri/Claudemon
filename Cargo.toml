@@ -61,3 +61,4 @@ debug = false
 
 [patch.crates-io]
 wgpu_context = { path = "vendor/wgpu_context" }
+vello_shaders = { path = "vendor/vello_shaders" }
