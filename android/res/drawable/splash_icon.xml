@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ masks the splash icon to the center 192dp circle of a 288dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:translateX="72"
+        android:translateY="72"
+        android:scaleX="1.5"
+        android:scaleY="1.5">
+        <path
+            android:fillColor="#171619"
+            android:pathData="M3,11 L37,20 L29,4 L60,19 L58,8 L83,27 L94,46 L74,41 L39,70 L91,61 L72,85 L8,92 L14,68 L49,39 L23,39 Z" />
+        <path
+            android:fillColor="#ff9858"
+            android:pathData="M48,26 L73,30 L62,35 L54,34 Z" />
+        <path
+            android:fillColor="#ff5427"
+            android:pathData="M44,64 L74,41 L86,48 L66,51 L74,54 Z" />
+        <path
+            android:fillColor="#ff5427"
+            android:pathData="M18,78 L65,72 L24,82 Z" />
+    </group>
+</vector>

@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 use crate::components::chrome::{FAN_NOTICE, LEGAL_LINKS};
 use crate::components::icons::*;
+use crate::safe_area::SafeAreaSignal;
 use crate::{AppState, Route};
 
 const NAV_ITEMS: [(&str, &str); 5] = [
@@ -75,51 +76,54 @@ pub fn AppLayout() -> Element {
     use_context_provider(|| layout);
 
     let signed_in = authenticated || user.is_some();
+    let root_style = (use_context::<SafeAreaSignal>())().css_variables();
 
     rsx! {
-        div { class: "dex-root os-root",
+        div { class: "dex-root os-root", style: "{root_style}",
             a { class: "dex-skip", href: "#dex-main", "Pular para o conteúdo" }
 
             div { class: "os-shell",
                 header { class: "os-header",
-                    Link { to: "/", class: "os-brand",
-                        img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-logo" }
-                    }
-                    nav { class: "os-nav", aria_label: "Navegação principal",
-                        for (href, label) in NAV_ITEMS {
-                            {
-                                let is_current = active == href;
-                                let class = if is_current { "is-active" } else { "" };
-                                rsx! {
-                                    Link {
-                                        key: "{href}",
-                                        to: href,
-                                        class: "{class}",
-                                        aria_current: is_current.then_some("page"),
-                                        NavIcon { href: href.to_string() }
-                                        span { {label} }
+                    div { class: "os-header-inner",
+                        Link { to: "/", class: "os-brand",
+                            img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-logo" }
+                        }
+                        nav { class: "os-nav", aria_label: "Navegação principal",
+                            for (href, label) in NAV_ITEMS {
+                                {
+                                    let is_current = active == href;
+                                    let class = if is_current { "is-active" } else { "" };
+                                    rsx! {
+                                        Link {
+                                            key: "{href}",
+                                            to: href,
+                                            class: "{class}",
+                                            aria_current: is_current.then_some("page"),
+                                            NavIcon { href: href.to_string() }
+                                            span { {label} }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    div { class: "os-header-actions",
-                        button {
-                            r#type: "button",
-                            class: "os-mobile-toggle",
-                            onclick: move |_| open_sidebar.call(()),
-                            aria_controls: "os-drawer",
-                            aria_expanded: if (menu_open)() { "true" } else { "false" },
-                            aria_label: "Abrir menu",
-                            MenuIcon {}
-                            span { "MENU" }
-                        }
-                        if signed_in {
-                            Link { to: "/perfil", class: "os-avatar-chip",
-                                "Minha conta"
+                        div { class: "os-header-actions",
+                            button {
+                                r#type: "button",
+                                class: "os-mobile-toggle",
+                                onclick: move |_| open_sidebar.call(()),
+                                aria_controls: "os-drawer",
+                                aria_expanded: if (menu_open)() { "true" } else { "false" },
+                                aria_label: "Abrir menu",
+                                MenuIcon {}
+                                span { "MENU" }
                             }
-                        } else {
-                            Link { to: "/login", class: "os-link-btn", "Entrar" }
+                            if signed_in {
+                                Link { to: "/perfil", class: "os-avatar-chip",
+                                    "Minha conta"
+                                }
+                            } else {
+                                Link { to: "/login", class: "os-link-btn", "Entrar" }
+                            }
                         }
                     }
                 }

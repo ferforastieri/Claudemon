@@ -16,6 +16,7 @@ pub mod error;
 pub mod format;
 pub mod pages;
 pub mod rpc;
+pub mod safe_area;
 #[cfg(feature = "server")]
 pub mod server;
 #[cfg(feature = "server")]
@@ -142,6 +143,8 @@ fn app() -> Element {
         flash: use_signal(|| None),
     };
     use_context_provider(|| state);
+    let safe_area = safe_area::use_safe_area();
+    use_context_provider(|| safe_area);
     let stylesheet = stylesheet_url();
     let body_font = asset!("/assets/brand/archivo.woff2");
     let heading_font = asset!("/assets/brand/barlow-condensed.woff2");
