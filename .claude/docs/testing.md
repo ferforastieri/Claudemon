@@ -43,3 +43,12 @@ testes de integração usam `DATABASE_URL`; o schema é criado por
 
 - Comportamento interno do Dioxus, do router ou do Axum.
 - Snapshot de HTML inteiro: quebra por mudança visual legítima e não prova contrato.
+
+## Ziken Grade
+
+- `cargo test --features server` cobre parsers/validação da escala ZKN 0 a 10 e
+  o fluxo completo de integração com um provedor de IA falso: identificar carta,
+  laudo de carta, laudo de jogo, histórico privado, certificado público sem login,
+  autorização, imagem inválida e ferramenta `evaluate_game_rarity` no chat.
+- O teste usa `CLAUDEMON_AI_API_BASE` apontando para um servidor HTTP local
+  efêmero; nenhuma chamada real ao Workers AI é feita na suíte.

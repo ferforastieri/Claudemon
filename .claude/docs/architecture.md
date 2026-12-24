@@ -40,9 +40,9 @@ Tauri ou WebView.
 | `src/format.rs` | Formatação de datas, preços, tipos e rótulos |
 | `src/pages/` | Páginas por domínio |
 | `src/components/` | Layout, chat, ícones, sprites, tiles e primitivos |
-| `database/schema.sql` | Schema PostgreSQL exato (37 tabelas, extensões, índices e constraints) |
+| `database/schema.sql` | Schema PostgreSQL exato (37 tabelas originais + `grading_reports` aditiva, extensões, índices e constraints) |
 | `assets/` | CSS e marca, empacotados via `asset!` e `dx` |
-| `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` |
+| `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` e ponte JNI do seletor de imagens |
 | `Dioxus.toml` / `build.rs` | Configuração Dioxus e injeção de `CLAUDEMON_API_URL` |
 
 ## Banco de dados
@@ -54,9 +54,11 @@ Tauri ou WebView.
   `news_*`, `competitive_*`, `teams`, `team_pokemon`, `team_format_bans`,
   `chat_conversations`, `chat_messages`, `documents`, `document_chunks`,
   `migrations` e sequências/índices/constraints.
-- Em um banco existente (com `public.users`), o app **não** executa DDL nem
-  altera dados. Em banco vazio, `migrate`/primeira inicialização aplica o schema
-  completo.
+- Em um banco existente (com `public.users`), o app **não** altera nem remove
+  as 37 tabelas originais; a única DDL automática é a criação aditiva e
+  idempotente (`IF NOT EXISTS`) de `grading_reports`, com sequência, índices e
+  constraints próprios, para salvar laudos e certificados do Ziken Grade. Em
+  banco vazio, `migrate`/primeira inicialização aplica o schema completo.
 - `document_chunks.embedding` é `vector(768)` com índice HNSW
   (`vector_cosine_ops`); índices `pg_trgm` aceleram as buscas de Pokémon,
   cartas, notícias e competitivo.
@@ -97,7 +99,14 @@ Tauri ou WebView.
   chama o provedor com `tools::definitions()` e executa até 3 ferramentas por
   mensagem; salva tokens, modelo, citações e ferramentas usadas.
 - `src/services/tools.rs` expõe consultas tipadas a Pokédex, cartas, notícias,
-  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`).
+  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`), e
+  `evaluate_game_rarity` para o Ziken Grade (salva o laudo na conta e devolve o
+  link do certificado; visitante recebe erro de login).
+- `src/services/grading.rs` valida e normaliza fotos (JPEG/PNG/WebP até 6 MB,
+  total 16 MB, redimensionadas para até 1280 px), chama o modelo de visão
+  configurável do Workers AI, aplica a escala ZKN 0 a 10, salva o laudo em
+  `grading_reports` com hash de integridade e emite certificado público não
+  listado em `/certificado/:code` (sem fotos nem dados da conta).
 
 ## Sincronizações
 

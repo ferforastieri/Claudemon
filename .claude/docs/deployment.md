@@ -12,7 +12,8 @@
 - `/etc/claudemon/claudemon.env` (modo 600) com `APP_KEY`, `APP_URL`,
   `DATABASE_URL`, `BCRYPT_ROUNDS`, `CLOUDFLARE_ACCOUNT_ID`,
   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL`,
-  `CLOUDFLARE_AI_EMBEDDING_MODEL` e `AI_CHAT_TIMEOUT`.
+  `CLOUDFLARE_AI_VISION_MODEL`, `CLOUDFLARE_AI_EMBEDDING_MODEL` e
+  `AI_CHAT_TIMEOUT`.
 - Caddy/nginx/cloudflared para TLS e borda.
 
 
@@ -39,17 +40,21 @@ O `scripts/deploy-server.sh` gera `/etc/claudemon/claudemon.env` (incluindo
 `DATABASE_URL`, `APP_URL`, `APP_KEY`, `PORT=8000`, `DIOXUS_PUBLIC_PATH` e
 variáveis de IA), cria role/banco/extensões `vector` e `pg_trgm` se
 faltarem, instala as unidades systemd em `deploy/systemd/`, configura o backup
-diário e o Cloudflare Tunnel. Em banco já existente, `./claudemon migrate` apenas
-verifica a presença de `public.users` e não altera o schema. O worker
+diário e o Cloudflare Tunnel. Em banco já existente, `./claudemon migrate` verifica `public.users` e
+apenas garante a tabela aditiva `grading_reports` com `IF NOT EXISTS`, sem
+alterar nem remover as 37 tabelas originais. O worker
 `claudemon schedule:work` executa os agendamentos (notícias a cada hora;
 Pokédex, cartas, RAG e sync diários). `claudemon-backup.timer` mantém o backup
 diário do PostgreSQL.
 
 ## Instalação sobre banco existente
 
-O app verifica `public.users`; se existir, **não executa DDL nenhum** e passa a
-usar as tabelas/colunas existentes (incluindo `sessions`, `users.password` com
-hash bcrypt, times, chat, notícias, documentos e `document_chunks` com pgvector).
+O app verifica `public.users`; se existir, usa as tabelas/colunas existentes
+(incluindo `sessions`, `users.password` com hash bcrypt, times, chat, notícias,
+documentos e `document_chunks` com pgvector) e só executa a DDL aditiva
+`CREATE TABLE IF NOT EXISTS public.grading_reports` (com sequência, índice e
+constraints próprios) para os laudos do Ziken Grade. Nenhuma tabela original é
+alterada ou removida.
 Ainda assim, faça backup antes de trocar o binário:
 
 ```sh

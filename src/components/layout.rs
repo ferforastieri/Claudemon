@@ -5,8 +5,9 @@ use crate::components::icons::*;
 use crate::safe_area::SafeAreaSignal;
 use crate::{AppState, Route};
 
-const NAV_ITEMS: [(&str, &str); 5] = [
+const NAV_ITEMS: [(&str, &str); 6] = [
     ("/", "Chat"),
+    ("/avaliacao", "Avaliação"),
     ("/pokedex", "Pokédex"),
     ("/cartas", "Cartas"),
     ("/competitivo", "Competitivo"),
@@ -36,7 +37,7 @@ pub fn use_pokedex_layout() -> PokedexLayoutContext {
 fn NavIcon(href: String) -> Element {
     let icon = match href.as_str() {
         "/pokedex" => asset!("/assets/brand/rotom-phone.png"),
-        "/cartas" => asset!("/assets/brand/blue-card.png"),
+        "/cartas" | "/avaliacao" => asset!("/assets/brand/blue-card.png"),
         "/competitivo" => asset!("/assets/brand/vs-seeker.png"),
         "/noticias" => asset!("/assets/brand/journal.png"),
         _ => asset!("/assets/brand/poke-ball.png"),
@@ -238,6 +239,7 @@ fn MobileNavToggle(open: Signal<bool>, ontoggle: EventHandler<()>, onclose: Even
 pub fn active_section(route: &Route) -> &'static str {
     match route {
         Route::Home { .. } => "/",
+        Route::GradingPage {} | Route::CertificatePage { .. } => "/avaliacao",
         Route::PokedexIndex { .. } | Route::PokedexShow { .. } => "/pokedex",
         Route::CardsIndex { .. } | Route::CardsShow { .. } => "/cartas",
         Route::NewsIndex { .. } | Route::NewsShow { .. } => "/noticias",

@@ -11,8 +11,9 @@
 | `published_news` | `query` opcional | Notícias `published` |
 | `competitive_stats` | `pokemon`, `format?`, `rating?` | Snapshots Smogon |
 | `search_documents` | `query`, `kind?`, `language?` | RAG em `document_chunks` |
+| `evaluate_game_rarity` | `pokemon`, `game`, `origin?`, `year?`, `shiny?`, `event?`, `ribbon?`, `ball?`, `level?`, `notes?` | Ziken Grade (salva laudo e certificado) |
 
-As sete ferramentas são expostas em `tools::definitions()` ao modelo;
+As oito ferramentas são expostas em `tools::definitions()` ao modelo; `evaluate_game_rarity` exige usuário logado, salva o laudo em `grading_reports` e devolve a nota ZKN 0 a 10 e o link `/certificado/:code` (o chat anexa esse link à resposta se o modelo omitir);
 `search_documents` alimenta o RAG com dados marcados como não confiáveis. Cada execução retorna `data` e citações com `source`, `url`
 quando houver, `retrievedAt` e `label`. Somente nomes registrados no `match` de
 `tools::execute` são executados; argumentos inválidos retornam erro seguro
@@ -24,6 +25,7 @@ quando houver, `retrievedAt` e `label`. Somente nomes registrados no `match` de
 - Ferramenta com erro não derruba o chat: o erro vai ao modelo como resultado.
 - Sem SQL livre, execução de código ou ferramenta fora do registro.
 - Stats competitivos usam o snapshot mais recente que combine formato/rating.
+- `evaluate_game_rarity` nunca afirma legitimidade garantida; o laudo marca o que ficou “não confirmado” e é virtual, não certificação oficial.
 
 ## Como adicionar
 

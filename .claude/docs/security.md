@@ -18,7 +18,8 @@
 Limites por janela de 60s no servidor: login 5 falhas por e-mail, cadastro 5,
 perfil 10, senha 5, chat 10 por usuário, exportação 5, exclusão 3, escrita de
 times 10, análise de dano 30, escrita admin 30, fontes admin 10,
-busca/pokédex/cartas 60.
+busca/pokédex/cartas 60, Ziken Grade (identificar/avaliar) 6 por usuário,
+histórico de laudos 60, consulta pública de certificado 120.
 
 ## Entrada e validação
 
@@ -30,7 +31,16 @@ busca/pokédex/cartas 60.
   obrigatórios, EVs (0–252 por atributo, soma ≤ 508), IVs (0–31), cláusula de
   espécie/item e banlist em `team_format_bans`.
 - SQL usa queries parametrizadas (`$1`, `$2`, ...); nunca concatene entrada em SQL.
-- Não há upload de arquivos nem execução de código pelo cliente.
+- O Ziken Grade recebe fotos apenas em data URLs base64 via RPC autenticado
+  (`POST /api/grading/*`), limita 6 MB por foto e 16 MB por avaliação, aceita só
+  JPEG/PNG/WebP reais (magic bytes e dimensões verificados), rejeita dimensões
+  abusivas e normaliza para JPEG de até 1280 px no servidor antes de chamar o
+  Workers AI. O limite de corpo do router é 28 MB; o visitante não acessa rotas
+  de avaliação nem histórico (401).
+- Certificados públicos usam código aleatório longo (12 caracteres em
+  `ZKN-XXXX-XXXX-XXXX`), link não listado com `noindex`, exibem apenas o laudo
+  virtual (sem fotos, e-mail ou id de usuário) e não são certificação oficial
+  PSA/TAG.
 
 ## SSRF
 
@@ -42,8 +52,8 @@ em uma futura camada de egress.
 ## Dados e privacidade
 
 - PostgreSQL é a única fonte de verdade; o schema em `database/schema.sql` é
-  aplicado somente quando o banco está vazio. Nunca há migrations destrutivas
-  automáticas em banco existente.
+  aplicado quando o banco está vazio. Em banco existente nunca há migrations
+  destrutivas: só a criação aditiva `IF NOT EXISTS` de `grading_reports`.
 - Exportação (`/api/account/export`) e exclusão exigem autenticação; exclusão
   pede senha atual e `EXCLUIR`, removendo conta, sessões, times, chat e revisões
   associadas via FK/cascade.

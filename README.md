@@ -13,7 +13,7 @@ O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, In
 - **Web (fullstack Dioxus)**: `web` compila o cliente para WebAssembly e `server` executa o backend Axum gerado por `dioxus::serve` no mesmo binário.
 - **Android (Dioxus Native)**: o mesmo código de UI usa `dioxus/native` (Blitz/Vello/WGPU/Winit), com `NativeActivity` em `android/MainActivity.kt`. Não há WebView.
 - **Comunicação**: `src/api.rs` envia comandos para a server function `POST /api/rpc` (`src/rpc.rs`). No web fica na mesma origem; no Android usa `CLAUDEMON_API_URL`/`CLAUDEMON_PORTAL_URL`.
-- **Banco**: PostgreSQL com as **mesmas tabelas, colunas, sequências, índices e constraints** do backend anterior, incluindo `pgvector` (`vector(768)` em `document_chunks` com índice HNSW) e `pg_trgm`. O schema completo está em `database/schema.sql` e só é aplicado automaticamente quando o banco está vazio (`public.users` ausente); um banco existente não é alterado.
+- **Banco**: PostgreSQL com as **mesmas 37 tabelas originais, colunas, sequências, índices e constraints** do backend anterior, incluindo `pgvector` (`vector(768)` em `document_chunks` com índice HNSW) e `pg_trgm`. O schema completo está em `database/schema.sql`; em banco vazio ele é aplicado inteiro e, em banco existente, só a tabela aditiva `grading_reports` (laudos e certificados do Ziken Grade) é criada com `IF NOT EXISTS`, sem alterar nem remover as originais.
 - **IA e RAG**: chat com **Cloudflare Workers AI**, embeddings de 768 dimensões, indexação de notícias publicadas, Pokédex, cartas e competitivo em `documents`/`document_chunks`, busca vetorial + textual e ferramentas tipadas com citações.
 - **Arquivos estáticos**: CSS e marca são embutidos pelo pipeline de assets do Dioxus (`assets/`).
 
@@ -26,6 +26,7 @@ O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, In
 - Sincronizações com PokéAPI, TCGdex (TCG e Pocket) e Smogon, além de `rag:index` e `news:source:add`.
 - Chat autenticado com histórico por conta, limite de mensagens, ferramentas tipadas e RAG com citações e aviso de dados não confiáveis.
 - Aplicativo Android nativo gerado no workflow `.github/workflows/android.yml` (APK como artefato).
+- **Ziken Grade**: avaliação com IA de cartas Pokémon TCG (frente, verso e até 4 fotos extras de lados, bordas e cantos, com nota ZKN 0 a 10, inspeção em preto e branco e slab 3D virtual) e de Pokémon de videogame (raridade e indícios, sem garantir legitimidade). Cada laudo fica salvo na conta e gera um certificado digital com link público não listado; o chat também avalia raridade de jogos e aceita foto de carta para iniciar o fluxo. Laudo virtual, não é certificação oficial PSA/TAG.
 
 ## Desenvolvimento
 
@@ -75,6 +76,7 @@ O chat e os embeddings usam Cloudflare Workers AI:
 | `CLOUDFLARE_ACCOUNT_ID` | Conta Cloudflare |
 | `CLOUDFLARE_API_TOKEN` | Token com permissão Workers AI |
 | `CLOUDFLARE_AI_MODEL` | Modelo de chat (padrão `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) |
+| `CLOUDFLARE_AI_VISION_MODEL` | Modelo com visão do Ziken Grade (padrão `@cf/meta/llama-4-scout-17b-16e-instruct`) |
 | `CLOUDFLARE_AI_EMBEDDING_MODEL` | Modelo de embeddings (padrão `@cf/baai/bge-base-en-v1.5`, 768 dimensões) |
 | `AI_CHAT_TIMEOUT` | Timeout em segundos (padrão 30) |
 

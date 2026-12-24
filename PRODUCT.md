@@ -25,12 +25,13 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 ## Capabilities and Constraints
 
 - Stack: Dioxus 0.8 (alpha) fullstack em uma única crate Rust — backend Axum/server functions, web em WebAssembly e Android nativo com `dioxus/native` (Blitz/Vello/WGPU/Winit), sem Laravel, SQLite, WebView, Tauri ou React/Inertia.
-- PostgreSQL com pgvector no schema original (37 tabelas, mesmas colunas/índices), `document_chunks.embedding vector(768)` e busca híbrida vetorial/textual.
+- PostgreSQL com pgvector: as 37 tabelas originais preservadas (mesmas colunas/índices), `document_chunks.embedding vector(768)`, busca híbrida vetorial/textual e a tabela aditiva `grading_reports` para laudos e certificados do Ziken Grade.
 - IA com Cloudflare Workers AI/AI Gateway: chat com ferramentas tipadas, RAG sobre notícias publicadas, Pokédex, cartas e competitivo, embeddings de 768 dimensões e citações.
 - Dados públicos de PokéAPI, TCGdex e Smogon sincronizados por comandos CLI; mídia/sprites remotos e marca local em `assets/brand/`.
 - Chat autenticado com limite por conta e histórico; visitante vê o campo, mas é convidado a entrar.
 - Times privados com link público só de leitura; análise determinística de dano.
-- Sem pagamentos, upload de arquivos, marketplace ou venda de cartas.
+- Ziken Grade: avaliação virtual com IA de cartas (frente, verso e extras opcionais, nota ZKN 0 a 10, inspeção em preto e branco e slab 3D) e de Pokémon de jogos (raridade e indícios, sem garantir legitimidade), com laudo salvo, certificado digital e link público não listado; exige login e deixa claro que não é certificação oficial PSA/TAG.
+- Sem pagamentos, marketplace ou venda de cartas; fotos são enviadas somente no fluxo autenticado do Ziken Grade e não aparecem no certificado público.
 
 ## Brand Commitments
 

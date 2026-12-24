@@ -5,6 +5,7 @@ pub mod competitive;
 pub mod competitive_sync;
 pub mod damage;
 pub mod embeddings;
+pub mod grading;
 pub mod http;
 pub mod news;
 pub mod news_ingest;

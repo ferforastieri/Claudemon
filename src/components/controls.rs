@@ -115,6 +115,7 @@ pub fn Textarea(
     #[props(default)] id: String,
     #[props(default)] value: String,
     #[props(default)] rows: String,
+    #[props(default)] placeholder: String,
     #[props(default)] required: bool,
     #[props(default)] oninput: EventHandler<String>,
 ) -> Element {
@@ -124,6 +125,7 @@ pub fn Textarea(
             id: (!id.is_empty()).then_some(id),
             class: "{class}",
             rows: (!rows.is_empty()).then_some(rows),
+            placeholder: (!placeholder.is_empty()).then_some(placeholder),
             required,
             value: "{value}",
             oninput: move |event| oninput.call(event.value()),

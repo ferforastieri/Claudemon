@@ -6,8 +6,8 @@ use crate::db::{db, format_optional_timestamp, format_timestamp, now_db};
 use crate::error::{AppError, AppResult};
 use crate::rpc::{RpcRequest, RpcResponse};
 use crate::services::{
-    ai_chat, cards, cards_sync, competitive, competitive_sync, damage, news, news_ingest, pokedex, pokemon_sync, rag,
-    search, tcgdex, teams,
+    ai_chat, cards, cards_sync, competitive, competitive_sync, damage, grading, news, news_ingest, pokedex,
+    pokemon_sync, rag, search, tcgdex, teams,
 };
 use crate::sqlx::{PgPool, Row};
 use crate::types::*;
@@ -665,6 +665,54 @@ async fn handle_chat_guest(pool: &PgPool, request: &RpcRequest, client_key: &str
         )
     })?;
     Ok(ok(json!(GuestChatResponse { reply })))
+}
+
+fn grading_ai_error(error: AppError) -> AppError {
+    tracing::warn!(status = error.status, message = %error.message, "grading AI request failed");
+    error
+}
+
+async fn handle_grading_identify(request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
+    rate_guard(&format!("grading:{}", user.id), 6, 60)?;
+    let identification = grading::identify_card(&request.body).await.map_err(grading_ai_error)?;
+    Ok(ok(json_body(GradingIdentifyResponse { identification })))
+}
+
+async fn handle_grading_card_evaluate(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
+    rate_guard(&format!("grading:{}", user.id), 6, 60)?;
+    let report = grading::evaluate_card(pool, user.id, &request.body)
+        .await
+        .map_err(grading_ai_error)?;
+    Ok(ok(json_body(GradingReportResponse { report })))
+}
+
+async fn handle_grading_game_evaluate(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
+    rate_guard(&format!("grading:{}", user.id), 6, 60)?;
+    let report = grading::evaluate_game(pool, user.id, &request.body)
+        .await
+        .map_err(grading_ai_error)?;
+    Ok(ok(json_body(GradingReportResponse { report })))
+}
+
+async fn handle_grading_index(pool: &PgPool, user: AccountRow) -> AppResult<RpcResponse> {
+    rate_guard("grading-history", 60, 60)?;
+    let reports = grading::list_reports(pool, user.id).await?;
+    Ok(ok(json_body(GradingHistoryData { reports })))
+}
+
+async fn handle_grading_show(pool: &PgPool, user: AccountRow, id: &str) -> AppResult<RpcResponse> {
+    rate_guard("grading-history", 60, 60)?;
+    let id: i64 = decode_segment(id)
+        .parse()
+        .map_err(|_| AppError::new(404, "Laudo não encontrado."))?;
+    let report = grading::load_report(pool, user.id, id).await?;
+    Ok(ok(json_body(GradingReportResponse { report })))
+}
+
+async fn handle_grading_certificate(pool: &PgPool, code: &str) -> AppResult<RpcResponse> {
+    rate_guard("grading-certificate", 120, 60)?;
+    let report = grading::load_certificate(pool, &decode_segment(code)).await?;
+    Ok(ok(json_body(GradingCertificateResponse { report })))
 }
 
 async fn handle_pokedex_index(pool: &PgPool, params: &BTreeMap<String, String>) -> AppResult<RpcResponse> {
@@ -1556,6 +1604,22 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest, client_key: &str) ->
             handle_chat_post(pool, &request, user).await
         }
         ("POST", "/api/chat/guest") => handle_chat_guest(pool, &request, client_key).await,
+        ("POST", "/api/grading/card/identify") => {
+            let user = require_user(pool, &request).await?;
+            handle_grading_identify(&request, user).await
+        }
+        ("POST", "/api/grading/card/evaluate") => {
+            let user = require_user(pool, &request).await?;
+            handle_grading_card_evaluate(pool, &request, user).await
+        }
+        ("POST", "/api/grading/game/evaluate") => {
+            let user = require_user(pool, &request).await?;
+            handle_grading_game_evaluate(pool, &request, user).await
+        }
+        ("GET", "/api/grading") => {
+            let user = require_user(pool, &request).await?;
+            handle_grading_index(pool, user).await
+        }
         ("GET", "/api/profile") => {
             let user = require_user(pool, &request).await?;
             handle_profile_get(user).await
@@ -1600,6 +1664,13 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest, client_key: &str) ->
 
 async fn dispatch_prefixed(pool: &PgPool, request: &RpcRequest, path: &str, method: &str) -> AppResult<RpcResponse> {
     if method == "GET" {
+        if let Some(rest) = path.strip_prefix("/api/grading/") {
+            let user = require_user(pool, request).await?;
+            return handle_grading_show(pool, user, rest).await;
+        }
+        if let Some(rest) = path.strip_prefix("/api/certificados/") {
+            return handle_grading_certificate(pool, rest).await;
+        }
         if let Some(rest) = path.strip_prefix("/api/pokedex/") {
             return handle_pokedex_show(pool, rest).await;
         }
@@ -2184,5 +2255,465 @@ mod tests {
             .execute(&pool)
             .await
             .expect("cleanup user");
+    }
+
+    const TINY_PNG_DATA_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+    struct FakeAiServer {
+        base: String,
+        stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for FakeAiServer {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn spawn_fake_ai_server() -> FakeAiServer {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind fake AI");
+        let addr = listener.local_addr().expect("fake AI addr");
+        listener.set_nonblocking(true).expect("nonblocking listener");
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let handle = std::thread::spawn(move || {
+            while !stop_thread.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                        let mut buffer = Vec::new();
+                        let mut chunk = [0_u8; 4096];
+                        let mut header_end = None;
+                        loop {
+                            match stream.read(&mut chunk) {
+                                Ok(0) => break,
+                                Ok(read) => {
+                                    buffer.extend_from_slice(&chunk[..read]);
+                                    if let Some(position) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+                                        header_end = Some(position + 4);
+                                        break;
+                                    }
+                                }
+                                Err(_) => break,
+                            }
+                        }
+                        let Some(header_end) = header_end else {
+                            continue;
+                        };
+                        let headers = String::from_utf8_lossy(&buffer[..header_end]).to_string();
+                        let content_length = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (name, value) = line.split_once(':')?;
+                                name.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().ok())
+                                    .flatten()
+                            })
+                            .unwrap_or(0);
+                        while buffer.len() < header_end + content_length {
+                            match stream.read(&mut chunk) {
+                                Ok(0) => break,
+                                Ok(read) => buffer.extend_from_slice(&chunk[..read]),
+                                Err(_) => break,
+                            }
+                        }
+                        let body_bytes = &buffer[header_end..buffer.len().min(header_end + content_length)];
+                        let body: Value = serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
+                        let request_text = body.to_string();
+                        let response_content = if request_text.contains("ZIKEN_IDENTIFY_CARD") {
+                            json!({
+                                "identified": true,
+                                "name": "Charizard",
+                                "setName": "Base Set",
+                                "setCode": "base1",
+                                "number": "4/102",
+                                "language": "en",
+                                "rarity": "Holo Rare",
+                                "confidence": "alta",
+                                "notes": "Carta de teste"
+                            })
+                            .to_string()
+                        } else if request_text.contains("ZIKEN_EVALUATE_CARD") {
+                            json!({
+                                "grade": 8,
+                                "subscores": { "centering": 8, "corners": 7, "edges": 8, "surface": 9 },
+                                "blackAndWhite": {
+                                    "summary": "Sem manchas relevantes.",
+                                    "edges": "Bordas íntegras.",
+                                    "corners": "Cantos com leve desgaste.",
+                                    "surface": "Superfície limpa."
+                                },
+                                "flaws": [{ "location": "canto superior direito", "severity": "leve", "description": "Micro marca branca." }],
+                                "summary": "Carta em bom estado geral.",
+                                "confidence": "alta",
+                                "limitations": ["Brilho não confirmado pela foto."]
+                            })
+                            .to_string()
+                        } else if request_text.contains("ZIKEN_EVALUATE_GAME") {
+                            json!({
+                                "grade": 9,
+                                "tier": "Muito raro",
+                                "rarityFactors": [
+                                    { "factor": "Shiny de evento", "impact": "aumenta", "explanation": "Evento informado e shiny marcado." },
+                                    { "factor": "Procedência", "impact": "neutro", "explanation": "não confirmado sem verificação no jogo." }
+                                ],
+                                "summary": "Indícios fortes de raridade, com procedência a confirmar.",
+                                "confidence": "media",
+                                "limitations": ["Evento de teste precisa de verificação."]
+                            })
+                            .to_string()
+                        } else {
+                            let has_tool_result =
+                                body.pointer("/messages")
+                                    .and_then(Value::as_array)
+                                    .is_some_and(|items| {
+                                        items
+                                            .iter()
+                                            .any(|item| item.get("role").and_then(Value::as_str) == Some("tool"))
+                                    });
+                            if has_tool_result {
+                                "O Mew shiny do evento tem raridade alta. Laudo Ziken Grade gerado.".to_string()
+                            } else {
+                                String::new()
+                            }
+                        };
+                        let response = if request_text.contains("ZIKEN_IDENTIFY_CARD")
+                            || request_text.contains("ZIKEN_EVALUATE_CARD")
+                            || request_text.contains("ZIKEN_EVALUATE_GAME")
+                        {
+                            json!({ "success": true, "result": { "response": response_content } })
+                        } else if response_content.is_empty() {
+                            json!({
+                                "success": true,
+                                "result": {
+                                    "choices": [{
+                                        "message": {
+                                            "role": "assistant",
+                                            "content": "",
+                                            "tool_calls": [{
+                                                "id": "call_grading_1",
+                                                "type": "function",
+                                                "function": {
+                                                    "name": "evaluate_game_rarity",
+                                                    "arguments": "{\"pokemon\":\"Mew\",\"game\":\"Pokémon Emerald\",\"shiny\":true,\"event\":\"Evento de teste\",\"year\":2005}"
+                                                }
+                                            }]
+                                        }
+                                    }],
+                                    "model": "fake-chat"
+                                }
+                            })
+                        } else {
+                            json!({
+                                "success": true,
+                                "result": {
+                                    "choices": [{
+                                        "message": { "role": "assistant", "content": response_content }
+                                    }],
+                                    "model": "fake-chat"
+                                }
+                            })
+                        };
+                        let payload = response.to_string();
+                        let http = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            payload.len(),
+                            payload
+                        );
+                        let _ = stream.write_all(http.as_bytes());
+                        let _ = stream.flush();
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        FakeAiServer {
+            base: format!("http://{addr}"),
+            stop,
+            handle: Some(handle),
+        }
+    }
+
+    struct EnvRestore {
+        key: &'static str,
+        old: Option<String>,
+    }
+
+    impl EnvRestore {
+        fn set(key: &'static str, value: &str) -> Self {
+            let old = std::env::var(key).ok();
+            // SAFETY: the grading integration test holds AI_ENV_LOCK while
+            // mutating these process-wide environment variables.
+            unsafe { std::env::set_var(key, value) };
+            Self { key, old }
+        }
+    }
+
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            if let Some(old) = &self.old {
+                // SAFETY: restored on drop while the test still holds AI_ENV_LOCK.
+                unsafe { std::env::set_var(self.key, old) };
+            } else {
+                // SAFETY: restored on drop while the test still holds AI_ENV_LOCK.
+                unsafe { std::env::remove_var(self.key) };
+            }
+        }
+    }
+
+    static AI_ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    #[tokio::test]
+    async fn postgres_grading_reports_certificates_and_chat_tool_flow() {
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let _env_lock = AI_ENV_LOCK.lock().await;
+        let fake = spawn_fake_ai_server();
+        let _base = EnvRestore::set("CLAUDEMON_AI_API_BASE", &fake.base);
+        let _model = EnvRestore::set("CLOUDFLARE_AI_VISION_MODEL", "@cf/meta/llama-4-scout-17b-16e-instruct");
+        let _chat_model = EnvRestore::set("CLOUDFLARE_AI_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
+        let _account = EnvRestore::set("CLOUDFLARE_ACCOUNT_ID", "test-account");
+        let _token = EnvRestore::set("CLOUDFLARE_API_TOKEN", "test-token");
+
+        let pool = PgPoolOptions::new()
+            .max_connections(3)
+            .connect(&url)
+            .await
+            .expect("connect postgres");
+        crate::db::ensure_schema(&pool).await.expect("ensure schema");
+
+        let email = format!("grading-test-{}@example.com", crate::db::random_token());
+        let registered = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/register",
+                json!({
+                    "name": "Treinador Grade",
+                    "email": email,
+                    "password": "password123",
+                    "password_confirmation": "password123"
+                }),
+                None,
+            ),
+        )
+        .await
+        .expect("register");
+        let token = registered.token.expect("token");
+
+        let unauthorized = test_dispatch(&pool, rpc_request("GET", "/api/grading", Value::Null, None))
+            .await
+            .expect_err("grading requires login");
+        assert_eq!(unauthorized.status, 401);
+
+        let identified = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/card/identify",
+                json!({ "image": TINY_PNG_DATA_URL }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("identify card");
+        assert_eq!(identified.body["identification"]["name"], json!("Charizard"));
+        assert_eq!(identified.body["identification"]["identified"], json!(true));
+
+        let invalid_image = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/card/identify",
+                json!({ "image": "data:image/png;base64,AAAA" }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect_err("invalid image");
+        assert_eq!(invalid_image.status, 422);
+
+        let missing_back = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/card/evaluate",
+                json!({
+                    "card": { "name": "Charizard", "setName": "Base Set", "confidence": "alta" },
+                    "front": TINY_PNG_DATA_URL
+                }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect_err("missing back");
+        assert_eq!(missing_back.status, 422);
+        assert!(missing_back.errors.contains_key("back"));
+
+        let card = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/card/evaluate",
+                json!({
+                    "card": {
+                        "name": "Charizard",
+                        "setName": "Base Set",
+                        "setCode": "base1",
+                        "number": "4/102",
+                        "language": "en",
+                        "rarity": "Holo Rare",
+                        "confidence": "alta",
+                        "notes": "Carta de teste"
+                    },
+                    "front": TINY_PNG_DATA_URL,
+                    "back": TINY_PNG_DATA_URL,
+                    "extras": []
+                }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("evaluate card");
+        let card_report = &card.body["report"];
+        assert_eq!(card_report["grade"], json!(8));
+        assert_eq!(card_report["gradeLabel"], json!("ZKN 8"));
+        assert_eq!(card_report["kind"], json!("card"));
+        assert_eq!(
+            card_report["certificateUrl"],
+            json!(format!(
+                "/certificado/{}",
+                card_report["certificateCode"].as_str().expect("code")
+            ))
+        );
+        assert_eq!(card_report["card"]["confidence"], json!("media"));
+        assert!(card_report["card"]["limitations"].as_array().is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item.as_str().unwrap_or("").contains("Sem fotos extras"))
+        }));
+        assert_eq!(card_report["integrityHash"].as_str().map(str::len), Some(64));
+
+        let game = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/game/evaluate",
+                json!({
+                    "pokemon": "Mew",
+                    "game": "Pokémon Emerald",
+                    "origin": "Evento",
+                    "year": 2005,
+                    "shiny": true,
+                    "event": "Evento de teste",
+                    "ribbon": "Ribbon clássico",
+                    "ball": "Cherish Ball",
+                    "level": 30,
+                    "notes": "Obtido em evento de teste",
+                    "photo": TINY_PNG_DATA_URL
+                }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("evaluate game");
+        let game_report = &game.body["report"];
+        assert_eq!(game_report["grade"], json!(9));
+        assert_eq!(game_report["gradeLabel"], json!("ZKN 9"));
+        assert_eq!(game_report["kind"], json!("game"));
+        assert!(
+            game_report["game"]["legitimacyNote"]
+                .as_str()
+                .unwrap_or("")
+                .contains("Não confirma")
+        );
+
+        let code = card_report["certificateCode"].as_str().expect("code").to_string();
+        let public = test_dispatch(
+            &pool,
+            rpc_request("GET", &format!("/api/certificados/{code}"), Value::Null, None),
+        )
+        .await
+        .expect("public certificate");
+        assert_eq!(public.body["report"]["certificateCode"], json!(code));
+        assert_eq!(public.body["report"]["title"], json!("Charizard · Base Set"));
+        assert!(public.body["report"].get("user").is_none());
+        assert!(public.body["report"].get("email").is_none());
+        let card_id = card_report["id"].as_i64().expect("card id");
+        let private_detail = test_dispatch(
+            &pool,
+            rpc_request("GET", &format!("/api/grading/{card_id}"), Value::Null, Some(&token)),
+        )
+        .await
+        .expect("private report");
+        assert_eq!(private_detail.body["report"]["certificateCode"], json!(code));
+        let private_without_login = test_dispatch(
+            &pool,
+            rpc_request("GET", &format!("/api/grading/{card_id}"), Value::Null, None),
+        )
+        .await
+        .expect_err("private report requires login");
+        assert_eq!(private_without_login.status, 401);
+
+        let missing_certificate = test_dispatch(
+            &pool,
+            rpc_request("GET", "/api/certificados/ZKN-AAAA-BBBB-CCCC", Value::Null, None),
+        )
+        .await
+        .expect_err("missing certificate");
+        assert_eq!(missing_certificate.status, 404);
+
+        let chat = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/chat",
+                json!({ "message": "O Mew shiny do evento é raro?" }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("chat game grading");
+        let chat_text = chat.body["chat"]["messages"]
+            .as_array()
+            .expect("messages")
+            .iter()
+            .filter_map(|message| message.get("content").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(chat_text.contains("Laudo Ziken Grade gerado"));
+        assert!(chat_text.contains("/certificado/"));
+
+        let history = test_dispatch(&pool, rpc_request("GET", "/api/grading", Value::Null, Some(&token)))
+            .await
+            .expect("history");
+        let reports = history.body["reports"].as_array().expect("reports array");
+        assert_eq!(reports.len(), 3);
+        assert!(reports.iter().all(|report| report["kind"].as_str().is_some()));
+        assert!(reports.iter().any(|report| report["kind"] == json!("game")));
+
+        let profile = test_dispatch(&pool, rpc_request("GET", "/api/profile", Value::Null, Some(&token)))
+            .await
+            .expect("profile");
+        let user_id = profile.body["user"]["id"].as_i64().expect("user id");
+        let stored: i64 = crate::sqlx::query_scalar("SELECT count(*) FROM grading_reports WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_one(&pool)
+            .await
+            .expect("count reports");
+        assert_eq!(stored, 3);
     }
 }
