@@ -41,7 +41,9 @@ Backend data lives in PostgreSQL with pgvector using the original schema (`datab
 - Mutations call `api::post/put/delete`; on success update `AppState.flash`, call `api::refresh_session(state)` when auth/profile changes, and navigate to `response.redirect`. Errors are `ApiError` with field `errors`.
 - Forms use `FormField` and `StatusBanner`; disable buttons while processing; keep all copy in pt-BR and accessibility labels/skip link/visible focus.
 - AI/RAG: keep tool schemas in `tools::definitions()`, execute in `tools::execute`, keep retrieved chunks marked as untrusted data and preserve citations (`source`, `url`, `retrievedAt`, `label`). Embeddings are 768-dimensional; search combines vector `<=>` and text search.
-- Keep the Android renderer native: never add `dioxus/mobile`, `dioxus/desktop`, `wry` or `WryActivity`; `android_main` in `src/main.rs` must call `blitz_shell::set_android_app(app)` before launching.
+- Keep the Android renderer native: never add `dioxus/mobile`, `dioxus/desktop`, `wry` or `WryActivity`; `android_main` in `src/main.rs` must call `blitz_shell::set_android_app(app)` before launching. Avoid infinite CSS animations and continuous polling in the native client: Blitz/Vello redraws the whole window every frame while an animation runs.
+- Mobile navigation opens a top-down sheet anchored under the sticky header (`#os-sheet`), without duplicating the header; the header menu button toggles open/close.
+- Mobile home order: on screens up to 760 px the chat comes first, then the conversations strip, then highlights; desktop keeps the three columns. `assets/app.source.css` uses `grid-template-areas` for the desktop/tablet layout. Header and footer share the footer height and logo size (`--head` 72/68/54 px and logo 40/36/30 px).
 
 ## Commands
 
