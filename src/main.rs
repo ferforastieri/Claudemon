@@ -16,6 +16,7 @@ pub mod db;
 pub mod error;
 pub mod format;
 pub mod grading_pending;
+pub mod keyboard;
 pub mod pages;
 pub mod rpc;
 pub mod safe_area;

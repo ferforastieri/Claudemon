@@ -52,3 +52,8 @@ testes de integração usam `DATABASE_URL`; o schema é criado por
   autorização, imagem inválida e ferramenta `evaluate_game_rarity` no chat.
 - O teste usa `CLAUDEMON_AI_API_BASE` apontando para um servidor HTTP local
   efêmero; nenhuma chamada real ao Workers AI é feita na suíte.
+
+## Teclado mobile
+
+- No fluxo E2E mobile (390 px), focar campos de cadastro, chat e Ziken Grade e reduzir a altura do viewport para simular o teclado deve manter o campo focado dentro da área visível, com `interactive-widget=resizes-content` no meta viewport e `font-size: 16px` nos campos.
+- No Android nativo, validar no aparelho que o campo focado sobe acima do teclado ao abrir o IME; `MainActivity` usa `SOFT_INPUT_ADJUST_RESIZE` e `src/keyboard.rs` re-centraliza o campo ativo em `SurfaceResized`.

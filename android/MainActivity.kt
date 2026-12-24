@@ -5,10 +5,19 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Bundle
 import android.util.Base64
+import android.view.WindowManager
 import java.io.ByteArrayOutputStream
 
 class MainActivity : NativeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Shrink the native viewport above the IME so focused fields and the
+        // composer stay visible while the keyboard is open.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
+
     fun openImagePicker() {
         runOnUiThread {
             try {

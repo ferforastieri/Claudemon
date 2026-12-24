@@ -83,6 +83,7 @@ pub fn AppLayout() -> Element {
         collapse_sidebar,
     };
     use_context_provider(|| layout);
+    crate::keyboard::use_keyboard_reveal();
 
     let signed_in = authenticated || user.is_some();
     let root_style = (use_context::<SafeAreaSignal>())().css_variables();

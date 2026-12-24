@@ -458,3 +458,10 @@ h1,.dex-title-plaque,.dex-auth-title {font-size:clamp(38px,4vw,60px)}
     .grading-preview-img {max-width:100%;max-height:300px}
     .grading-certificate-head {align-items:flex-start}
 }
+
+/* Teclado virtual mobile: campo focado sempre acima do teclado */
+@media (max-width:760px) {
+    html {scroll-padding-bottom:38vh}
+    .os-root input:not([type=checkbox]):not([type=radio]):not([type=file]), .os-root textarea, .os-root select {font-size:16px}
+    .grading-panel input, .grading-panel textarea, .grading-panel select {scroll-margin-bottom:8vh}
+}

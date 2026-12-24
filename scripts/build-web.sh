@@ -22,6 +22,14 @@ if [ -z "$public_dir" ]; then
     exit 1
 fi
 
+# Mobile keyboards: keep focused inputs visible above the keyboard. The
+# generated index has a bare viewport meta; add viewport-fit and tell Chrome
+# Android to resize the layout viewport when the IME opens.
+if grep -q '<meta name="viewport"' "$public_dir/index.html" \
+    && ! grep -q 'interactive-widget=resizes-content' "$public_dir/index.html"; then
+    sed -i 's#<meta name="viewport" content="\([^"]*\)"#<meta name="viewport" content="\1, viewport-fit=cover, interactive-widget=resizes-content"#' "$public_dir/index.html"
+fi
+
 rm -rf "$root/public/assets"
 mkdir -p "$root/public/assets"
 cp -R "$public_dir/assets/." "$root/public/assets/"

@@ -10,7 +10,7 @@ pub mod ui;
 
 pub use chat::PokedexChat;
 pub use chrome::{PokedexBack, PokedexMenuButton, PokedexPage, PokedexPageHead, PokedexTypes};
-pub use controls::{Button, ButtonKind, Input, Select, Textarea};
+pub use controls::{Button, ButtonKind, FocusInput, Input, Select, Textarea};
 pub use grading::{
     CertificatePanel, GradingPhotoGrid, GradingReportDetails, GradingResultPanel, GradingSlab, PhotoPicker,
 };

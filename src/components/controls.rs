@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -68,8 +70,16 @@ pub fn Input(
 ) -> Element {
     let class = format!("ui-control ui-input {class}");
     let input_type = if input_type.is_empty() { "text" } else { &input_type };
+    let mut mounted = use_signal(|| None::<Rc<MountedData>>);
     rsx! {
         input {
+            onmounted: move |event| mounted.set(Some(event.data())),
+            onfocus: move |_| {
+                if let Some(field) = mounted() {
+                    crate::keyboard::focus_field(field);
+                }
+            },
+            onblur: move |_| crate::keyboard::blur_field(),
             id: (!id.is_empty()).then_some(id),
             class: "{class}",
             r#type: "{input_type}",
@@ -98,8 +108,16 @@ pub fn Select(
     children: Element,
 ) -> Element {
     let class = format!("ui-control ui-select {class}");
+    let mut mounted = use_signal(|| None::<Rc<MountedData>>);
     rsx! {
         select {
+            onmounted: move |event| mounted.set(Some(event.data())),
+            onfocus: move |_| {
+                if let Some(field) = mounted() {
+                    crate::keyboard::focus_field(field);
+                }
+            },
+            onblur: move |_| crate::keyboard::blur_field(),
             id: (!id.is_empty()).then_some(id),
             class: "{class}",
             value: "{value}",
@@ -120,8 +138,16 @@ pub fn Textarea(
     #[props(default)] oninput: EventHandler<String>,
 ) -> Element {
     let class = format!("ui-control ui-textarea {class}");
+    let mut mounted = use_signal(|| None::<Rc<MountedData>>);
     rsx! {
         textarea {
+            onmounted: move |event| mounted.set(Some(event.data())),
+            onfocus: move |_| {
+                if let Some(field) = mounted() {
+                    crate::keyboard::focus_field(field);
+                }
+            },
+            onblur: move |_| crate::keyboard::blur_field(),
             id: (!id.is_empty()).then_some(id),
             class: "{class}",
             rows: (!rows.is_empty()).then_some(rows),
@@ -129,6 +155,24 @@ pub fn Textarea(
             required,
             value: "{value}",
             oninput: move |event| oninput.call(event.value()),
+        }
+    }
+}
+
+/// Raw input with the same mobile keyboard reveal behavior as [`Input`].
+#[component]
+pub fn FocusInput(#[props(extends = input, extends = GlobalAttributes)] attributes: Vec<Attribute>) -> Element {
+    let mut mounted = use_signal(|| None::<Rc<MountedData>>);
+    rsx! {
+        input {
+            onmounted: move |event| mounted.set(Some(event.data())),
+            onfocus: move |_| {
+                if let Some(field) = mounted() {
+                    crate::keyboard::focus_field(field);
+                }
+            },
+            onblur: move |_| crate::keyboard::blur_field(),
+            ..attributes,
         }
     }
 }
