@@ -20,7 +20,7 @@ pub fn PokedexMenuButton() -> Element {
             r#type: "button",
             class: "dex-header-menu",
             onclick: move |_| layout.open_sidebar.call(()),
-            aria_controls: "dex-menu",
+            aria_controls: "os-sheet",
             aria_expanded: if expanded { "true" } else { "false" },
             aria_label: "Abrir menu",
             MenuIcon {}

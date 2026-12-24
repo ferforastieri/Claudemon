@@ -3,7 +3,7 @@
 ## Visão geral
 
 ```
-navegador (Dioxus web/wasm)   app Android (Dioxus WebView: wry + WebView do sistema)
+navegador (Dioxus web/wasm)   app Android (Dioxus Native: Blitz/Vello/WGPU)
              │                              │
              └──────── server functions ────┘
                               │  POST /api/rpc
@@ -18,17 +18,16 @@ navegador (Dioxus web/wasm)   app Android (Dioxus WebView: wry + WebView do sist
 
 Uma única crate Dioxus 0.8 (alpha) em Rust provê web, backend e Android. O backend é
 compilado com `server` e executado por `dioxus::serve`/`dioxus::server::router`
-(Axum). O cliente web usa `web` (WebAssembly); o Android usa `mobile`
-(`dioxus/mobile`, wry + WebView do sistema) com uma `WryActivity`. A feature
-`native` (`dioxus/native`, Blitz/Vello/WGPU/Winit) permanece como opção
-experimental. Não há Laravel, SQLite, HTML shell separado, Inertia, React, Vite,
-Tailwind em runtime, Node ou Tauri.
+(Axum). O cliente web usa `web` (WebAssembly); o Android usa `native`
+(`dioxus/native`, Blitz/Vello/WGPU/Winit) com uma `NativeActivity`. Não há
+Laravel, SQLite, HTML shell separado, Inertia, React, Vite, Tailwind em runtime, Node,
+Tauri ou WebView.
 
 ## Layout
 
 | Caminho | Papel |
 |---|---|
-| `Cargo.toml` | Crate única; features `web`, `mobile`, `native` (experimental) e `server` |
+| `Cargo.toml` | Crate única; features `web`, `native` e `server` |
 | `src/main.rs` | `main`, `Route` (`#[derive(Routable)]`), `AppState`, CLI e lançamento por plataforma |
 | `src/rpc.rs` | Server functions `api_rpc` (`POST /api/rpc`) e `account_export` |
 | `src/server.rs` | Dispatch da API, validação, auth/sessões, times, chat, admin, CLI |
@@ -36,14 +35,14 @@ Tailwind em runtime, Node ou Tauri.
 | `src/config.rs` | Configuração de ambiente (IA/Cloudflare, bcrypt, HTTP) |
 | `src/error.rs` | `AppError` e formato JSON de erros de validação |
 | `src/services/` | Pokédex, cartas, competitivo, notícias, times, dano, busca, IA, embeddings, RAG, ferramentas e sincronizações |
-| `src/api.rs` | Cliente RPC unificado para web/Android, token e URLs |
+| `src/api.rs` | Cliente RPC unificado para web/native, token e URLs |
 | `src/types.rs` | DTOs serde compartilhados (camelCase) |
 | `src/format.rs` | Formatação de datas, preços, tipos e rótulos |
 | `src/pages/` | Páginas por domínio |
 | `src/components/` | Layout, chat, ícones, sprites, tiles e primitivos |
 | `database/schema.sql` | Schema PostgreSQL exato (37 tabelas, extensões, índices e constraints) |
 | `assets/` | CSS e marca, empacotados via `asset!` e `dx` |
-| `android/MainActivity.kt` | Subclasse de `WryActivity` (WebView do sistema) |
+| `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` |
 | `Dioxus.toml` / `build.rs` | Configuração Dioxus e injeção de `CLAUDEMON_API_URL` |
 
 ## Banco de dados
@@ -74,7 +73,7 @@ Tailwind em runtime, Node ou Tauri.
    `RpcResponse { status, body, token, clear_token }`.
 5. `src/api.rs` propaga o token quando recebido, limpa no logout e converte
    erros para `ApiError` (`status`, `message`, `errors`).
-6. Em clientes fora do navegador (Android/webview), caminhos `/media/...` recebem o prefixo da URL do portal.
+6. Em clientes nativos, caminhos `/media/...` recebem o prefixo da URL do portal.
 
 ## Autenticação e sessão
 

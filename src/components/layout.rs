@@ -61,6 +61,14 @@ pub fn AppLayout() -> Element {
     let close_sidebar = EventHandler::new(move |_| {
         menu_open.set(false);
     });
+    let toggle_sidebar = EventHandler::new(move |_| {
+        if menu_open() {
+            menu_open.set(false);
+        } else {
+            menu_open.set(true);
+            menu_collapsed.set(false);
+        }
+    });
     let collapse_sidebar = EventHandler::new(move |_| {
         menu_open.set(false);
         menu_collapsed.set(true);
@@ -107,16 +115,7 @@ pub fn AppLayout() -> Element {
                             }
                         }
                         div { class: "os-header-actions",
-                            button {
-                                r#type: "button",
-                                class: "os-mobile-toggle",
-                                onclick: move |_| open_sidebar.call(()),
-                                aria_controls: "os-drawer",
-                                aria_expanded: if (menu_open)() { "true" } else { "false" },
-                                aria_label: "Abrir menu",
-                                MenuIcon {}
-                                span { "MENU" }
-                            }
+                            MobileNavToggle { open: menu_open, ontoggle: toggle_sidebar, onclose: close_sidebar }
                             if signed_in {
                                 Link { to: "/perfil", class: "os-avatar-chip",
                                     "Minha conta"
@@ -126,60 +125,61 @@ pub fn AppLayout() -> Element {
                             }
                         }
                     }
+                    if (menu_open)() {
+                        aside {
+                            id: "os-sheet",
+                            class: "os-sheet",
+                            aria_label: "Menu principal",
+                            onkeydown: move |event| {
+                                if event.key() == Key::Named(NamedKey::Escape) {
+                                    close_sidebar.call(());
+                                }
+                            },
+                            nav { class: "os-sheet-nav", aria_label: "Navegação principal",
+                                for (href, label) in NAV_ITEMS {
+                                    {
+                                        let is_current = active == href;
+                                        let class = if is_current { "is-active" } else { "" };
+                                        rsx! {
+                                            Link {
+                                                key: "{href}",
+                                                to: href,
+                                                class: "{class}",
+                                                aria_current: is_current.then_some("page"),
+                                                onclick: move |_| close_sidebar.call(()),
+                                                NavIcon { href: href.to_string() }
+                                                span { {label} }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div { class: "os-sheet-actions",
+                                if signed_in {
+                                    Link { to: "/perfil", class: "os-primary-btn", onclick: move |_| close_sidebar.call(()), "Minha conta" }
+                                } else {
+                                    Link { to: "/login", class: "os-link-btn", onclick: move |_| close_sidebar.call(()), "Entrar" }
+                                    Link { to: "/register", class: "os-primary-btn", onclick: move |_| close_sidebar.call(()), "Criar conta" }
+                                }
+                            }
+                            div { class: "os-sheet-legal",
+                                nav { aria_label: "Links legais",
+                                    for (href, label) in LEGAL_LINKS {
+                                        Link { key: "{href}", to: href, onclick: move |_| close_sidebar.call(()), {label} }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (menu_open)() {
                     button {
                         r#type: "button",
-                        class: "os-drawer-scrim",
+                        class: "os-sheet-scrim",
                         aria_label: "Fechar menu",
+                        tabindex: "-1",
                         onclick: move |_| close_sidebar.call(()),
-                    }
-                    aside { id: "os-drawer", class: "os-drawer", aria_label: "Menu principal",
-                        div { class: "os-drawer-head",
-                            Link { to: "/", class: "os-brand", onclick: move |_| close_sidebar.call(()),
-                                img { src: asset!("/assets/brand/ziken-tvcg.png"), alt: "Ziken TVCG", class: "os-logo" }
-                            }
-                            button {
-                                r#type: "button",
-                                onclick: move |_| close_sidebar.call(()),
-                                aria_label: "Fechar menu",
-                                CloseIcon {}
-                            }
-                        }
-                        nav { class: "os-drawer-nav", aria_label: "Navegação principal",
-                            for (href, label) in NAV_ITEMS {
-                                {
-                                    let is_current = active == href;
-                                    let class = if is_current { "is-active" } else { "" };
-                                    rsx! {
-                                        Link {
-                                            key: "{href}",
-                                            to: href,
-                                            class: "{class}",
-                                            onclick: move |_| close_sidebar.call(()),
-                                            NavIcon { href: href.to_string() }
-                                            span { {label} }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        div { class: "os-drawer-actions",
-                            if signed_in {
-                                Link { to: "/perfil", class: "os-primary-btn", onclick: move |_| close_sidebar.call(()), "Minha conta" }
-                            } else {
-                                Link { to: "/login", class: "os-link-btn", onclick: move |_| close_sidebar.call(()), "Entrar" }
-                                Link { to: "/register", class: "os-primary-btn", onclick: move |_| close_sidebar.call(()), "Criar conta" }
-                            }
-                        }
-                        div { class: "os-drawer-legal",
-                            nav { aria_label: "Links legais",
-                                for (href, label) in LEGAL_LINKS {
-                                    Link { key: "{href}", to: href, onclick: move |_| close_sidebar.call(()), {label} }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -200,6 +200,37 @@ pub fn AppLayout() -> Element {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Renders after mount so hydrated SSR pages (Dioxus 0.8 alpha) bind the click
+/// listener on a client-created node instead of losing it during hydration.
+#[component]
+fn MobileNavToggle(open: Signal<bool>, ontoggle: EventHandler<()>, onclose: EventHandler<()>) -> Element {
+    let mut mounted = use_signal(|| false);
+    use_effect(move || mounted.set(true));
+
+    if !(mounted)() {
+        return rsx! { span { class: "os-toggle-slot", aria_hidden: "true" } };
+    }
+
+    let expanded = (open)();
+    rsx! {
+        button {
+            r#type: "button",
+            class: "os-mobile-toggle",
+            onclick: move |_| ontoggle.call(()),
+            onkeydown: move |event| {
+                if (open)() && event.key() == Key::Named(NamedKey::Escape) {
+                    onclose.call(());
+                }
+            },
+            aria_controls: "os-sheet",
+            aria_expanded: if expanded { "true" } else { "false" },
+            aria_label: if expanded { "Fechar menu" } else { "Abrir menu" },
+            MenuIcon {}
+            span { "MENU" }
         }
     }
 }
