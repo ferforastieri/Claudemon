@@ -142,7 +142,7 @@ pub fn LegalContact() -> Element {
             h2 { "Issues do projeto" }
             p {
                 "Abra uma issue em "
-                a { href: "https://github.com/ferforastieri/Claudemon/issues", target: "_blank", rel: "noreferrer",
+                a { href: "https://github.com/ferforastieri/Ziken/issues", target: "_blank", rel: "noreferrer",
                     "Abrir uma issue do Ziken"
                 }
                 ". Para assuntos de privacidade, descreva o pedido sem incluir documentos pessoais; combinaremos um canal seguro se necessário."

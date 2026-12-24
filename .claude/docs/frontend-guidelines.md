@@ -5,7 +5,7 @@ Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 ## Estrutura
 
 - Rotas no enum `Route` em `src/main.rs` (`#[derive(Routable)]`). Páginas ficam em `src/pages/`, agrupadas por domínio; componentes reutilizáveis em `src/components/`. Editar `assets/app.source.css` e gerar o `assets/app.css` distribuído com a CLI do Tailwind 4.1.18; não há runtime Node.
-- `AppLayout` em `src/components/layout.rs` envolve todas as rotas via `#[layout(...)]` e oferece skip link, header com símbolo e wordmark Ziken, navegação de cinco seções, footer e, no celular, um sheet de navegação que desce de baixo do header (`#os-sheet`) sem duplicá-lo. Times ficam em Competitivo, sem busca global.
+- `AppLayout` em `src/components/layout.rs` envolve todas as rotas via `#[layout(...)]` e oferece skip link, header com símbolo e wordmark Ziken, navegação de seis seções (com `/avaliacao`), footer e, no celular, um sheet de navegação que desce de baixo do header (`#os-sheet`) sem duplicá-lo. Times ficam em Competitivo, sem busca global.
 - `MobileNavToggle` só renderiza o botão de menu depois do mount: com a hidratação SSR do Dioxus 0.8 alpha, listeners presos a nós hidratados do header não disparam; o botão criado no cliente funciona no web e no Android nativo. Não troque por um botão com `onclick` direto no primeiro render.
 - Use `Link` para navegação interna e `use_navigator().push(...)` após mutações. Filtros e paginação vivem na query string e aparecem como campos `Option<String>`/`Option<u32>` no enum `Route`.
 
@@ -29,6 +29,8 @@ Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 
 - **Web**: feature `web` (`dioxus/web`, `web-sys`). Token de sessão em `localStorage` (`claudemon.auth`).
 - **Servidor**: feature `server` (`dioxus/server`, SQLx PostgreSQL, bcrypt, reqwest/feed-rs, etc.). O schema fica em `database/schema.sql` e os serviços em `src/services/`.
+- **Ziken Grade**: `/avaliacao` exige login e tem abas de carta, jogo e histórico; `/certificado/:code` é público, não listado e com `noindex`. O slab 3D gira por arraste/botões sem animação infinita. No Android nativo, o campo de arquivo do Blitz não funciona: o botão de foto chama `MainActivity.openImagePicker` via JNI, o Kotlin devolve a imagem comprimida em base64 por callback nativo e o hook `use_photo_result` drena o resultado em eventos de janela, sem polling.
+- **Teclado mobile**: `Input`, `Select`, `Textarea` e `FocusInput` (inputs crus de busca/times) guardam o `MountedData` no foco e chamam `scroll_to_with_options` centralizando o campo; `src/keyboard.rs` re-centraliza no resize da janela nativa. No Android, `MainActivity.onCreate` usa `SOFT_INPUT_ADJUST_RESIZE`. No web, `scripts/build-web.sh` injeta `interactive-widget=resizes-content` e `viewport-fit=cover` no meta viewport, o hook JS reage ao `visualViewport` e o CSS mobile usa `scroll-padding-bottom: 38vh` e `font-size: 16px` nos campos para evitar zoom no iOS.
 - **Android nativo**: feature `native` (`dioxus/native`). `android/MainActivity.kt` estende `android.app.NativeActivity`; `src/main.rs` exporta `android_main`, chama `blitz_shell::set_android_app` e `dioxus::launch`. Build: `dx bundle --platform android --renderer native`, com LTO thin, `codegen-units=1` e strip no `scripts/build-android.sh`. Evite animação CSS infinita e thread de polling contínuo no nativo: o Blitz/Vello redesenha a janela inteira a cada quadro enquanto há animação e o aparelho esquenta; a safe area é remedida por eventos da janela (`use_window_event`), não por loop.
 
 ## Build e verificação

@@ -15,6 +15,37 @@ pub static DB: Lazy<PgPool> = Lazy::new(|| async {
     anyhow::Ok(pool)
 });
 
+const GRADING_SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS public.grading_reports (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    kind character varying(16) NOT NULL,
+    certificate_code character varying(32) NOT NULL,
+    grade integer NOT NULL,
+    summary text NOT NULL,
+    payload jsonb NOT NULL,
+    integrity_hash character varying(64) NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL
+);
+CREATE SEQUENCE IF NOT EXISTS public.grading_reports_id_seq
+    START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+ALTER SEQUENCE public.grading_reports_id_seq OWNED BY public.grading_reports.id;
+ALTER TABLE ONLY public.grading_reports ALTER COLUMN id SET DEFAULT nextval('public.grading_reports_id_seq'::regclass);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'grading_reports_pkey') THEN
+        ALTER TABLE ONLY public.grading_reports ADD CONSTRAINT grading_reports_pkey PRIMARY KEY (id);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'grading_reports_certificate_code_unique') THEN
+        ALTER TABLE ONLY public.grading_reports ADD CONSTRAINT grading_reports_certificate_code_unique UNIQUE (certificate_code);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'grading_reports_user_id_foreign') THEN
+        ALTER TABLE ONLY public.grading_reports ADD CONSTRAINT grading_reports_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS grading_reports_user_id_created_at_index ON public.grading_reports USING btree (user_id, created_at);
+"#;
+
 pub async fn ensure_schema(pool: &PgPool) -> anyhow::Result<()> {
     let existing: Option<String> = crate::sqlx::query_scalar("SELECT to_regclass('public.users')::text")
         .fetch_one(pool)
@@ -26,6 +57,11 @@ pub async fn ensure_schema(pool: &PgPool) -> anyhow::Result<()> {
             .await
             .context("failed to create PostgreSQL schema")?;
     }
+    // Additive-only migration for the saved grading reports; existing tables are never altered.
+    crate::sqlx::raw_sql(GRADING_SCHEMA)
+        .execute(pool)
+        .await
+        .context("failed to ensure grading_reports schema")?;
     Ok(())
 }
 

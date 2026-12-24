@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 
 use crate::api;
 use crate::components::sprite::PokedexSprite;
-use crate::components::{ErrorState, PageSkeleton, PokedexPage};
+use crate::components::{ErrorState, FocusInput, PageSkeleton, PokedexPage};
 use crate::format::title_case;
 use crate::types::{SearchIndexData, SearchItem};
 
@@ -124,11 +124,11 @@ pub fn SearchIndex(#[props(default)] q: Option<String>) -> Element {
                         form { class: "dex-search", style: "margin-top: 0", onsubmit: submit,
                             label { r#for: "dex-search-page", "BUSCAR NO SITE" }
                             div { class: "dex-search-box",
-                                input {
+                                FocusInput {
                                     id: "dex-search-page",
                                     value: "{value}",
                                     placeholder: "pikachu, charizard, notícias, kingambit…",
-                                    oninput: move |event| value.set(event.value()),
+                                    oninput: move |event: FormEvent| value.set(event.value()),
                                 }
                                 button { r#type: "submit", "BUSCAR" }
                             }

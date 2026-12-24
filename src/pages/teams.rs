@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::api;
 use crate::components::layout::use_app_state;
 use crate::components::sprite::{PokedexSprite, PokemonSprite};
-use crate::components::{ErrorState, PageSkeleton, PokedexBack, PokedexPage, StatusBanner, TeamSlots};
+use crate::components::{ErrorState, FocusInput, PageSkeleton, PokedexBack, PokedexPage, StatusBanner, TeamSlots};
 use crate::format::{format_date, title_case};
 use crate::types::{
     DamageResult, MutationResponse, PokemonOption, PublicTeamData, Spread, TeamAnalysisData, TeamFormData, TeamOptions,
@@ -505,11 +505,11 @@ fn TeamFormEditor(
                     div { class: "mt-3 grid gap-4 sm:grid-cols-2",
                         label { class: "block",
                             span { class: "dex-meta", "Nome do time" }
-                            input {
+                            FocusInput {
                                 value: "{form().name}",
                                 placeholder: "Meu time",
                                 required: true,
-                                oninput: move |event| {
+                                oninput: move |event: FormEvent| {
                                     let mut current = form();
                                     current.name = event.value();
                                     form.set(current);
@@ -596,13 +596,13 @@ fn TeamFormEditor(
                                         p { class: "dex-meta", "Moves (até 4)" }
                                         div { class: "mt-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-4",
                                             for move_index in 0..4 {
-                                                input {
+                                                FocusInput {
                                                     key: "{move_index}",
                                                     list: "move-options",
                                                     value: "{slot.moves.get(move_index).cloned().unwrap_or_default()}",
                                                     placeholder: if move_index == 0 { "Move obrigatório" } else { "Opcional" },
                                                     class: "dex-input text-sm",
-                                                    oninput: move |event| {
+                                                    oninput: move |event: FormEvent| {
                                                         let value = event.value();
                                                         patch_slot(form, index, |slot| {
                                                             if slot.moves.len() < 4 {
@@ -626,12 +626,12 @@ fn TeamFormEditor(
                                                 for stat in ["hp", "atk", "def", "spa", "spd", "spe"] {
                                                     label { key: "{stat}", class: "block",
                                                         span { class: "font-mono text-[0.55rem] uppercase", {stat} }
-                                                        input {
+                                                        FocusInput {
                                                             r#type: "number",
                                                             min: "0",
                                                             max: "252",
                                                             value: "{slot.evs.get(stat)}",
-                                                            oninput: move |event| {
+                                                            oninput: move |event: FormEvent| {
                                                                 let value = event.value().parse::<i32>().unwrap_or(0).clamp(0, 252);
                                                                 patch_slot(form, index, |slot| slot.evs.set(stat, value));
                                                             },
@@ -650,12 +650,12 @@ fn TeamFormEditor(
                                                 for stat in ["hp", "atk", "def", "spa", "spd", "spe"] {
                                                     label { key: "{stat}", class: "block",
                                                         span { class: "font-mono text-[0.55rem] uppercase", {stat} }
-                                                        input {
+                                                        FocusInput {
                                                             r#type: "number",
                                                             min: "0",
                                                             max: "31",
                                                             value: "{slot.ivs.get(stat)}",
-                                                            oninput: move |event| {
+                                                            oninput: move |event: FormEvent| {
                                                                 let value = event.value().parse::<i32>().unwrap_or(0).clamp(0, 31);
                                                                 patch_slot(form, index, |slot| slot.ivs.set(stat, value));
                                                             },
@@ -743,13 +743,13 @@ fn field_input(
     rsx! {
         label { class: "block",
             span { class: "dex-meta", {label} }
-            input {
+            FocusInput {
                 list,
                 value: "{value}",
                 placeholder,
                 required: true,
                 class: "dex-input mt-1 text-sm",
-                oninput: move |event| on_input(event.value()),
+                oninput: move |event: FormEvent| on_input(event.value()),
             }
             if let Some(error) = error {
                 span { class: "mt-1 block text-xs dex-error", role: "alert", {error} }

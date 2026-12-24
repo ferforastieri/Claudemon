@@ -4,6 +4,7 @@ pub struct AiConfig {
     pub account_id: Option<String>,
     pub api_token: Option<String>,
     pub model: String,
+    pub vision_model: String,
     pub embedding_model: String,
     pub timeout: Duration,
 }
@@ -25,6 +26,10 @@ impl AiConfig {
                 .ok()
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| "@cf/meta/llama-3.3-70b-instruct-fp8-fast".to_string()),
+            vision_model: std::env::var("CLOUDFLARE_AI_VISION_MODEL")
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "@cf/meta/llama-4-scout-17b-16e-instruct".to_string()),
             embedding_model: std::env::var("CLOUDFLARE_AI_EMBEDDING_MODEL")
                 .ok()
                 .filter(|value| !value.is_empty())

@@ -1729,4 +1729,62 @@ ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
+-- Name: grading_reports; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.grading_reports (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    kind character varying(16) NOT NULL,
+    certificate_code character varying(32) NOT NULL,
+    grade integer NOT NULL,
+    summary text NOT NULL,
+    payload jsonb NOT NULL,
+    integrity_hash character varying(64) NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL
+);
+
+
+-- Name: grading_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+
+CREATE SEQUENCE public.grading_reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+-- Name: grading_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+
+ALTER SEQUENCE public.grading_reports_id_seq OWNED BY public.grading_reports.id;
+
+
+-- Name: grading_reports id; Type: DEFAULT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.grading_reports ALTER COLUMN id SET DEFAULT nextval('public.grading_reports_id_seq'::regclass);
+
+
+-- Name: grading_reports grading_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.grading_reports
+    ADD CONSTRAINT grading_reports_pkey PRIMARY KEY (id);
+
+
+-- Name: grading_reports grading_reports_certificate_code_unique; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.grading_reports
+    ADD CONSTRAINT grading_reports_certificate_code_unique UNIQUE (certificate_code);
+
+
+-- Name: grading_reports grading_reports_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.grading_reports
+    ADD CONSTRAINT grading_reports_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+-- Name: grading_reports_user_id_created_at_index; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX grading_reports_user_id_created_at_index ON public.grading_reports USING btree (user_id, created_at);
+
+
 -- PostgreSQL database dump complete

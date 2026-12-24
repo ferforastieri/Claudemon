@@ -241,6 +241,20 @@ pub fn absolute_url(path: &str) -> String {
     }
 }
 
+pub fn public_url(path: &str) -> String {
+    #[cfg(feature = "web")]
+    {
+        let origin = web_sys::window()
+            .and_then(|window| window.location().origin().ok())
+            .unwrap_or_default();
+        format!("{origin}{path}")
+    }
+    #[cfg(not(feature = "web"))]
+    {
+        format!("{}{}", base_url(), path)
+    }
+}
+
 pub fn query_string(params: &[(&str, &str)]) -> String {
     params
         .iter()

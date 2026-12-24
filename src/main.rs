@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use crate::pages::*;
 use crate::types::{SessionData, User};
 
+pub mod android_picker;
 pub mod api;
 pub mod components;
 #[cfg(feature = "server")]
@@ -14,6 +15,8 @@ pub mod db;
 #[cfg(feature = "server")]
 pub mod error;
 pub mod format;
+pub mod grading_pending;
+pub mod keyboard;
 pub mod pages;
 pub mod rpc;
 pub mod safe_area;
@@ -38,6 +41,10 @@ pub enum Route {
     #[layout(components::AppLayout)]
     #[route("/?:conversation")]
     Home { conversation: Option<i64> },
+    #[route("/avaliacao")]
+    GradingPage {},
+    #[route("/certificado/:code")]
+    CertificatePage { code: String },
     #[route("/pokedex")]
     PokedexIndex {},
     #[route("/pokedex/:pokemon")]
@@ -122,7 +129,11 @@ pub fn main() {
                 return;
             }
         }
-        dioxus::serve(|| async move { Ok(dioxus::server::router(app)) });
+        dioxus::serve(|| async move {
+            let router = dioxus::server::router(app)
+                .layer(dioxus::server::axum::extract::DefaultBodyLimit::max(28 * 1024 * 1024));
+            Ok(router)
+        });
     }
 
     #[cfg(all(not(feature = "server"), not(target_os = "android")))]

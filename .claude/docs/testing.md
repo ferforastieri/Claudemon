@@ -43,3 +43,17 @@ testes de integração usam `DATABASE_URL`; o schema é criado por
 
 - Comportamento interno do Dioxus, do router ou do Axum.
 - Snapshot de HTML inteiro: quebra por mudança visual legítima e não prova contrato.
+
+## Ziken Grade
+
+- `cargo test --features server` cobre parsers/validação da escala ZKN 0 a 10 e
+  o fluxo completo de integração com um provedor de IA falso: identificar carta,
+  laudo de carta, laudo de jogo, histórico privado, certificado público sem login,
+  autorização, imagem inválida e ferramenta `evaluate_game_rarity` no chat.
+- O teste usa `CLAUDEMON_AI_API_BASE` apontando para um servidor HTTP local
+  efêmero; nenhuma chamada real ao Workers AI é feita na suíte.
+
+## Teclado mobile
+
+- No fluxo E2E mobile (390 px), focar campos de cadastro, chat e Ziken Grade e reduzir a altura do viewport para simular o teclado deve manter o campo focado dentro da área visível, com `interactive-widget=resizes-content` no meta viewport e `font-size: 16px` nos campos.
+- No Android nativo, validar no aparelho que o campo focado sobe acima do teclado ao abrir o IME; `MainActivity` usa `SOFT_INPUT_ADJUST_RESIZE` e `src/keyboard.rs` re-centraliza o campo ativo em `SurfaceResized`.

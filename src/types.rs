@@ -786,3 +786,180 @@ pub struct ErrorPayload {
 }
 
 pub type JsonMap = BTreeMap<String, Value>;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardIdentification {
+    #[serde(default)]
+    pub identified: bool,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub set_name: String,
+    #[serde(default)]
+    pub set_code: String,
+    #[serde(default)]
+    pub number: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default)]
+    pub rarity: String,
+    #[serde(default)]
+    pub confidence: String,
+    #[serde(default)]
+    pub notes: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardSubscores {
+    pub centering: u8,
+    pub corners: u8,
+    pub edges: u8,
+    pub surface: u8,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingBlackAndWhite {
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub edges: String,
+    #[serde(default)]
+    pub corners: String,
+    #[serde(default)]
+    pub surface: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingFlaw {
+    #[serde(default)]
+    pub location: String,
+    #[serde(default)]
+    pub severity: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardGradingData {
+    pub identification: CardIdentification,
+    pub subscores: CardSubscores,
+    pub black_and_white: GradingBlackAndWhite,
+    #[serde(default)]
+    pub flaws: Vec<GradingFlaw>,
+    #[serde(default)]
+    pub confidence: String,
+    #[serde(default)]
+    pub limitations: Vec<String>,
+    #[serde(default)]
+    pub extra_count: u8,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingFactor {
+    #[serde(default)]
+    pub factor: String,
+    #[serde(default)]
+    pub impact: String,
+    #[serde(default)]
+    pub explanation: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameGradingData {
+    pub pokemon: String,
+    pub game: String,
+    #[serde(default)]
+    pub origin: String,
+    #[serde(default)]
+    pub year: Option<u16>,
+    #[serde(default)]
+    pub shiny: bool,
+    #[serde(default)]
+    pub event: String,
+    #[serde(default)]
+    pub ribbon: String,
+    #[serde(default)]
+    pub ball: String,
+    #[serde(default)]
+    pub level: Option<u16>,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub has_photo: bool,
+    #[serde(default)]
+    pub tier: String,
+    #[serde(default)]
+    pub rarity_factors: Vec<GradingFactor>,
+    #[serde(default)]
+    pub confidence: String,
+    #[serde(default)]
+    pub limitations: Vec<String>,
+    #[serde(default)]
+    pub legitimacy_note: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingReportSummary {
+    pub id: i64,
+    pub kind: String,
+    pub title: String,
+    pub grade: u8,
+    pub grade_label: String,
+    pub summary: String,
+    pub certificate_code: String,
+    pub certificate_url: String,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingReportView {
+    pub id: i64,
+    pub kind: String,
+    pub title: String,
+    pub grade: u8,
+    pub grade_label: String,
+    pub summary: String,
+    pub certificate_code: String,
+    pub certificate_url: String,
+    pub integrity_hash: String,
+    pub created_at: String,
+    #[serde(default)]
+    pub card: Option<CardGradingData>,
+    #[serde(default)]
+    pub game: Option<GameGradingData>,
+    pub disclaimer: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingHistoryData {
+    #[serde(default)]
+    pub reports: Vec<GradingReportSummary>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingReportResponse {
+    pub report: GradingReportView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingCertificateResponse {
+    pub report: GradingReportView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GradingIdentifyResponse {
+    pub identification: CardIdentification,
+}
