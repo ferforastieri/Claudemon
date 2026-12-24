@@ -1,4 +1,4 @@
-#[cfg(all(target_os = "android", feature = "native"))]
+#[cfg(target_os = "android")]
 use dioxus::prelude::*;
 
 /// Safe-area insets in CSS pixels (dp on Android), excluding system bars and cutouts.
@@ -19,47 +19,39 @@ impl SafeArea {
     }
 }
 
-#[cfg(not(all(target_os = "android", feature = "native")))]
+#[cfg(not(target_os = "android"))]
 pub type SafeAreaSignal = dioxus::prelude::Signal<SafeArea>;
 
-#[cfg(all(target_os = "android", feature = "native"))]
+#[cfg(target_os = "android")]
 pub type SafeAreaSignal = dioxus::prelude::Signal<SafeArea, dioxus::prelude::SyncStorage>;
 
-#[cfg(not(all(target_os = "android", feature = "native")))]
+#[cfg(not(target_os = "android"))]
 pub fn use_safe_area() -> SafeAreaSignal {
     dioxus::prelude::use_signal(SafeArea::default)
 }
 
-#[cfg(all(target_os = "android", feature = "native"))]
+#[cfg(target_os = "android")]
 pub fn use_safe_area() -> SafeAreaSignal {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::Duration;
-
-    static TRACKER_STARTED: AtomicBool = AtomicBool::new(false);
+    use dioxus::native::use_window_event;
+    use dioxus::native::winit::event::WindowEvent;
 
     let mut safe_area = use_signal_sync(|| measure_android_safe_area().unwrap_or_default());
 
-    use_hook(move || {
-        if TRACKER_STARTED.swap(true, Ordering::SeqCst) {
+    // Re-measure only when the window changes (rotation, cutout or system bars),
+    // instead of waking a polling thread while the app is idle.
+    use_window_event(move |event, _| {
+        let changed = matches!(
+            event,
+            WindowEvent::SurfaceResized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Focused(true)
+        );
+        if !changed {
             return;
         }
-        let mut last = (safe_area)();
-        std::thread::spawn(move || {
-            let mut interval = Duration::from_millis(120);
-            loop {
-                std::thread::sleep(interval);
-                match measure_android_safe_area() {
-                    Some(next) => {
-                        interval = Duration::from_millis(250);
-                        if next != last {
-                            last = next;
-                            safe_area.set(next);
-                        }
-                    }
-                    None => interval = Duration::from_millis(1000),
-                }
-            }
-        });
+        if let Some(next) = measure_android_safe_area()
+            && next != (safe_area)()
+        {
+            safe_area.set(next);
+        }
     });
 
     safe_area
@@ -67,7 +59,7 @@ pub fn use_safe_area() -> SafeAreaSignal {
 
 /// Android draws the NativeActivity behind the system bars; winit does not forward
 /// the window insets, so measure the content rectangle against the native window.
-#[cfg(all(target_os = "android", feature = "native"))]
+#[cfg(target_os = "android")]
 fn measure_android_safe_area() -> Option<SafeArea> {
     let app = dioxus::native::current_android_app();
     let window = app.native_window()?;

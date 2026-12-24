@@ -22,13 +22,19 @@ export CLAUDEMON_PORTAL_URL="${CLAUDEMON_PORTAL_URL:-https://ziken.vira.ia.br}"
 export CLAUDEMON_API_URL="${CLAUDEMON_API_URL:-$CLAUDEMON_PORTAL_URL}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 export ANDROID_TARGET="${ANDROID_TARGET:-aarch64-linux-android}"
+# Trim and optimize the release native library shipped inside the APK.
+export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-1}"
+export CARGO_PROFILE_RELEASE_STRIP="${CARGO_PROFILE_RELEASE_STRIP:-symbols}"
 
-bundle_args=(--platform android --renderer webview --release --package-types apk --fullstack=false)
+bundle_args=(--platform android --renderer native --release --package-types apk --fullstack=false)
 if [[ " $* " != *" --target "* ]]; then
     bundle_args+=(--target "$ANDROID_TARGET")
 fi
 
-find "$CARGO_TARGET_DIR/dx" -type d \( -path '*/release/android/app/app/src/main/res' -o -path '*/release/android/app/app/src/main/jniLibs' \) -exec rm -rf {} + 2>/dev/null || true
+# Regenerate the Gradle project from the current renderer's template so stale
+# Kotlin files from an earlier renderer (for example WebView) cannot leak in.
+find "$CARGO_TARGET_DIR/dx" -type d -path '*/release/android/app' -exec rm -rf {} + 2>/dev/null || true
 
 dx bundle "${bundle_args[@]}" "$@"
 

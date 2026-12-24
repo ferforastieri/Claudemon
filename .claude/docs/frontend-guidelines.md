@@ -1,6 +1,6 @@
 # Guia do frontend Dioxus
 
-Normas curtas para a crate Dioxus em `src/` (web, servidor e Android WebView).
+Normas curtas para a crate Dioxus em `src/` (web, servidor e Android nativo).
 
 ## Estrutura
 
@@ -22,13 +22,13 @@ Normas curtas para a crate Dioxus em `src/` (web, servidor e Android WebView).
 - Não remova o `:focus-visible` global. Botões só com ícone precisam de `aria_label`.
 - Imagens informativas têm `alt`; decorativas usam `alt: ""` e `aria_hidden: "true"`.
 - Estados vazios usam `EmptyState` com título, descrição e ação opcional.
-- Ícones da navegação usam sprites de itens em `assets/brand/`. Imagens do banco usam URLs remotas/relativas retornadas pela API; no Android, `src/api.rs` prefixa caminhos `/media/...` com a URL do portal.
+- Ícones da navegação usam sprites de itens em `assets/brand/`. Imagens do banco usam URLs remotas/relativas retornadas pela API; em nativo, `src/api.rs` prefixa caminhos `/media/...` com a URL do portal.
 
 ## Plataformas
 
 - **Web**: feature `web` (`dioxus/web`, `web-sys`). Token de sessão em `localStorage` (`claudemon.auth`).
 - **Servidor**: feature `server` (`dioxus/server`, SQLx PostgreSQL, bcrypt, reqwest/feed-rs, etc.). O schema fica em `database/schema.sql` e os serviços em `src/services/`.
-- **Android (WebView)**: feature `mobile` (`dioxus/mobile`, wry + WebView do sistema). `android/MainActivity.kt` estende `WryActivity`; `src/main.rs` chama `dioxus::launch` também no Android. Build: `dx bundle --platform android --renderer webview`. A feature `native` (`dioxus/native`, Blitz/Vello/WGPU) fica como opção experimental.
+- **Android nativo**: feature `native` (`dioxus/native`). `android/MainActivity.kt` estende `android.app.NativeActivity`; `src/main.rs` exporta `android_main`, chama `blitz_shell::set_android_app` e `dioxus::launch`. Build: `dx bundle --platform android --renderer native`.
 
 ## Build e verificação
 
@@ -38,5 +38,5 @@ DIOXUS_PUBLIC_PATH="$PWD/public" cargo run --features server
 cargo fmt --check
 cargo clippy --all-targets --features server -- -D warnings
 cargo clippy --target wasm32-unknown-unknown --features web -- -D warnings
-scripts/build-android.sh   # quando o pacote Android for afetado
+scripts/build-android.sh   # quando o pacote Android/nativo for afetado
 ```

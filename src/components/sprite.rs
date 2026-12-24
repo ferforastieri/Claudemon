@@ -130,9 +130,7 @@ pub fn PokemonSprite(
         format!("Sprite de {}", title_case(&name))
     };
     let frame_class = format!("sprite-frame shrink-0 overflow-hidden {class}");
-    let image_classes = format!(
-        "sprite-pixel object-contain transition-opacity duration-150 motion-reduce:transition-none opacity-100 {image_class}"
-    );
+    let image_classes = format!("sprite-pixel object-contain opacity-100 {image_class}");
 
     rsx! {
         span { class: frame_class,

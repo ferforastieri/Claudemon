@@ -87,12 +87,12 @@ pub fn PageSkeleton() -> Element {
             class: "dex-page",
             aria_busy: "true",
             aria_label: "Carregando conteúdo",
-            div { class: "animate-pulse bg-paper-deep h-3 w-28" }
-            div { class: "animate-pulse bg-paper-deep mt-3 h-12 w-96 max-w-full" }
-            div { class: "animate-pulse bg-paper-deep mt-6 h-10 w-full" }
+            div { class: "bg-paper-deep h-3 w-28" }
+            div { class: "bg-paper-deep mt-3 h-12 w-96 max-w-full" }
+            div { class: "bg-paper-deep mt-6 h-10 w-full" }
             div { class: "mt-6 grid gap-3 sm:grid-cols-2",
                 for index in 0..8 {
-                    div { key: "{index}", class: "animate-pulse bg-paper-deep h-16" }
+                    div { key: "{index}", class: "bg-paper-deep h-16" }
                 }
             }
         }
