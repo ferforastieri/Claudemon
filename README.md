@@ -26,7 +26,7 @@ O projeto é uma única crate Dioxus 0.8 (alpha) em Rust, sem Laravel, React, In
 - Sincronizações com PokéAPI, TCGdex (TCG e Pocket) e Smogon, além de `rag:index` e `news:source:add`.
 - Chat autenticado com histórico por conta, limite de mensagens, ferramentas tipadas e RAG com citações e aviso de dados não confiáveis.
 - Aplicativo Android nativo gerado no workflow `.github/workflows/android.yml` (APK como artefato).
-- **Ziken Grade**: avaliação com IA de cartas Pokémon TCG (frente, verso e até 4 fotos extras de lados, bordas e cantos, com nota ZKN 0 a 10, inspeção em preto e branco e slab 3D virtual) e de Pokémon de videogame (raridade e indícios, sem garantir legitimidade). Cada laudo fica salvo na conta e gera um certificado digital com link público não listado; o chat também avalia raridade de jogos e aceita foto de carta para iniciar o fluxo. Laudo virtual, não é certificação oficial PSA/TAG.
+- **Ziken Grade**: avaliação com IA em envio único e sem campos digitáveis. Cartas Pokémon TCG exigem frente, verso e os 4 lados (nota ZKN 0 a 10, inspeção em preto e branco e slab 3D virtual) e são identificadas automaticamente contra o catálogo interno (`cards`/`card_sets`, sem catálogo público). Pokémon de videogame usam de 1 a 4 prints da tela de summary (raridade e indícios, sem garantir legitimidade), lidos somente das imagens. Cada laudo fica salvo na conta e gera um certificado digital com link público não listado. Laudo virtual, não é certificação oficial PSA/TAG; o chat não avalia nem aceita dados de avaliação.
 
 ## Desenvolvimento
 

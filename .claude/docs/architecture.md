@@ -99,14 +99,19 @@ Tauri ou WebView.
   chama o provedor com `tools::definitions()` e executa até 3 ferramentas por
   mensagem; salva tokens, modelo, citações e ferramentas usadas.
 - `src/services/tools.rs` expõe consultas tipadas a Pokédex, cartas, notícias,
-  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`), e
-  `evaluate_game_rarity` para o Ziken Grade (salva o laudo na conta e devolve o
-  link do certificado; visitante recebe erro de login).
-- `src/services/grading.rs` valida e normaliza fotos (JPEG/PNG/WebP até 6 MB,
-  total 16 MB, redimensionadas para até 1280 px), chama o modelo de visão
-  configurável do Workers AI, aplica a escala ZKN 0 a 10, salva o laudo em
-  `grading_reports` com hash de integridade e emite certificado público não
-  listado em `/certificado/:code` (sem fotos nem dados da conta).
+  competitivo e `search_documents` (RAG marcado como `DADOS NÃO CONFIÁVEIS`).
+  O Ziken Grade não é ferramenta do chat: toda avaliação acontece no envio único
+  de imagens em `/avaliacao`.
+- `src/services/grading.rs` valida e normaliza fotos (JPEG/PNG/WebP até 6 MB
+  cada, total 36 MB, redimensionadas para até 1280 px). `identify_image`
+  classifica a primeira imagem (carta, print de summary ou desconhecida) e, para
+  cartas, casa nome/coleção/número com o catálogo interno `cards`/`card_sets`
+  sem chamar catálogo público. A avaliação de carta exige frente, verso e 4
+  lados (6 imagens); a de videogame aceita 1 a 4 prints de summary e não aceita
+  campos de texto. Chama o modelo de visão configurável do Workers AI, aplica a
+  escala ZKN 0 a 10, salva o laudo em `grading_reports` com hash de integridade
+  e emite certificado público não listado em `/certificado/:code` (sem fotos nem
+  dados da conta).
 
 ## Sincronizações
 

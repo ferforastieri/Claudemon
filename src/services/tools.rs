@@ -107,23 +107,6 @@ pub fn definitions() -> Value {
             }),
             &["query"]
         ),
-        function(
-            "evaluate_game_rarity",
-            "Avalia raridade e indícios de um Pokémon de videogame informado pelo usuário, salva o laudo Ziken Grade na conta e devolve nota ZKN 0 a 10 e link do certificado virtual. Use quando o usuário perguntar se um Pokémon de jogo é raro, shiny, de evento ou valioso.",
-            json!({
-                "pokemon": {"type": "string"},
-                "game": {"type": "string"},
-                "origin": {"type": "string"},
-                "year": {"type": "integer"},
-                "shiny": {"type": "boolean"},
-                "event": {"type": "string"},
-                "ribbon": {"type": "string"},
-                "ball": {"type": "string"},
-                "level": {"type": "integer"},
-                "notes": {"type": "string"}
-            }),
-            &["pokemon", "game"]
-        ),
     ])
 }
 
@@ -143,7 +126,7 @@ fn function(name: &str, description: &str, properties: Value, required: &[&str])
     })
 }
 
-pub async fn execute(pool: &PgPool, user_id: Option<i64>, name: &str, arguments: Value) -> AppResult<ToolResult> {
+pub async fn execute(pool: &PgPool, _user_id: Option<i64>, name: &str, arguments: Value) -> AppResult<ToolResult> {
     let now = format_timestamp(now_db());
     let citation = |source: &str, url: Option<String>, label: String| Citation {
         source: source.to_string(),
@@ -296,21 +279,6 @@ pub async fn execute(pool: &PgPool, user_id: Option<i64>, name: &str, arguments:
                 citations,
             })
         }
-        "evaluate_game_rarity" => {
-            let user_id =
-                user_id.ok_or_else(|| AppError::new(401, "Entre na sua conta para salvar a avaliação Ziken Grade."))?;
-            let report = crate::services::grading::evaluate_game(pool, user_id, &arguments).await?;
-            let citation = citation(
-                "Ziken Grade",
-                Some(report.certificate_url.clone()),
-                format!("{} · {}", report.grade_label, report.title),
-            );
-            Ok(ToolResult {
-                name: name.to_string(),
-                data: json!(report),
-                citations: vec![citation],
-            })
-        }
         "competitive_stats" => {
             let args: CompetitiveStats = parse(arguments)?;
             let snapshot = crate::sqlx::query(
@@ -375,11 +343,11 @@ mod tests {
             .filter_map(|item| item.pointer("/function/name").and_then(Value::as_str))
             .map(str::to_string)
             .collect();
-        assert_eq!(names.len(), 8);
+        assert_eq!(names.len(), 7);
         assert!(names.contains(&"search_pokemon".to_string()));
         assert!(names.contains(&"search_documents".to_string()));
         assert!(names.contains(&"card_price".to_string()));
         assert!(names.contains(&"competitive_stats".to_string()));
-        assert!(names.contains(&"evaluate_game_rarity".to_string()));
+        assert!(!names.contains(&"evaluate_game_rarity".to_string()));
     }
 }

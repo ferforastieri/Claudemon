@@ -36,11 +36,7 @@ pub fn Login() -> Element {
             match api::post::<MutationResponse, _>("/api/login", &body).await {
                 Ok(response) => {
                     let _ = api::refresh_session(state).await;
-                    let redirect = if crate::grading_pending::has_pending_front() {
-                        "/avaliacao".to_string()
-                    } else {
-                        response.redirect.unwrap_or_else(|| "/perfil".to_string())
-                    };
+                    let redirect = response.redirect.unwrap_or_else(|| "/perfil".to_string());
                     navigator.push(redirect);
                 }
                 Err(failure) => {
@@ -139,11 +135,7 @@ pub fn Register() -> Element {
                         state.flash.set(Some(status));
                     }
                     let _ = api::refresh_session(state).await;
-                    let redirect = if crate::grading_pending::has_pending_front() {
-                        "/avaliacao".to_string()
-                    } else {
-                        response.redirect.unwrap_or_else(|| "/perfil".to_string())
-                    };
+                    let redirect = response.redirect.unwrap_or_else(|| "/perfil".to_string());
                     navigator.push(redirect);
                 }
                 Err(failure) => {

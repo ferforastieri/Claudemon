@@ -30,7 +30,7 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 - Dados públicos de PokéAPI, TCGdex e Smogon sincronizados por comandos CLI; mídia/sprites remotos e marca local em `assets/brand/`.
 - Chat autenticado com limite por conta e histórico; visitante vê o campo, mas é convidado a entrar.
 - Times privados com link público só de leitura; análise determinística de dano.
-- Ziken Grade: avaliação virtual com IA de cartas (frente, verso e extras opcionais, nota ZKN 0 a 10, inspeção em preto e branco e slab 3D) e de Pokémon de jogos (raridade e indícios, sem garantir legitimidade), com laudo salvo, certificado digital e link público não listado; exige login e deixa claro que não é certificação oficial PSA/TAG.
+- Ziken Grade: avaliação virtual com IA em envio único e sem campos digitáveis, de cartas (frente, verso e 4 lados obrigatórios; nota ZKN 0 a 10, inspeção em preto e branco e slab 3D, com identificação automática no catálogo interno) e de Pokémon de videogame (1 a 4 prints da tela de summary; raridade e indícios, sem garantir legitimidade), com laudo salvo, certificado digital e link público não listado; exige login e deixa claro que não é certificação oficial PSA/TAG.
 - Sem pagamentos, marketplace ou venda de cartas; fotos são enviadas somente no fluxo autenticado do Ziken Grade e não aparecem no certificado público.
 
 ## Brand Commitments
