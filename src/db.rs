@@ -46,6 +46,10 @@ END $$;
 CREATE INDEX IF NOT EXISTS grading_reports_user_id_created_at_index ON public.grading_reports USING btree (user_id, created_at);
 "#;
 
+const CATALOG_SCHEMA: &str = r#"
+ALTER TABLE public.card_sets ADD COLUMN IF NOT EXISTS abbreviation character varying(32);
+"#;
+
 pub async fn ensure_schema(pool: &PgPool) -> anyhow::Result<()> {
     let existing: Option<String> = crate::sqlx::query_scalar("SELECT to_regclass('public.users')::text")
         .fetch_one(pool)
@@ -57,11 +61,16 @@ pub async fn ensure_schema(pool: &PgPool) -> anyhow::Result<()> {
             .await
             .context("failed to create PostgreSQL schema")?;
     }
-    // Additive-only migration for the saved grading reports; existing tables are never altered.
+    // Additive-only migrations: new grading table and nullable catalog column.
+    // Existing tables are never dropped or rewritten destructively.
     crate::sqlx::raw_sql(GRADING_SCHEMA)
         .execute(pool)
         .await
         .context("failed to ensure grading_reports schema")?;
+    crate::sqlx::raw_sql(CATALOG_SCHEMA)
+        .execute(pool)
+        .await
+        .context("failed to ensure catalog abbreviation column")?;
     Ok(())
 }
 

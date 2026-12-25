@@ -21,7 +21,12 @@ pub const DISCLAIMER: &str = "Laudo virtual Ziken Grade. Não é certificação 
 const GAME_LEGITIMACY_NOTE: &str = "Avaliação de raridade e indícios baseada somente nos prints da tela de summary. Não confirma legitimidade, autenticidade ou procedência.";
 const MAX_IMAGE_BYTES: usize = 6 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES: usize = 6 * MAX_IMAGE_BYTES;
-const MAX_IMAGE_SIDE: u32 = 1280;
+const EVALUATION_IMAGE_SIDE: u32 = 1280;
+const EVALUATION_JPEG_QUALITY: u8 = 82;
+const SCAN_IMAGE_SIDE: u32 = 896;
+const SCAN_JPEG_QUALITY: u8 = 78;
+const EVALUATION_MAX_TOKENS: u32 = 1600;
+const SCAN_MAX_TOKENS: u32 = 400;
 const MAX_IMAGE_PIXELS: u64 = 40_000_000;
 const CERTIFICATE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SIDE_LABELS: [&str; 4] = ["lado superior", "lado inferior", "lado esquerdo", "lado direito"];
@@ -58,7 +63,7 @@ struct RawScan {
 pub async fn identify_image(pool: &PgPool, body: &Value) -> AppResult<GradingScan> {
     let image = required_text(body, "image", "Escolha uma foto para iniciar a avaliação.", 12_000_000)?;
     let mut budget = ImageBudget::new();
-    let normalized = normalize_data_url(&image, "image", &mut budget)?;
+    let normalized = normalize_data_url_with(&image, "image", &mut budget, SCAN_IMAGE_SIDE, SCAN_JPEG_QUALITY)?;
     let user_prompt = r#"TAREFA ZIKEN_SCAN_IMAGE
 Analise a imagem e classifique em UMA das opções:
 - "card": é a FRENTE de uma carta Pokémon TCG (não use para verso, mão, arte ou print de jogo);
@@ -69,15 +74,15 @@ Se for "card", extraia os dados da carta para procurar no catálogo interno. Ret
   "kind": "card|game|unknown",
   "name": "nome internacional da carta em inglês, ex.: Charizard",
   "setName": "nome internacional da coleção em inglês, ex.: Base Set",
-  "setCode": "código da coleção se visível, senão vazio",
+  "setCode": "sigla oficial impressa na carta, ex.: DLR, ou código se visível; senão vazio",
   "number": "número da carta como impresso, ex.: 4/102",
   "language": "idioma visível, ex.: en, pt-BR, ja",
   "rarity": "raridade visível, senão vazio",
   "confidence": "alta|media|baixa",
   "notes": "observação curta sobre o que confirma ou limita a leitura"
 }
-Para "game" ou "unknown", deixe os campos de carta vazios e explique em "notes". Não invente dados."#;
-    let value = call_vision(user_prompt, &[normalized]).await?;
+Se o nome completo da coleção não estiver legível, use a sigla impressa em "setName" ou "setCode". Para "game" ou "unknown", deixe os campos de carta vazios e explique em "notes". Não invente dados."#;
+    let value = call_vision(user_prompt, &[normalized], SCAN_MAX_TOKENS).await?;
     let raw = parse_scan(&value)?;
     match raw.kind.as_str() {
         "game" => Ok(GradingScan {
@@ -143,13 +148,15 @@ async fn match_catalog_card(pool: &PgPool, raw: CardIdentification) -> AppResult
         ));
     }
     let rows = crate::sqlx::query(
-        "SELECT set_id, set_name, local_id, number, name, rarity
-         FROM cards
-         WHERE lower(name) = lower($1)
-            OR lower(name) LIKE '%' || lower($1) || '%'
-            OR lower($1) LIKE '%' || lower(name) || '%'
-            OR similarity(lower(name), lower($1)) >= 0.4
-         ORDER BY (lower(name) = lower($1)) DESC, similarity(lower(name), lower($1)) DESC
+        "SELECT c.set_id, c.set_name, c.local_id, c.number, c.name, c.rarity,
+                s.abbreviation, s.card_count_official, s.card_count_total
+         FROM cards c
+         LEFT JOIN card_sets s ON s.id = c.set_id
+         WHERE lower(c.name) = lower($1)
+            OR lower(c.name) LIKE '%' || lower($1) || '%'
+            OR lower($1) LIKE '%' || lower(c.name) || '%'
+            OR similarity(lower(c.name), lower($1)) >= 0.4
+         ORDER BY (lower(c.name) = lower($1)) DESC, similarity(lower(c.name), lower($1)) DESC
          LIMIT 80",
     )
     .bind(&raw.name)
@@ -159,85 +166,165 @@ async fn match_catalog_card(pool: &PgPool, raw: CardIdentification) -> AppResult
         tracing::warn!(error = %error, "grading catalog lookup failed");
         AppError::new(500, "Não foi possível consultar o catálogo de cartas agora.")
     })?;
-    let raw_name = normalize_match(&raw.name);
-    let raw_set = normalize_match(&raw.set_name);
-    let raw_code = normalize_match_code(&raw.set_code);
-    let raw_number = normalize_card_number(&raw.number);
-    let raw_rarity = normalize_match(&raw.rarity);
-    let mut scored: Vec<(i32, CardIdentification)> = Vec::new();
-    for row in rows {
-        let card_name: String = row.get("name");
-        let card_name_norm = normalize_match(&card_name);
-        let name_score = if card_name_norm == raw_name {
-            50
-        } else if card_name_norm.contains(&raw_name) || raw_name.contains(&card_name_norm) {
-            32
-        } else {
-            20
-        };
-        let set_id: String = row.get("set_id");
-        let set_name: String = row.get("set_name");
-        let local_id: Option<String> = row.get("local_id");
-        let number: Option<i32> = row.get("number");
-        let rarity: Option<String> = row.get("rarity");
-        let set_name_norm = normalize_match(&set_name);
-        let set_id_norm = normalize_match_code(&set_id);
-        let set_match = (!raw_set.is_empty()
-            && (set_name_norm == raw_set || set_name_norm.contains(&raw_set) || raw_set.contains(&set_name_norm)))
-            || (!raw_code.is_empty()
-                && (set_id_norm == raw_code || set_id_norm.contains(&raw_code) || raw_code.contains(&set_id_norm)));
-        let local_norm = local_id.as_deref().map(normalize_card_number).unwrap_or_default();
-        let number_norm = number.map(|value| value.to_string()).unwrap_or_default();
-        let number_match = !raw_number.is_empty() && (local_norm == raw_number || number_norm == raw_number);
-        let mut score = name_score;
-        if number_match {
-            score += 25;
-        } else if !raw_number.is_empty() {
-            score -= 10;
-        }
-        if set_match {
-            score += 25;
-        } else if !raw_set.is_empty() || !raw_code.is_empty() {
-            score -= 10;
-        }
-        if !raw_rarity.is_empty() && rarity.as_deref().map(normalize_match).as_deref() == Some(raw_rarity.as_str()) {
-            score += 5;
-        }
-        if score < 65 {
-            continue;
-        }
-        let canonical_number = local_id
-            .filter(|value| !value.trim().is_empty())
-            .or_else(|| number.map(|value| value.to_string()))
-            .unwrap_or_default();
-        let identification = CardIdentification {
-            identified: true,
-            name: card_name,
-            set_name,
-            set_code: set_id,
-            number: canonical_number,
-            language: raw.language.clone(),
-            rarity: rarity.unwrap_or_else(|| raw.rarity.clone()),
-            confidence: if score >= 90 {
-                "alta".to_string()
-            } else {
-                raw.confidence.clone()
-            },
-            notes: "Carta reconhecida no catálogo interno.".to_string(),
-        };
-        scored.push((score, identification));
-    }
-    scored.sort_by_key(|left| std::cmp::Reverse(left.0));
-    if let Some((best_score, best)) = scored.first() {
-        let gap = scored.get(1).map(|(score, _)| *best_score - *score).unwrap_or(i32::MAX);
-        if gap >= 10 {
-            return Ok(best.clone());
-        }
+    let candidates: Vec<CatalogCard> = rows
+        .into_iter()
+        .map(|row| CatalogCard {
+            set_id: row.get("set_id"),
+            set_name: row.get("set_name"),
+            local_id: row.get("local_id"),
+            number: row.get("number"),
+            name: row.get("name"),
+            rarity: row.get("rarity"),
+            set_abbreviation: row.get("abbreviation"),
+            card_count_official: row.get("card_count_official"),
+            card_count_total: row.get("card_count_total"),
+        })
+        .collect();
+    if let Some(card) = resolve_catalog_match(&raw, &candidates) {
+        return Ok(card);
     }
     Ok(unidentified_card(
         &raw,
         "Não consegui confirmar esta carta no catálogo. Envie uma foto mais nítida da frente.",
     ))
+}
+
+#[derive(Debug, Clone)]
+struct CatalogCard {
+    set_id: String,
+    set_name: String,
+    local_id: Option<String>,
+    number: Option<i32>,
+    name: String,
+    rarity: Option<String>,
+    set_abbreviation: Option<String>,
+    card_count_official: Option<i32>,
+    card_count_total: Option<i32>,
+}
+
+#[derive(Debug)]
+struct CatalogQuery {
+    name: String,
+    set_name: String,
+    set_code: String,
+    number: String,
+    printed_total: Option<i32>,
+    rarity: String,
+    rarity_raw: String,
+    language: String,
+    confidence: String,
+}
+
+impl CatalogQuery {
+    fn from_identification(raw: &CardIdentification) -> Self {
+        Self {
+            name: normalize_match(&raw.name),
+            set_name: normalize_match(&raw.set_name),
+            set_code: normalize_match_code(&raw.set_code),
+            number: normalize_card_number(&raw.number),
+            printed_total: printed_card_total(&raw.number),
+            rarity: normalize_match(&raw.rarity),
+            rarity_raw: raw.rarity.clone(),
+            language: raw.language.clone(),
+            confidence: raw.confidence.clone(),
+        }
+    }
+}
+
+fn resolve_catalog_match(raw: &CardIdentification, candidates: &[CatalogCard]) -> Option<CardIdentification> {
+    let query = CatalogQuery::from_identification(raw);
+    let mut scored: Vec<(i32, CardIdentification)> = candidates
+        .iter()
+        .filter_map(|card| score_catalog_card(&query, card))
+        .collect();
+    scored.sort_by_key(|left| std::cmp::Reverse(left.0));
+    let (best_score, best) = scored.first()?;
+    let gap = scored.get(1).map(|(score, _)| *best_score - *score).unwrap_or(i32::MAX);
+    (gap >= 10).then(|| best.clone())
+}
+
+fn score_catalog_card(query: &CatalogQuery, card: &CatalogCard) -> Option<(i32, CardIdentification)> {
+    let card_name_norm = normalize_match(&card.name);
+    let name_score = if card_name_norm == query.name {
+        50
+    } else if card_name_norm.contains(&query.name) || query.name.contains(&card_name_norm) {
+        32
+    } else {
+        20
+    };
+    let set_name_norm = normalize_match(&card.set_name);
+    let set_id_norm = normalize_match_code(&card.set_id);
+    let abbreviation_norm = card
+        .set_abbreviation
+        .as_deref()
+        .map(normalize_match_code)
+        .filter(|value| !value.is_empty());
+    let has_set_hint = !query.set_name.is_empty() || !query.set_code.is_empty();
+    let set_match = (!query.set_name.is_empty()
+        && (set_name_norm == query.set_name
+            || set_id_norm == query.set_name
+            || abbreviation_norm.as_deref() == Some(query.set_name.as_str())))
+        || (!query.set_code.is_empty()
+            && (set_id_norm == query.set_code || abbreviation_norm.as_deref() == Some(query.set_code.as_str())));
+    let local_norm = card.local_id.as_deref().map(normalize_card_number).unwrap_or_default();
+    let number_norm = card.number.map(|value| value.to_string()).unwrap_or_default();
+    let number_match = !query.number.is_empty() && (local_norm == query.number || number_norm == query.number);
+    let mut score = name_score;
+    if number_match {
+        score += 25;
+    } else if !query.number.is_empty() {
+        score -= 10;
+    }
+    if set_match {
+        score += 25;
+    } else if has_set_hint {
+        score -= 10;
+    }
+    if let Some(printed_total) = query.printed_total {
+        if card.card_count_official == Some(printed_total) {
+            score += 10;
+        } else if card.card_count_official.is_none() && card.card_count_total == Some(printed_total) {
+            score += 5;
+        }
+    }
+    if !query.rarity.is_empty() && card.rarity.as_deref().map(normalize_match).as_deref() == Some(query.rarity.as_str())
+    {
+        score += 5;
+    }
+    if score < 65 {
+        return None;
+    }
+    let canonical_number = card
+        .local_id
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| card.number.map(|value| value.to_string()))
+        .unwrap_or_default();
+    let identification = CardIdentification {
+        identified: true,
+        name: card.name.clone(),
+        set_name: card.set_name.clone(),
+        set_code: card.set_id.clone(),
+        number: canonical_number,
+        language: query.language.clone(),
+        rarity: card.rarity.clone().unwrap_or_else(|| query.rarity_raw.clone()),
+        confidence: if score >= 90 {
+            "alta".to_string()
+        } else {
+            query.confidence.clone()
+        },
+        notes: "Carta reconhecida no catálogo interno.".to_string(),
+    };
+    Some((score, identification))
+}
+
+fn printed_card_total(value: &str) -> Option<i32> {
+    let (_, total) = value.trim().split_once('/')?;
+    let digits: String = total.chars().filter(|character| character.is_ascii_digit()).collect();
+    if digits.is_empty() || digits.len() != total.chars().filter(|c| !c.is_whitespace()).count() {
+        return None;
+    }
+    digits.parse::<i32>().ok().filter(|value| *value > 0)
 }
 
 fn unidentified_card(raw: &CardIdentification, note: &str) -> CardIdentification {
@@ -378,7 +465,7 @@ Avalie centralização, cantos, bordas e superfície; faça a inspeção de bord
   "limitations": ["ressalvas e o que não pôde ser verificado"]
 }}"#
     );
-    let value = call_vision(&user_prompt, &images).await?;
+    let value = call_vision(&user_prompt, &images, EVALUATION_MAX_TOKENS).await?;
     let parsed = parse_card_evaluation(&value)?;
     let title = if set_name.trim().is_empty() {
         name.clone()
@@ -460,7 +547,7 @@ Quando houver, use booleano true/false em "shiny" (true só se a condição shin
   "limitations": ["o que é não confirmado ou depende de verificação"]
 }}"#
     );
-    let value = call_vision(&user_prompt, &images).await?;
+    let value = call_vision(&user_prompt, &images, EVALUATION_MAX_TOKENS).await?;
     let parsed = parse_game_evaluation(&value)?;
     let title = format!("{} · {}", parsed.pokemon, parsed.game);
     let data = GameGradingData {
@@ -879,7 +966,7 @@ fn generate_certificate_code() -> String {
     )
 }
 
-async fn call_vision(user_prompt: &str, images: &[String]) -> AppResult<Value> {
+async fn call_vision(user_prompt: &str, images: &[String], max_tokens: u32) -> AppResult<Value> {
     let config = AiConfig::from_env();
     let account = config.account();
     let url = format!(
@@ -899,7 +986,7 @@ async fn call_vision(user_prompt: &str, images: &[String]) -> AppResult<Value> {
             { "role": "system", "content": VISION_SYSTEM },
             { "role": "user", "content": parts }
         ],
-        "max_tokens": 1800,
+        "max_tokens": max_tokens,
         "temperature": 0.1
     });
     let client = crate::config::http_client(config.timeout);
@@ -1080,6 +1167,16 @@ fn value_as_bool(value: Option<&Value>) -> bool {
 }
 
 fn normalize_data_url(value: &str, field: &str, budget: &mut ImageBudget) -> AppResult<String> {
+    normalize_data_url_with(value, field, budget, EVALUATION_IMAGE_SIDE, EVALUATION_JPEG_QUALITY)
+}
+
+fn normalize_data_url_with(
+    value: &str,
+    field: &str,
+    budget: &mut ImageBudget,
+    max_side: u32,
+    jpeg_quality: u8,
+) -> AppResult<String> {
     let value = value.trim();
     let Some(rest) = value.strip_prefix("data:") else {
         return Err(AppError::field(field, "Formato de imagem inválido."));
@@ -1133,8 +1230,8 @@ fn normalize_data_url(value: &str, field: &str, budget: &mut ImageBudget) -> App
     }
     let decoded = image::load_from_memory_with_format(&bytes, format)
         .map_err(|_| AppError::field(field, "Não foi possível abrir a imagem."))?;
-    let resized = if decoded.width() > MAX_IMAGE_SIDE || decoded.height() > MAX_IMAGE_SIDE {
-        let scale = MAX_IMAGE_SIDE as f64 / decoded.width().max(decoded.height()) as f64;
+    let resized = if decoded.width() > max_side || decoded.height() > max_side {
+        let scale = max_side as f64 / decoded.width().max(decoded.height()) as f64;
         let new_width = (decoded.width() as f64 * scale).round().max(1.0) as u32;
         let new_height = (decoded.height() as f64 * scale).round().max(1.0) as u32;
         decoded.resize_exact(new_width, new_height, image::imageops::FilterType::Triangle)
@@ -1155,7 +1252,7 @@ fn normalize_data_url(value: &str, field: &str, budget: &mut ImageBudget) -> App
         resized.to_rgb8()
     };
     let mut output = Vec::new();
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut output, 82);
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut output, jpeg_quality);
     encoder
         .encode_image(&image::DynamicImage::ImageRgb8(rgb))
         .map_err(|_| AppError::field(field, "Não foi possível preparar a imagem."))?;
@@ -1206,6 +1303,24 @@ mod tests {
     }
 
     #[test]
+    fn scan_image_is_downscaled_for_vision_cost() {
+        let source = image::RgbImage::from_pixel(1000, 600, image::Rgb([100, 120, 180]));
+        let mut encoded = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, 90)
+            .encode_image(&image::DynamicImage::ImageRgb8(source))
+            .expect("encode source");
+        let data_url = format!("data:image/jpeg;base64,{}", BASE64.encode(&encoded));
+        let mut budget = ImageBudget::new();
+        let normalized = normalize_data_url_with(&data_url, "image", &mut budget, SCAN_IMAGE_SIDE, SCAN_JPEG_QUALITY)
+            .expect("scan image");
+        let bytes = BASE64
+            .decode(normalized.trim_start_matches("data:image/jpeg;base64,"))
+            .expect("decode normalized");
+        let decoded = image::load_from_memory(&bytes).expect("decode image");
+        assert_eq!((decoded.width(), decoded.height()), (896, 538));
+    }
+
+    #[test]
     fn optional_ai_numbers_accept_strings_and_ignore_out_of_range() {
         assert_eq!(optional_ai_u16(Some(&json!("2004")), 1996, 2100), Some(2004));
         assert_eq!(optional_ai_u16(Some(&json!(50)), 1, 100), Some(50));
@@ -1243,6 +1358,80 @@ mod tests {
         assert_eq!(normalize_card_number("TG01/TG30"), "tg01");
         assert_eq!(normalize_match("Pokémon Básico"), "pokemon basico");
         assert_eq!(normalize_match_code("Base-Set 1"), "baseset1");
+        assert_eq!(printed_card_total("001/103"), Some(103));
+        assert_eq!(printed_card_total("TG01/TG30"), None);
+    }
+
+    fn catalog_card(
+        set_id: &str,
+        set_name: &str,
+        abbreviation: Option<&str>,
+        local_id: &str,
+        name: &str,
+        official: i32,
+    ) -> CatalogCard {
+        CatalogCard {
+            set_id: set_id.to_string(),
+            set_name: set_name.to_string(),
+            local_id: Some(local_id.to_string()),
+            number: local_id.parse::<i32>().ok(),
+            name: name.to_string(),
+            rarity: None,
+            set_abbreviation: abbreviation.map(str::to_string),
+            card_count_official: Some(official),
+            card_count_total: Some(official),
+        }
+    }
+
+    fn raw_card(name: &str, set_name: &str, set_code: &str, number: &str) -> CardIdentification {
+        CardIdentification {
+            identified: true,
+            name: name.to_string(),
+            set_name: set_name.to_string(),
+            set_code: set_code.to_string(),
+            number: number.to_string(),
+            language: "en".to_string(),
+            rarity: String::new(),
+            confidence: "media".to_string(),
+            notes: String::new(),
+        }
+    }
+
+    #[test]
+    fn catalog_match_uses_synced_abbreviation_over_pocket_duplicate() {
+        let raw = raw_card("Heracross", "DLR", "", "001/103");
+        let candidates = vec![
+            catalog_card("me06", "Delta Reign", Some("DLR"), "001", "Heracross", 103),
+            catalog_card("A2a", "Triumphant Light", None, "001", "Heracross", 75),
+        ];
+        let matched = resolve_catalog_match(&raw, &candidates).expect("matched");
+        assert_eq!(matched.set_code, "me06");
+        assert_eq!(matched.set_name, "Delta Reign");
+        assert_eq!(matched.number, "001");
+        assert_eq!(matched.confidence, "alta");
+    }
+
+    #[test]
+    fn catalog_match_uses_exact_set_name_instead_of_prefix() {
+        let raw = raw_card("Charizard", "Base Set", "", "4/102");
+        let candidates = vec![
+            catalog_card("base1", "Base Set", Some("BS"), "4", "Charizard", 102),
+            catalog_card("base4", "Base Set 2", Some("B2"), "4", "Charizard", 130),
+        ];
+        let matched = resolve_catalog_match(&raw, &candidates).expect("matched");
+        assert_eq!(matched.set_code, "base1");
+        assert_eq!(matched.set_name, "Base Set");
+        assert_eq!(matched.number, "4");
+    }
+
+    #[test]
+    fn catalog_match_keeps_unresolved_ties_unidentified() {
+        let raw = raw_card("Heracross", "", "", "001/103");
+        let candidates = vec![
+            catalog_card("me06", "Delta Reign", Some("DLR"), "001", "Heracross", 103),
+            catalog_card("A2a", "Triumphant Light", None, "001", "Heracross", 103),
+        ];
+        assert!(resolve_catalog_match(&raw, &candidates).is_none());
     }
 
     #[test]

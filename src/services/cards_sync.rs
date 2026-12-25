@@ -160,14 +160,15 @@ async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResul
             }
             crate::sqlx::query(
                 "UPDATE card_sets SET domain = $1, name = $2, series_id = $3, release_date = $4, logo = $5,
-                 card_count_official = $6, card_count_total = $7, source = $8, source_updated_at = $9,
-                 content_hash = $10, updated_at = $9 WHERE id = $11",
+                 abbreviation = $6, card_count_official = $7, card_count_total = $8, source = $9,
+                 source_updated_at = $10, content_hash = $11, updated_at = $10 WHERE id = $12",
             )
             .bind(domain.as_str())
             .bind(&set.name)
             .bind(&set.series_id)
             .bind(&set.release_date)
             .bind(&set.logo)
+            .bind(&set.abbreviation)
             .bind(set.card_count_official.map(|value| value as i32))
             .bind(set.card_count_total.map(|value| value as i32))
             .bind(SOURCE)
@@ -180,9 +181,9 @@ async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResul
         }
         None => {
             crate::sqlx::query(
-                "INSERT INTO card_sets (id, domain, name, series_id, release_date, logo, card_count_official,
-                 card_count_total, source, source_updated_at, content_hash, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $10, $10)",
+                "INSERT INTO card_sets (id, domain, name, series_id, release_date, logo, abbreviation,
+                 card_count_official, card_count_total, source, source_updated_at, content_hash, created_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11, $11)",
             )
             .bind(&set.id)
             .bind(domain.as_str())
@@ -190,6 +191,7 @@ async fn persist_set(pool: &PgPool, domain: Domain, set: &SetDetail) -> AppResul
             .bind(&set.series_id)
             .bind(&set.release_date)
             .bind(&set.logo)
+            .bind(&set.abbreviation)
             .bind(set.card_count_official.map(|value| value as i32))
             .bind(set.card_count_total.map(|value| value as i32))
             .bind(SOURCE)
@@ -392,6 +394,7 @@ fn set_hash(domain: Domain, set: &SetDetail) -> String {
     set.series_id.hash(&mut hasher);
     set.release_date.hash(&mut hasher);
     set.logo.hash(&mut hasher);
+    set.abbreviation.hash(&mut hasher);
     set.card_count_official.hash(&mut hasher);
     set.card_count_total.hash(&mut hasher);
     format!("{:016x}", hasher.finish())

@@ -57,7 +57,8 @@ em uma futura camada de egress.
 
 - PostgreSQL é a única fonte de verdade; o schema em `database/schema.sql` é
   aplicado quando o banco está vazio. Em banco existente nunca há migrations
-  destrutivas: só a criação aditiva `IF NOT EXISTS` de `grading_reports`.
+  destrutivas: só adições idempotentes (`grading_reports` e
+  `card_sets.abbreviation`).
 - Exportação (`/api/account/export`) e exclusão exigem autenticação; exclusão
   pede senha atual e `EXCLUIR`, removendo conta, sessões, times, chat e revisões
   associadas via FK/cascade.

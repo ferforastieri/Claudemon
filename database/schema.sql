@@ -104,6 +104,7 @@ CREATE TABLE public.card_sets (
     series_id character varying(255),
     release_date character varying(10),
     logo character varying(255),
+    abbreviation character varying(32),
     card_count_official integer,
     card_count_total integer,
     source character varying(32) NOT NULL,
