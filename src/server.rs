@@ -2343,8 +2343,8 @@ mod tests {
                                 0 => json!({
                                     "kind": "card",
                                     "name": "Ziken Test Card",
-                                    "setName": "Ziken Test Set",
-                                    "setCode": "zktest",
+                                    "setName": "ZKT",
+                                    "setCode": "ZKT",
                                     "number": "123/999",
                                     "language": "en",
                                     "rarity": "Rare Holo",
@@ -2494,14 +2494,19 @@ mod tests {
         let seed = crate::db::random_token();
         let catalog_set_id = format!("zktest-{seed}");
         let catalog_card_id = format!("{catalog_set_id}-123");
+        let pocket_set_id = format!("zkpocket-{seed}");
+        let pocket_card_id = format!("{pocket_set_id}-123");
         let now = crate::db::now_db();
-        crate::sqlx::query("DELETE FROM card_sets WHERE name = 'Ziken Test Set' AND source = 'test'")
-            .execute(&pool)
-            .await
-            .expect("cleanup stale catalog");
         crate::sqlx::query(
-            "INSERT INTO card_sets (id, domain, name, source, source_updated_at, content_hash, created_at, updated_at)
-             VALUES ($1, 'tcg', 'Ziken Test Set', 'test', $2, 'test-hash', $2, $2)",
+            "DELETE FROM card_sets WHERE name IN ('Ziken Test Set', 'Ziken Pocket Set') AND source = 'test'",
+        )
+        .execute(&pool)
+        .await
+        .expect("cleanup stale catalog");
+        crate::sqlx::query(
+            "INSERT INTO card_sets (id, domain, name, abbreviation, card_count_official, card_count_total,
+                                    source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, 'tcg', 'Ziken Test Set', 'ZKT', 999, 1000, 'test', $2, 'test-hash', $2, $2)",
         )
         .bind(&catalog_set_id)
         .bind(now)
@@ -2520,6 +2525,28 @@ mod tests {
         .execute(&pool)
         .await
         .expect("insert catalog card");
+        crate::sqlx::query(
+            "INSERT INTO card_sets (id, domain, name, card_count_official, card_count_total,
+                                    source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, 'pocket', 'Ziken Pocket Set', 500, 600, 'test', $2, 'test-hash', $2, $2)",
+        )
+        .bind(&pocket_set_id)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .expect("insert decoy pocket set");
+        crate::sqlx::query(
+            "INSERT INTO cards (id, set_id, set_name, domain, local_id, number, name, image, rarity, category, hp, types,
+                                source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, $2, 'Ziken Pocket Set', 'pocket', '123', 123, 'Ziken Test Card', NULL, 'Common', NULL, NULL,
+                     '[]'::jsonb, 'test', $3, 'test-hash', $3, $3)",
+        )
+        .bind(&pocket_card_id)
+        .bind(&pocket_set_id)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .expect("insert decoy pocket card");
 
         let email = format!("grading-test-{}@example.com", crate::db::random_token());
         let registered = test_dispatch(
@@ -2754,8 +2781,9 @@ mod tests {
             .execute(&pool)
             .await
             .expect("cleanup user");
-        crate::sqlx::query("DELETE FROM card_sets WHERE id = $1")
+        crate::sqlx::query("DELETE FROM card_sets WHERE id = $1 OR id = $2")
             .bind(&catalog_set_id)
+            .bind(&pocket_set_id)
             .execute(&pool)
             .await
             .expect("cleanup catalog");

@@ -40,7 +40,7 @@ Tauri ou WebView.
 | `src/format.rs` | Formatação de datas, preços, tipos e rótulos |
 | `src/pages/` | Páginas por domínio |
 | `src/components/` | Layout, chat, ícones, sprites, tiles e primitivos |
-| `database/schema.sql` | Schema PostgreSQL exato (37 tabelas originais + `grading_reports` aditiva, extensões, índices e constraints) |
+| `database/schema.sql` | Schema PostgreSQL (37 tabelas originais + `grading_reports` e `card_sets.abbreviation` aditivas, extensões, índices e constraints) |
 | `assets/` | CSS e marca, empacotados via `asset!` e `dx` |
 | `android/MainActivity.kt` | Subclasse de `android.app.NativeActivity` e ponte JNI do seletor de imagens |
 | `Dioxus.toml` / `build.rs` | Configuração Dioxus e injeção de `CLAUDEMON_API_URL` |
@@ -54,11 +54,13 @@ Tauri ou WebView.
   `news_*`, `competitive_*`, `teams`, `team_pokemon`, `team_format_bans`,
   `chat_conversations`, `chat_messages`, `documents`, `document_chunks`,
   `migrations` e sequências/índices/constraints.
-- Em um banco existente (com `public.users`), o app **não** altera nem remove
-  as 37 tabelas originais; a única DDL automática é a criação aditiva e
-  idempotente (`IF NOT EXISTS`) de `grading_reports`, com sequência, índices e
-  constraints próprios, para salvar laudos e certificados do Ziken Grade. Em
-  banco vazio, `migrate`/primeira inicialização aplica o schema completo.
+- Em um banco existente (com `public.users`), o app **não** remove nem
+  reescreve as 37 tabelas originais; a única DDL automática é aditiva e
+  idempotente: `CREATE TABLE IF NOT EXISTS public.grading_reports` (com
+  sequência, índices e constraints próprios) e
+  `ALTER TABLE public.card_sets ADD COLUMN IF NOT EXISTS abbreviation`
+  (sigla oficial da coleção sincronizada do TCGdex). Em banco vazio,
+  `migrate`/primeira inicialização aplica o schema completo.
 - `document_chunks.embedding` é `vector(768)` com índice HNSW
   (`vector_cosine_ops`); índices `pg_trgm` aceleram as buscas de Pokémon,
   cartas, notícias e competitivo.
@@ -103,11 +105,13 @@ Tauri ou WebView.
   O Ziken Grade não é ferramenta do chat: toda avaliação acontece no envio único
   de imagens em `/avaliacao`.
 - `src/services/grading.rs` valida e normaliza fotos (JPEG/PNG/WebP até 6 MB
-  cada, total 36 MB, redimensionadas para até 1280 px). `identify_image`
-  classifica a primeira imagem (carta, print de summary ou desconhecida) e, para
-  cartas, casa nome/coleção/número com o catálogo interno `cards`/`card_sets`
-  sem chamar catálogo público. A avaliação de carta exige frente, verso e 4
-  lados (6 imagens); a de videogame aceita 1 a 4 prints de summary e não aceita
+  cada, total 36 MB): o scan inicial usa até 896 px e no máximo 400 tokens para
+  reduzir custo e latência; as avaliações usam até 1280 px e 1600 tokens.
+  `identify_image` classifica a primeira imagem (carta, print de summary ou
+  desconhecida) e, para cartas, casa nome, número, total impresso e coleção
+  (nome exato ou sigla oficial) com o catálogo interno `cards`/`card_sets`, sem
+  chamar catálogo público. A avaliação de carta exige frente, verso e 4 lados
+  (6 imagens); a de videogame aceita 1 a 4 prints de summary e não aceita
   campos de texto. Chama o modelo de visão configurável do Workers AI, aplica a
   escala ZKN 0 a 10, salva o laudo em `grading_reports` com hash de integridade
   e emite certificado público não listado em `/certificado/:code` (sem fotos nem

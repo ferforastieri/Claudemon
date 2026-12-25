@@ -47,13 +47,16 @@ testes de integração usam `DATABASE_URL`; o schema é criado por
 ## Ziken Grade
 
 - `cargo test --features server` cobre parsers/validação da escala ZKN 0 a 10,
-  normalização de número/nome e o fluxo completo de integração com um provedor
-  de IA falso: scan de carta (casando no catálogo interno `cards`/`card_sets`),
-  scan de print de summary, scan de imagem desconhecida, 6 fotos obrigatórias de
-  carta (frente, verso e 4 lados), avaliação de videogame só por prints (sem
-  aceitar campos de texto), histórico privado, certificado público sem login,
-  autorização e imagem inválida. O teste confirma também que
-  `evaluate_game_rarity` não existe mais nas ferramentas do chat.
+  normalização de número/nome, casamento por sigla sincronizada da coleção
+  contra duplicata do Pocket, nome exato de coleção (Base Set × Base Set 2),
+  total impresso e empate ainda não resolvido, além do fluxo completo de
+  integração com um provedor de IA falso: scan de carta (casando no catálogo
+  interno `cards`/`card_sets`), scan de print de summary, scan de imagem
+  desconhecida, 6 fotos obrigatórias de carta (frente, verso e 4 lados),
+  avaliação de videogame só por prints (sem aceitar campos de texto), histórico
+  privado, certificado público sem login, autorização e imagem inválida. O
+  teste confirma também que `evaluate_game_rarity` não existe mais nas
+  ferramentas do chat.
 - O teste usa `CLAUDEMON_AI_API_BASE` apontando para um servidor HTTP local
   efêmero; nenhuma chamada real ao Workers AI é feita na suíte.
 

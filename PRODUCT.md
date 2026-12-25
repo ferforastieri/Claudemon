@@ -25,7 +25,7 @@ Consultas rápidas durante uma partida ou negociação, comparação de preços 
 ## Capabilities and Constraints
 
 - Stack: Dioxus 0.8 (alpha) fullstack em uma única crate Rust — backend Axum/server functions, web em WebAssembly e Android nativo com `dioxus/native` (Blitz/Vello/WGPU/Winit), sem Laravel, SQLite, WebView, Tauri ou React/Inertia.
-- PostgreSQL com pgvector: as 37 tabelas originais preservadas (mesmas colunas/índices), `document_chunks.embedding vector(768)`, busca híbrida vetorial/textual e a tabela aditiva `grading_reports` para laudos e certificados do Ziken Grade.
+- PostgreSQL com pgvector: as 37 tabelas originais preservadas (com a coluna aditiva `card_sets.abbreviation` para a sigla oficial das coleções), `document_chunks.embedding vector(768)`, busca híbrida vetorial/textual e a tabela aditiva `grading_reports` para laudos e certificados do Ziken Grade.
 - IA com Cloudflare Workers AI/AI Gateway: chat com ferramentas tipadas, RAG sobre notícias publicadas, Pokédex, cartas e competitivo, embeddings de 768 dimensões e citações.
 - Dados públicos de PokéAPI, TCGdex e Smogon sincronizados por comandos CLI; mídia/sprites remotos e marca local em `assets/brand/`.
 - Chat autenticado com limite por conta e histórico; visitante vê o campo, mas é convidado a entrar.

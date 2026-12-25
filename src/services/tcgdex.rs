@@ -47,6 +47,7 @@ pub struct SetDetail {
     pub series_id: Option<String>,
     pub release_date: Option<String>,
     pub logo: Option<String>,
+    pub abbreviation: Option<String>,
     pub card_count_official: Option<u32>,
     pub card_count_total: Option<u32>,
     pub cards: Vec<CardStub>,
@@ -123,6 +124,7 @@ pub async fn set_detail(id: &str) -> AppResult<SetDetail> {
         series_id: raw.serie.map(|series| series.id),
         release_date: raw.release_date,
         logo: raw.logo,
+        abbreviation: set_abbreviation(raw.abbreviation),
         card_count_official: counts.official,
         card_count_total: counts.total,
         cards: raw
@@ -372,9 +374,22 @@ struct RawSet {
     release_date: Option<String>,
     logo: Option<String>,
     serie: Option<RawSeriesRef>,
+    abbreviation: Option<RawSetAbbreviation>,
     #[serde(rename = "cardCount")]
     card_count: Option<RawCardCount>,
     cards: Vec<RawCardStub>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSetAbbreviation {
+    official: Option<String>,
+}
+
+fn set_abbreviation(abbreviation: Option<RawSetAbbreviation>) -> Option<String> {
+    abbreviation
+        .and_then(|value| value.official)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 #[derive(Debug, Deserialize)]
@@ -440,4 +455,29 @@ struct RawVariantDetail {
     #[serde(rename = "variantId")]
     variant_id: Option<String>,
     pricing: Option<Value>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_set_reads_official_abbreviation() {
+        let raw: RawSet = serde_json::from_value(serde_json::json!({
+            "id": "me06",
+            "name": "Delta Reign",
+            "abbreviation": { "official": " DLR " },
+            "cards": []
+        }))
+        .expect("raw set");
+        assert_eq!(set_abbreviation(raw.abbreviation).as_deref(), Some("DLR"));
+
+        let pocket: RawSet = serde_json::from_value(serde_json::json!({
+            "id": "A2a",
+            "name": "Triumphant Light",
+            "cards": []
+        }))
+        .expect("pocket set");
+        assert_eq!(set_abbreviation(pocket.abbreviation), None);
+    }
 }
