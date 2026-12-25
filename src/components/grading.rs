@@ -157,7 +157,7 @@ pub fn GradingSlab(
                             } else {
                                 div { class: "grading-slab-emblem",
                                     span { class: "grading-slab-emblem-mark", "Z" }
-                                    span { class: "grading-slab-emblem-sub", if is_card { "CARTA" } else { "POKÉMON DE JOGO" } }
+                                    span { class: "grading-slab-emblem-sub", if is_card { "CARTA" } else { "POKÉMON DE VIDEOGAME" } }
                                 }
                             }
                         }
@@ -326,7 +326,7 @@ fn CardReportDetails(data: CardGradingData) -> Element {
                 if !identification.rarity.is_empty() {
                     div { dt { "Raridade" } dd { {identification.rarity.clone()} } }
                 }
-                div { dt { "Fotos extras" } dd { {format!("{} de 4", data.extra_count)} } }
+                div { dt { "Lados avaliados" } dd { {format!("{} de 4", data.extra_count)} } }
             }
             if !identification.notes.is_empty() {
                 p { class: "grading-muted", {identification.notes.clone()} }
@@ -356,7 +356,7 @@ fn CardReportDetails(data: CardGradingData) -> Element {
 fn GameReportDetails(data: GameGradingData) -> Element {
     rsx! {
         section { class: "grading-subsection",
-            h3 { "Dados informados" }
+            h3 { "Dados reconhecidos no print" }
             dl { class: "grading-facts",
                 div { dt { "Pokémon" } dd { {data.pokemon.clone()} } }
                 div { dt { "Jogo / origem" } dd { {data.game.clone()} } }
@@ -379,7 +379,7 @@ fn GameReportDetails(data: GameGradingData) -> Element {
                 if let Some(level) = data.level {
                     div { dt { "Nível" } dd { "{level}" } }
                 }
-                div { dt { "Foto" } dd { if data.has_photo { "Anexada" } else { "Não enviada" } } }
+                div { dt { "Prints da tela de summary" } dd { if data.has_photo { "Enviados" } else { "Não enviados" } } }
             }
             if !data.notes.is_empty() {
                 p { class: "grading-muted", {data.notes.clone()} }
@@ -432,7 +432,7 @@ pub fn GradingPhotoGrid(photos: Vec<(String, String)>) -> Element {
     }
     rsx! {
         section { class: "grading-subsection grading-photos",
-            h3 { "Fotos avaliadas" }
+            h3 { "Imagens avaliadas" }
             div { class: "grading-photo-grid",
                 for (index, (slot, image)) in photos.iter().enumerate() {
                     figure { key: "{index}", class: "grading-photo",
@@ -497,7 +497,7 @@ pub fn CertificatePanel(report: GradingReportView) -> Element {
     let kind_label = if report.kind == "card" {
         "Carta Pokémon TCG"
     } else {
-        "Pokémon de jogo"
+        "Pokémon de videogame"
     };
     rsx! {
         div { class: "grading-certificate",

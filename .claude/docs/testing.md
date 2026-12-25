@@ -46,14 +46,18 @@ testes de integração usam `DATABASE_URL`; o schema é criado por
 
 ## Ziken Grade
 
-- `cargo test --features server` cobre parsers/validação da escala ZKN 0 a 10 e
-  o fluxo completo de integração com um provedor de IA falso: identificar carta,
-  laudo de carta, laudo de jogo, histórico privado, certificado público sem login,
-  autorização, imagem inválida e ferramenta `evaluate_game_rarity` no chat.
+- `cargo test --features server` cobre parsers/validação da escala ZKN 0 a 10,
+  normalização de número/nome e o fluxo completo de integração com um provedor
+  de IA falso: scan de carta (casando no catálogo interno `cards`/`card_sets`),
+  scan de print de summary, scan de imagem desconhecida, 6 fotos obrigatórias de
+  carta (frente, verso e 4 lados), avaliação de videogame só por prints (sem
+  aceitar campos de texto), histórico privado, certificado público sem login,
+  autorização e imagem inválida. O teste confirma também que
+  `evaluate_game_rarity` não existe mais nas ferramentas do chat.
 - O teste usa `CLAUDEMON_AI_API_BASE` apontando para um servidor HTTP local
   efêmero; nenhuma chamada real ao Workers AI é feita na suíte.
 
 ## Teclado mobile
 
-- No fluxo E2E mobile (390 px), focar campos de cadastro, chat e Ziken Grade e reduzir a altura do viewport para simular o teclado deve manter o campo focado dentro da área visível, com `interactive-widget=resizes-content` no meta viewport e `font-size: 16px` nos campos.
+- No fluxo E2E mobile (390 px), focar campos de cadastro, chat e times/busca e reduzir a altura do viewport para simular o teclado deve manter o campo focado dentro da área visível, com `interactive-widget=resizes-content` no meta viewport e `font-size: 16px` nos campos. A tela `/avaliacao` não tem campos de texto: o teste confere que o envio único não contém inputs digitáveis.
 - No Android nativo, validar no aparelho que o campo focado sobe acima do teclado ao abrir o IME; `MainActivity` usa `SOFT_INPUT_ADJUST_RESIZE` e `src/keyboard.rs` re-centraliza o campo ativo em `SurfaceResized`.

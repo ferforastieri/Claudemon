@@ -321,6 +321,13 @@ h1,.dex-title-plaque,.dex-auth-title {font-size:clamp(38px,4vw,60px)}
 .grading-photo-slot {display:grid;gap:10px;align-content:start;background:#1b191b;border:1px solid var(--line);border-radius:12px;padding:14px}
 .grading-slot-label {font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:650}
 .grading-slot-img {width:100%;max-width:210px;max-height:290px;object-fit:contain;border-radius:9px;border:1px solid var(--line);background:#121113;padding:5px}
+.grading-recognized {display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);gap:20px;align-items:start;background:#1b191b;border:1px solid var(--line);border-radius:14px;padding:16px}
+.grading-recognized-img {width:100%;max-height:300px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#121113;padding:6px}
+.grading-recognized-copy {display:grid;gap:10px;align-content:start}
+.grading-subtitle {margin:4px 0 0;font-size:18px}
+.grading-add-shot {display:grid;justify-items:start;margin-top:4px}
+.grading-photo figcaption {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.os-root .grading-photo figcaption .grading-slot-remove {min-height:30px;padding:4px 9px;font-size:12px}
 .os-root .grading-slot-remove {min-height:36px;height:auto;padding:7px 12px;font-size:13px;align-self:start;justify-self:start}
 .grading-extras {display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}
 .grading-extras-head h3 {margin:0;font-size:17px}
@@ -444,7 +451,9 @@ h1,.dex-title-plaque,.dex-auth-title {font-size:clamp(38px,4vw,60px)}
     .grading-slab-scene {width:200px;height:286px}
 }
 @media (max-width:760px) {
-    .grading-form-grid,.grading-photo-form-grid,.grading-facts,.grading-bw-grid {grid-template-columns:1fr}
+    .grading-form-grid,.grading-photo-form-grid,.grading-facts,.grading-bw-grid,.grading-recognized {grid-template-columns:1fr}
+    .grading-recognized {padding:12px;gap:14px}
+    .grading-recognized-img {max-height:240px}
     .grading-result-hero {padding:16px}
     .grading-panel {padding:14px}
     .grading-extra-add {grid-template-columns:1fr}

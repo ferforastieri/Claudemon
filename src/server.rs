@@ -672,10 +672,12 @@ fn grading_ai_error(error: AppError) -> AppError {
     error
 }
 
-async fn handle_grading_identify(request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
+async fn handle_grading_identify(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
     rate_guard(&format!("grading:{}", user.id), 6, 60)?;
-    let identification = grading::identify_card(&request.body).await.map_err(grading_ai_error)?;
-    Ok(ok(json_body(GradingIdentifyResponse { identification })))
+    let scan = grading::identify_image(pool, &request.body)
+        .await
+        .map_err(grading_ai_error)?;
+    Ok(ok(json_body(GradingIdentifyResponse { scan })))
 }
 
 async fn handle_grading_card_evaluate(pool: &PgPool, request: &RpcRequest, user: AccountRow) -> AppResult<RpcResponse> {
@@ -1604,9 +1606,9 @@ async fn dispatch_inner(pool: &PgPool, request: RpcRequest, client_key: &str) ->
             handle_chat_post(pool, &request, user).await
         }
         ("POST", "/api/chat/guest") => handle_chat_guest(pool, &request, client_key).await,
-        ("POST", "/api/grading/card/identify") => {
+        ("POST", "/api/grading/identify") => {
             let user = require_user(pool, &request).await?;
-            handle_grading_identify(&request, user).await
+            handle_grading_identify(pool, &request, user).await
         }
         ("POST", "/api/grading/card/evaluate") => {
             let user = require_user(pool, &request).await?;
@@ -2258,6 +2260,8 @@ mod tests {
     }
 
     const TINY_PNG_DATA_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const GAME_PNG_DATA_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQKj8DAAIkAWZr+4aDAAAAAElFTkSuQmCC";
+    const UNKNOWN_PNG_DATA_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQWmUMAAHxAQCMfo9nAAAAAElFTkSuQmCC";
 
     struct FakeAiServer {
         base: String,
@@ -2278,13 +2282,15 @@ mod tests {
         use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind fake AI");
         let addr = listener.local_addr().expect("fake AI addr");
         listener.set_nonblocking(true).expect("nonblocking listener");
         let stop = Arc::new(AtomicBool::new(false));
         let stop_thread = stop.clone();
+        let scan_count = Arc::new(AtomicUsize::new(0));
+        let scan_counter = scan_count.clone();
         let handle = std::thread::spawn(move || {
             while !stop_thread.load(Ordering::SeqCst) {
                 match listener.accept() {
@@ -2329,19 +2335,34 @@ mod tests {
                         let body_bytes = &buffer[header_end..buffer.len().min(header_end + content_length)];
                         let body: Value = serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
                         let request_text = body.to_string();
-                        let response_content = if request_text.contains("ZIKEN_IDENTIFY_CARD") {
-                            json!({
-                                "identified": true,
-                                "name": "Charizard",
-                                "setName": "Base Set",
-                                "setCode": "base1",
-                                "number": "4/102",
-                                "language": "en",
-                                "rarity": "Holo Rare",
-                                "confidence": "alta",
-                                "notes": "Carta de teste"
-                            })
-                            .to_string()
+                        let is_grading = request_text.contains("ZIKEN_SCAN_IMAGE")
+                            || request_text.contains("ZIKEN_EVALUATE_CARD")
+                            || request_text.contains("ZIKEN_EVALUATE_GAME");
+                        let response_content = if request_text.contains("ZIKEN_SCAN_IMAGE") {
+                            match scan_counter.fetch_add(1, Ordering::SeqCst) {
+                                0 => json!({
+                                    "kind": "card",
+                                    "name": "Ziken Test Card",
+                                    "setName": "Ziken Test Set",
+                                    "setCode": "zktest",
+                                    "number": "123/999",
+                                    "language": "en",
+                                    "rarity": "Rare Holo",
+                                    "confidence": "alta",
+                                    "notes": "Leitura de teste."
+                                })
+                                .to_string(),
+                                1 => json!({
+                                    "kind": "game",
+                                    "notes": "Print de tela de summary reconhecido."
+                                })
+                                .to_string(),
+                                _ => json!({
+                                    "kind": "unknown",
+                                    "notes": "Não reconheci esta imagem."
+                                })
+                                .to_string(),
+                            }
                         } else if request_text.contains("ZIKEN_EVALUATE_CARD") {
                             json!({
                                 "grade": 8,
@@ -2360,11 +2381,22 @@ mod tests {
                             .to_string()
                         } else if request_text.contains("ZIKEN_EVALUATE_GAME") {
                             json!({
+                                "recognized": true,
+                                "pokemon": "Mew",
+                                "game": "Pokémon Emerald",
+                                "origin": "Evento",
+                                "year": 2005,
+                                "shiny": true,
+                                "event": "Evento de teste",
+                                "ribbon": "Ribbon clássico",
+                                "ball": "Cherish Ball",
+                                "level": 30,
+                                "notes": "Summary de teste.",
                                 "grade": 9,
                                 "tier": "Muito raro",
                                 "rarityFactors": [
-                                    { "factor": "Shiny de evento", "impact": "aumenta", "explanation": "Evento informado e shiny marcado." },
-                                    { "factor": "Procedência", "impact": "neutro", "explanation": "não confirmado sem verificação no jogo." }
+                                    { "factor": "Shiny de evento", "impact": "aumenta", "explanation": "Evento e shiny visíveis no print." },
+                                    { "factor": "Procedência", "impact": "neutro", "explanation": "não confirmado no print." }
                                 ],
                                 "summary": "Indícios fortes de raridade, com procedência a confirmar.",
                                 "confidence": "media",
@@ -2372,52 +2404,16 @@ mod tests {
                             })
                             .to_string()
                         } else {
-                            let has_tool_result =
-                                body.pointer("/messages")
-                                    .and_then(Value::as_array)
-                                    .is_some_and(|items| {
-                                        items
-                                            .iter()
-                                            .any(|item| item.get("role").and_then(Value::as_str) == Some("tool"))
-                                    });
-                            if has_tool_result {
-                                "O Mew shiny do evento tem raridade alta. Laudo Ziken Grade gerado.".to_string()
-                            } else {
-                                String::new()
-                            }
+                            String::new()
                         };
-                        let response = if request_text.contains("ZIKEN_IDENTIFY_CARD")
-                            || request_text.contains("ZIKEN_EVALUATE_CARD")
-                            || request_text.contains("ZIKEN_EVALUATE_GAME")
-                        {
+                        let response = if is_grading {
                             json!({ "success": true, "result": { "response": response_content } })
-                        } else if response_content.is_empty() {
-                            json!({
-                                "success": true,
-                                "result": {
-                                    "choices": [{
-                                        "message": {
-                                            "role": "assistant",
-                                            "content": "",
-                                            "tool_calls": [{
-                                                "id": "call_grading_1",
-                                                "type": "function",
-                                                "function": {
-                                                    "name": "evaluate_game_rarity",
-                                                    "arguments": "{\"pokemon\":\"Mew\",\"game\":\"Pokémon Emerald\",\"shiny\":true,\"event\":\"Evento de teste\",\"year\":2005}"
-                                                }
-                                            }]
-                                        }
-                                    }],
-                                    "model": "fake-chat"
-                                }
-                            })
                         } else {
                             json!({
                                 "success": true,
                                 "result": {
                                     "choices": [{
-                                        "message": { "role": "assistant", "content": response_content }
+                                        "message": { "role": "assistant", "content": "Resposta de teste." }
                                     }],
                                     "model": "fake-chat"
                                 }
@@ -2476,7 +2472,7 @@ mod tests {
     static AI_ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[tokio::test]
-    async fn postgres_grading_reports_certificates_and_chat_tool_flow() {
+    async fn postgres_grading_scan_catalog_evaluations_and_certificates() {
         let Ok(url) = std::env::var("DATABASE_URL") else {
             return;
         };
@@ -2494,6 +2490,36 @@ mod tests {
             .await
             .expect("connect postgres");
         crate::db::ensure_schema(&pool).await.expect("ensure schema");
+
+        let seed = crate::db::random_token();
+        let catalog_set_id = format!("zktest-{seed}");
+        let catalog_card_id = format!("{catalog_set_id}-123");
+        let now = crate::db::now_db();
+        crate::sqlx::query("DELETE FROM card_sets WHERE name = 'Ziken Test Set' AND source = 'test'")
+            .execute(&pool)
+            .await
+            .expect("cleanup stale catalog");
+        crate::sqlx::query(
+            "INSERT INTO card_sets (id, domain, name, source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, 'tcg', 'Ziken Test Set', 'test', $2, 'test-hash', $2, $2)",
+        )
+        .bind(&catalog_set_id)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .expect("insert catalog set");
+        crate::sqlx::query(
+            "INSERT INTO cards (id, set_id, set_name, domain, local_id, number, name, image, rarity, category, hp, types,
+                                source, source_updated_at, content_hash, created_at, updated_at)
+             VALUES ($1, $2, 'Ziken Test Set', 'tcg', '123', 123, 'Ziken Test Card', NULL, 'Rare Holo', NULL, NULL,
+                     '[]'::jsonb, 'test', $3, 'test-hash', $3, $3)",
+        )
+        .bind(&catalog_card_id)
+        .bind(&catalog_set_id)
+        .bind(now)
+        .execute(&pool)
+        .await
+        .expect("insert catalog card");
 
         let email = format!("grading-test-{}@example.com", crate::db::random_token());
         let registered = test_dispatch(
@@ -2523,21 +2549,54 @@ mod tests {
             &pool,
             rpc_request(
                 "POST",
-                "/api/grading/card/identify",
+                "/api/grading/identify",
                 json!({ "image": TINY_PNG_DATA_URL }),
                 Some(&token),
             ),
         )
         .await
         .expect("identify card");
-        assert_eq!(identified.body["identification"]["name"], json!("Charizard"));
-        assert_eq!(identified.body["identification"]["identified"], json!(true));
+        assert_eq!(identified.body["scan"]["kind"], json!("card"));
+        assert_eq!(identified.body["scan"]["card"]["identified"], json!(true));
+        assert_eq!(identified.body["scan"]["card"]["name"], json!("Ziken Test Card"));
+        assert_eq!(identified.body["scan"]["card"]["setName"], json!("Ziken Test Set"));
+        assert_eq!(identified.body["scan"]["card"]["setCode"], json!(catalog_set_id));
+        assert_eq!(identified.body["scan"]["card"]["number"], json!("123"));
+        assert_eq!(identified.body["scan"]["card"]["rarity"], json!("Rare Holo"));
+        let card_payload = identified.body["scan"]["card"].clone();
+
+        let game_scan = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/identify",
+                json!({ "image": GAME_PNG_DATA_URL }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("identify game summary");
+        assert_eq!(game_scan.body["scan"]["kind"], json!("game"));
+        assert!(game_scan.body["scan"]["card"].is_null());
+
+        let unknown_scan = test_dispatch(
+            &pool,
+            rpc_request(
+                "POST",
+                "/api/grading/identify",
+                json!({ "image": UNKNOWN_PNG_DATA_URL }),
+                Some(&token),
+            ),
+        )
+        .await
+        .expect("identify unknown");
+        assert_eq!(unknown_scan.body["scan"]["kind"], json!("unknown"));
 
         let invalid_image = test_dispatch(
             &pool,
             rpc_request(
                 "POST",
-                "/api/grading/card/identify",
+                "/api/grading/identify",
                 json!({ "image": "data:image/png;base64,AAAA" }),
                 Some(&token),
             ),
@@ -2546,22 +2605,29 @@ mod tests {
         .expect_err("invalid image");
         assert_eq!(invalid_image.status, 422);
 
-        let missing_back = test_dispatch(
+        let missing_sides = crate::services::grading::evaluate_card(
             &pool,
-            rpc_request(
-                "POST",
-                "/api/grading/card/evaluate",
-                json!({
-                    "card": { "name": "Charizard", "setName": "Base Set", "confidence": "alta" },
-                    "front": TINY_PNG_DATA_URL
-                }),
-                Some(&token),
-            ),
+            0,
+            &json!({
+                "card": card_payload,
+                "front": TINY_PNG_DATA_URL,
+                "back": TINY_PNG_DATA_URL
+            }),
         )
         .await
-        .expect_err("missing back");
-        assert_eq!(missing_back.status, 422);
-        assert!(missing_back.errors.contains_key("back"));
+        .expect_err("missing sides");
+        assert_eq!(missing_sides.status, 422);
+        assert!(missing_sides.errors.contains_key("sides"));
+
+        let text_game = crate::services::grading::evaluate_game(
+            &pool,
+            0,
+            &json!({ "pokemon": "Mew", "game": "Pokémon Emerald", "shiny": true }),
+        )
+        .await
+        .expect_err("game text fields are not accepted");
+        assert_eq!(text_game.status, 422);
+        assert!(text_game.errors.contains_key("images"));
 
         let card = test_dispatch(
             &pool,
@@ -2569,19 +2635,10 @@ mod tests {
                 "POST",
                 "/api/grading/card/evaluate",
                 json!({
-                    "card": {
-                        "name": "Charizard",
-                        "setName": "Base Set",
-                        "setCode": "base1",
-                        "number": "4/102",
-                        "language": "en",
-                        "rarity": "Holo Rare",
-                        "confidence": "alta",
-                        "notes": "Carta de teste"
-                    },
+                    "card": card_payload,
                     "front": TINY_PNG_DATA_URL,
                     "back": TINY_PNG_DATA_URL,
-                    "extras": []
+                    "sides": [TINY_PNG_DATA_URL, TINY_PNG_DATA_URL, TINY_PNG_DATA_URL, TINY_PNG_DATA_URL]
                 }),
                 Some(&token),
             ),
@@ -2592,6 +2649,7 @@ mod tests {
         assert_eq!(card_report["grade"], json!(8));
         assert_eq!(card_report["gradeLabel"], json!("ZKN 8"));
         assert_eq!(card_report["kind"], json!("card"));
+        assert_eq!(card_report["title"], json!("Ziken Test Card · Ziken Test Set"));
         assert_eq!(
             card_report["certificateUrl"],
             json!(format!(
@@ -2599,11 +2657,12 @@ mod tests {
                 card_report["certificateCode"].as_str().expect("code")
             ))
         );
-        assert_eq!(card_report["card"]["confidence"], json!("media"));
+        assert_eq!(card_report["card"]["confidence"], json!("alta"));
+        assert_eq!(card_report["card"]["extraCount"], json!(4));
         assert!(card_report["card"]["limitations"].as_array().is_some_and(|items| {
             items
                 .iter()
-                .any(|item| item.as_str().unwrap_or("").contains("Sem fotos extras"))
+                .all(|item| !item.as_str().unwrap_or("").contains("Sem fotos extras"))
         }));
         assert_eq!(card_report["integrityHash"].as_str().map(str::len), Some(64));
 
@@ -2612,19 +2671,7 @@ mod tests {
             rpc_request(
                 "POST",
                 "/api/grading/game/evaluate",
-                json!({
-                    "pokemon": "Mew",
-                    "game": "Pokémon Emerald",
-                    "origin": "Evento",
-                    "year": 2005,
-                    "shiny": true,
-                    "event": "Evento de teste",
-                    "ribbon": "Ribbon clássico",
-                    "ball": "Cherish Ball",
-                    "level": 30,
-                    "notes": "Obtido em evento de teste",
-                    "photo": TINY_PNG_DATA_URL
-                }),
+                json!({ "images": [GAME_PNG_DATA_URL] }),
                 Some(&token),
             ),
         )
@@ -2634,6 +2681,10 @@ mod tests {
         assert_eq!(game_report["grade"], json!(9));
         assert_eq!(game_report["gradeLabel"], json!("ZKN 9"));
         assert_eq!(game_report["kind"], json!("game"));
+        assert_eq!(game_report["game"]["pokemon"], json!("Mew"));
+        assert_eq!(game_report["game"]["game"], json!("Pokémon Emerald"));
+        assert_eq!(game_report["game"]["level"], json!(30));
+        assert_eq!(game_report["game"]["hasPhoto"], json!(true));
         assert!(
             game_report["game"]["legitimacyNote"]
                 .as_str()
@@ -2649,7 +2700,10 @@ mod tests {
         .await
         .expect("public certificate");
         assert_eq!(public.body["report"]["certificateCode"], json!(code));
-        assert_eq!(public.body["report"]["title"], json!("Charizard · Base Set"));
+        assert_eq!(
+            public.body["report"]["title"],
+            json!("Ziken Test Card · Ziken Test Set")
+        );
         assert!(public.body["report"].get("user").is_none());
         assert!(public.body["report"].get("email").is_none());
         let card_id = card_report["id"].as_i64().expect("card id");
@@ -2676,33 +2730,12 @@ mod tests {
         .expect_err("missing certificate");
         assert_eq!(missing_certificate.status, 404);
 
-        let chat = test_dispatch(
-            &pool,
-            rpc_request(
-                "POST",
-                "/api/chat",
-                json!({ "message": "O Mew shiny do evento é raro?" }),
-                Some(&token),
-            ),
-        )
-        .await
-        .expect("chat game grading");
-        let chat_text = chat.body["chat"]["messages"]
-            .as_array()
-            .expect("messages")
-            .iter()
-            .filter_map(|message| message.get("content").and_then(Value::as_str))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(chat_text.contains("Laudo Ziken Grade gerado"));
-        assert!(chat_text.contains("/certificado/"));
-
         let history = test_dispatch(&pool, rpc_request("GET", "/api/grading", Value::Null, Some(&token)))
             .await
             .expect("history");
         let reports = history.body["reports"].as_array().expect("reports array");
-        assert_eq!(reports.len(), 3);
-        assert!(reports.iter().all(|report| report["kind"].as_str().is_some()));
+        assert_eq!(reports.len(), 2);
+        assert!(reports.iter().any(|report| report["kind"] == json!("card")));
         assert!(reports.iter().any(|report| report["kind"] == json!("game")));
 
         let profile = test_dispatch(&pool, rpc_request("GET", "/api/profile", Value::Null, Some(&token)))
@@ -2714,6 +2747,17 @@ mod tests {
             .fetch_one(&pool)
             .await
             .expect("count reports");
-        assert_eq!(stored, 3);
+        assert_eq!(stored, 2);
+
+        crate::sqlx::query("DELETE FROM users WHERE email = $1")
+            .bind(&email)
+            .execute(&pool)
+            .await
+            .expect("cleanup user");
+        crate::sqlx::query("DELETE FROM card_sets WHERE id = $1")
+            .bind(&catalog_set_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup catalog");
     }
 }

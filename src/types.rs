@@ -960,6 +960,16 @@ pub struct GradingCertificateResponse {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GradingScan {
+    pub kind: String,
+    #[serde(default)]
+    pub card: Option<CardIdentification>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GradingIdentifyResponse {
-    pub identification: CardIdentification,
+    pub scan: GradingScan,
 }

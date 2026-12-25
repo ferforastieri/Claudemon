@@ -15,7 +15,6 @@ pub mod db;
 #[cfg(feature = "server")]
 pub mod error;
 pub mod format;
-pub mod grading_pending;
 pub mod keyboard;
 pub mod pages;
 pub mod rpc;
@@ -131,7 +130,7 @@ pub fn main() {
         }
         dioxus::serve(|| async move {
             let router = dioxus::server::router(app)
-                .layer(dioxus::server::axum::extract::DefaultBodyLimit::max(28 * 1024 * 1024));
+                .layer(dioxus::server::axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024));
             Ok(router)
         });
     }

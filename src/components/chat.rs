@@ -3,7 +3,6 @@ use serde_json::json;
 
 use crate::api;
 use crate::components::controls::{Button, ButtonKind, Input};
-use crate::components::grading::PhotoPicker;
 use crate::components::icons::ChevronIcon;
 use crate::components::sprite::brand_pixel;
 use crate::types::{ChatMessageView, ChatResponse, ChatView, Citation, GuestChatResponse};
@@ -268,18 +267,8 @@ pub fn PokedexChat(
     let mut input = use_signal(String::new);
     let mut processing = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
-    let mut photo_error = use_signal(|| None::<String>);
     let mut last_message = use_signal(String::new);
     let mut generation = use_signal(|| 0_u64);
-    crate::android_picker::use_photo_result(move |result| match result {
-        Ok(image) => {
-            photo_error.set(None);
-            crate::grading_pending::set_pending_front(image);
-            navigator.push("/avaliacao");
-        }
-        Err(message) => photo_error.set(Some(message)),
-    });
-
     let messages = if authenticated {
         chat_state
             .read()
@@ -494,22 +483,6 @@ pub fn PokedexChat(
                                 span { class: "dex-button-face dex-button-a", "A" }
                                 span { "Enviar" }
                             }
-                        }
-                    }
-                    div { class: "dex-composer-tools",
-                        PhotoPicker {
-                            label: "Avaliar carta com foto".to_string(),
-                            compact: true,
-                            disabled: processing(),
-                            on_pick: move |image| {
-                                photo_error.set(None);
-                                crate::grading_pending::set_pending_front(image);
-                                navigator.push("/avaliacao");
-                            },
-                            on_error: move |message| photo_error.set(Some(message)),
-                        }
-                        if let Some(message) = photo_error() {
-                            span { role: "alert", class: "dex-photo-error", {message} }
                         }
                     }
                     if let Some(message) = error() {
